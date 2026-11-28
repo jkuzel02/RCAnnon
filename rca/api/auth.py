@@ -22,7 +22,6 @@ def _matches_any(token: str, candidates: frozenset[str]) -> bool:
 
 
 def _extract_bearer_token(authorization: str | None) -> str:
-    # Reject missing or empty Authorization headers before parsing.
     if not authorization:
         raise HTTPException(
             status_code=401,
@@ -33,7 +32,6 @@ def _extract_bearer_token(authorization: str | None) -> str:
                 }
             },
         )
-    # Require a two-part "Bearer <token>" header (case-insensitive).
     parts = authorization.strip().split()
     if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1]:
         raise HTTPException(
@@ -55,8 +53,6 @@ def authenticate_token(
 ) -> AuthRole:
     """Validate Bearer token and enforce route-level UI vs operator separation."""
     token = _extract_bearer_token(authorization)
-    # Classify against UI and operator allowlists; unknown tokens
-    # fail with 401 before checking route role authorization.
     if _matches_any(token, config.ui_tokens):
         role: AuthRole = "ui"
     elif _matches_any(token, config.operator_tokens):
@@ -88,7 +84,6 @@ def authenticate_token(
 
 def require_ui_auth(request: Request) -> AuthRole:
     """FastAPI dependency enforcing UI-scoped Bearer authentication."""
-    # Delegate header parsing and role checks to authenticate_token.
     return authenticate_token(
         request.headers.get("Authorization"),
         request.app.state.config,
@@ -98,7 +93,6 @@ def require_ui_auth(request: Request) -> AuthRole:
 
 def require_operator_auth(request: Request) -> AuthRole:
     """FastAPI dependency enforcing operator-scoped Bearer authentication."""
-    # Delegate header parsing and role checks to authenticate_token.
     return authenticate_token(
         request.headers.get("Authorization"),
         request.app.state.config,

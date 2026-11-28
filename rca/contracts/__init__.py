@@ -1,6 +1,5 @@
 """Shared contracts and schemas for RCAnnon."""
 
-# Re-export provider types and credential-safe exception hierarchy.
 from .provider import (
     CompleteFn,
     PromptNotAllowedError,
@@ -11,8 +10,6 @@ from .provider import (
     ProviderResponseError,
     ProviderTimeoutError,
 )
-
-# Re-export runtime evidence snapshot, usage, and run result models.
 from .runtime import (
     CANONICAL_EVIDENCE_SOURCES,
     DEGRADED_COVERAGE_STATUSES,
@@ -30,8 +27,6 @@ from .runtime import (
     derive_default_coverage,
     utc_now_iso,
 )
-
-# Re-export canonical JSON schemas, prompt allowlist, and validators.
 from .schemas import (
     CASE,
     OBSERVATION_FIELDS,
@@ -44,7 +39,6 @@ from .schemas import (
     validate_observations,
 )
 
-# Public contract surface exposed at the package root.
 __all__ = [
     "CANONICAL_EVIDENCE_SOURCES",
     "CASE",

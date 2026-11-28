@@ -21,9 +21,7 @@ from rca.contracts.schemas import CASE
 from rca.evidence.redaction import redact_reason, redact_value, sanitize_resource
 from rca.evidence.snapshot import CollectionLimits, build_snapshot
 
-# Pre-compile context schema validator once for fast bundle imports.
 _CONTEXT_VALIDATOR = Draft202012Validator(CASE["properties"]["context"])
-# Strict top-level key allowlist rejects unknown or evaluator fields.
 _ALLOWED_TOP_LEVEL_KEYS = frozenset(
     {
         "schema_version",
@@ -81,7 +79,6 @@ def _read_bundle_bytes(source: bytes | str | Path, max_bytes: int) -> bytes:
     else:
         raise BundleValidationError("Bundle source must be bytes, str, or Path.")
 
-    # Enforce byte limit uniformly for in-memory bytes/str inputs too.
     if len(raw) > max_bytes:
         raise BundleTooLargeError(
             f"Bundle size ({len(raw)} bytes) exceeds maximum allowed "
@@ -117,7 +114,6 @@ def import_bundle(
     extra_secrets: Iterable[str] = (),
 ) -> EvidenceSnapshot:
     """Validate, sanitize, bound, and import a JSON evidence bundle or fixture."""
-    # 1. Read bounded bytes and parse UTF-8 JSON object root.
     active_limits = limits or CollectionLimits()
     raw_bytes = _read_bundle_bytes(source, active_limits.max_bundle_bytes)
 
@@ -131,7 +127,6 @@ def import_bundle(
     if not isinstance(parsed, dict):
         raise BundleValidationError("Evidence bundle root must be a JSON object.")
 
-    # 2. Reject evaluator ground-truth labels and unknown keys.
     if "root-cause" in parsed:
         raise BundleValidationError(
             "Evaluator-only 'root-cause' field is not permitted in bundles."
@@ -149,7 +144,6 @@ def import_bundle(
             f"Unsupported bundle schema_version: {schema_version!r}."
         )
 
-    # 3. Validate context against CASE IncidentContext schema.
     raw_context = parsed.get("context")
     if not isinstance(raw_context, dict):
         raise BundleValidationError("Evidence bundle must contain a 'context' object.")
@@ -167,7 +161,6 @@ def import_bundle(
             f"Invalid IncidentContext at {location} ({error.validator})."
         ) from None
 
-    # 4. Validate target scope and enforce namespace allowlist if given.
     context_alias = parsed.get("context_alias")
     if context_alias is not None and not isinstance(context_alias, str):
         raise BundleValidationError("context_alias must be a string or null.")
@@ -203,7 +196,6 @@ def import_bundle(
     if collected_at is not None and not isinstance(collected_at, str):
         raise BundleValidationError("collected_at must be an ISO-8601 string or null.")
 
-    # 5. Parse optional per-source coverage metadata.
     raw_coverage = parsed.get("coverage")
     parsed_coverage: dict[str, SourceCoverage] = {}
     if raw_coverage is not None:
@@ -223,7 +215,6 @@ def import_bundle(
                     f"Invalid coverage entry for {source_name!r}."
                 ) from error
 
-    # 6. Sanitize resources (drop Secrets) and cap all lists.
     context = copy.deepcopy(raw_context)
     sanitized_resources: list[dict[str, Any]] = []
     for item in context["resources"]:
@@ -253,7 +244,6 @@ def import_bundle(
         "checks": checks,
     }
 
-    # 7. Reconcile coverage counts and truncation flags.
     truncation_flags = {
         "resources": (res_truncated, "bundle_item_limit_reached"),
         "events": (ev_truncated, "bundle_item_limit_reached"),

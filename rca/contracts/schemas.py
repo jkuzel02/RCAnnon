@@ -15,13 +15,11 @@ TEXT = {"type": "string", "pattern": r"\S"}
 
 def array(items: dict, *, minimum: int = 0) -> dict:
     """Build a JSON Schema array definition with a minimum item count."""
-    # Centralize array schema construction so minItems is explicit.
     return {"type": "array", "items": items, "minItems": minimum}
 
 
 def object_with(**fields: dict) -> dict:
     """Build a strict JSON Schema object requiring all declared fields."""
-    # Closed schema: every declared field is required, extras rejected.
     return {
         "type": "object",
         "properties": fields,
@@ -30,7 +28,6 @@ def object_with(**fields: dict) -> dict:
     }
 
 
-# Canonical root-cause output schema; requires >= 1 evidence item.
 RCA = object_with(
     cause=TEXT,
     causal_chain=TEXT,
@@ -39,13 +36,10 @@ RCA = object_with(
     recovery_check=TEXT,
 )
 
-# Benchmark and runtime case envelope pairing context with ground truth.
 CASE = object_with(
     context=object_with(
         incident=TEXT,
-        # Allow null, string, or structured range for time_window.
         time_window={"type": ["null", "string", "object"]},
-        # Resources must be objects; other buckets stay open.
         resources=array({"type": "object"}),
         events=array({}),
         logs=array({}),
@@ -98,7 +92,6 @@ REPORT_SCHEMAS = {
             object_with(
                 metric_name=TEXT,
                 observed_value=TEXT,
-                # Limit may be absent (null) when no quota/limit is set.
                 limit_value={"anyOf": [TEXT, {"type": "null"}]},
                 # Include "uncollected" so missing metrics are explicit.
                 status={
@@ -145,7 +138,6 @@ def validate_observations(
     report: Mapping[str, Any], payload: Mapping[str, Any]
 ) -> None:
     """Reject affirmative specialist findings when the input source is empty."""
-    # Reject non-empty findings when the matching input source is empty.
     for source, findings in OBSERVATION_FIELDS.items():
         if findings in report and not payload.get(source) and report[findings]:
             raise ValueError(f"Reported {findings} with no {source} in the input.")
@@ -170,7 +162,6 @@ def parse_and_validate_json(
     label: str = "response",
 ) -> dict[str, Any]:
     """Strictly parse a JSON object string and validate it against a JSON Schema."""
-    # Guard against non-string inputs before calling json.loads.
     if not isinstance(raw, str):
         raise ValueError(f"Invalid {label}: expected a JSON string.")
     try:
@@ -181,7 +172,6 @@ def parse_and_validate_json(
             f"Invalid {label} JSON (line {error.lineno}, column {error.colno})."
         ) from None
     try:
-        # Validate against Draft 2020-12 to match canonical schemas.
         Draft202012Validator(schema).validate(parsed)
     except ValidationError as error:
         # Format dotted path and failing keyword without payload dump.

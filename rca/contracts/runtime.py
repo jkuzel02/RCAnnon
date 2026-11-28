@@ -31,9 +31,7 @@ CoverageStatus = Literal[
 DEGRADED_COVERAGE_STATUSES: frozenset[str] = frozenset(
     {"unsupported", "forbidden", "unreachable", "timeout", "truncated", "invalid"}
 )
-# Origin of an EvidenceSnapshot for provenance and fallback tracking.
 SnapshotSourceType = Literal["live", "cached", "bundle", "fixture"]
-# Lifecycle states for an RCA run from start to terminal outcome.
 RunStatus = Literal[
     "running",
     "diagnosed",
@@ -42,10 +40,8 @@ RunStatus = Literal[
     "failed",
     "interrupted",
 ]
-# Supported RCA execution variants.
 VariantName = Literal["base", "optimal", "mas"]
 
-# Five canonical evidence buckets expected inside IncidentContext.
 CANONICAL_EVIDENCE_SOURCES: tuple[str, ...] = (
     "resources",
     "events",
@@ -53,7 +49,6 @@ CANONICAL_EVIDENCE_SOURCES: tuple[str, ...] = (
     "metrics",
     "checks",
 )
-# Pre-compile the IncidentContext validator once at import time.
 _CONTEXT_VALIDATOR = Draft202012Validator(CASE["properties"]["context"])
 
 
@@ -66,7 +61,6 @@ def utc_now_iso() -> str:
 def _validate_safe_identifier(
     value: str, field_name: str, *, allow_star: bool = False
 ) -> str:
-    # Strip outer whitespace first so blank values fail immediately.
     cleaned = value.strip()
     if not cleaned:
         raise ValueError(f"{field_name} must not be empty.")
@@ -87,7 +81,6 @@ def _validate_safe_identifier(
 class TargetSelector(BaseModel):
     """Allowlisted target Kubernetes cluster alias and namespace scope."""
 
-    # Reject unknown fields early so misconfigured selectors fail fast.
     model_config = ConfigDict(extra="forbid")
 
     context_alias: str
@@ -167,7 +160,6 @@ class EvidenceSnapshot(BaseModel):
 
     def has_usable_evidence(self) -> bool:
         """Return True when at least one evidence source contains items."""
-        # Gate RCA execution when every canonical bucket is empty.
         return any(
             bool(self.context.get(source)) for source in CANONICAL_EVIDENCE_SOURCES
         )
@@ -190,7 +182,6 @@ class EvidenceSnapshot(BaseModel):
         # Iterate in sorted source order so limitation output is stable.
         for source in sorted(self.coverage):
             cov = self.coverage[source]
-            # Skip healthy sources that are observed and not truncated.
             if cov.status == "observed" and not cov.truncated:
                 continue
             details: list[str] = []
@@ -269,7 +260,6 @@ def derive_default_coverage(context: dict[str, Any]) -> dict[str, SourceCoverage
     coverage: dict[str, SourceCoverage] = {}
     for source in CANONICAL_EVIDENCE_SOURCES:
         items = context.get(source, [])
-        # Guard against non-list values when counting fixture items.
         count = len(items) if isinstance(items, list) else 0
         coverage[source] = SourceCoverage(
             status="observed" if count > 0 else "observed_empty",
@@ -278,5 +268,4 @@ def derive_default_coverage(context: dict[str, Any]) -> dict[str, SourceCoverage
     return coverage
 
 
-# Signature for live/cached evidence collectors returning a snapshot.
 CollectorFn = Callable[[TargetSelector, str], EvidenceSnapshot]

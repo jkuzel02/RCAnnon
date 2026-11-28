@@ -1,6 +1,5 @@
 """Read-only Kubernetes evidence collection, sanitization, and bundle helpers."""
 
-# Re-export public bundle, collector, redaction, and snapshot APIs.
 from .bundles import (
     BundleScopeDeniedError,
     BundleTooLargeError,
@@ -46,7 +45,6 @@ from .snapshot import (
     normalize_coverage,
 )
 
-# Keep __all__ sorted to define the supported rca.evidence surface.
 __all__ = [
     "AdapterAuthError",
     "AdapterError",

@@ -8,7 +8,6 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Conservative defaults bounding storage, payload size, and workers.
 DEFAULT_DB_PATH = Path("rcannon_api.db")
 DEFAULT_SNAPSHOT_TTL_SECONDS = 3600
 DEFAULT_MAX_SNAPSHOTS = 100
@@ -22,7 +21,6 @@ DEFAULT_RUN_DEADLINE_SECONDS = 90.0
 def _read_tokens(
     env: Mapping[str, str], var_name: str, file_var_name: str
 ) -> frozenset[str]:
-    # Prefer direct env value; fall back to secret file if unset.
     raw_value = env.get(var_name, "").strip()
     if not raw_value:
         file_path = env.get(file_var_name, "").strip()
@@ -43,7 +41,6 @@ def _read_tokens(
 
 
 def _parse_positive_int(raw: str | None, default: int, name: str) -> int:
-    # Treat unset or blank env vars as default; reject <= 0 bounds.
     if raw is None or not raw.strip():
         return default
     try:
@@ -56,7 +53,6 @@ def _parse_positive_int(raw: str | None, default: int, name: str) -> int:
 
 
 def _parse_positive_float(raw: str | None, default: float, name: str) -> float:
-    # Treat unset or blank env vars as default; reject <= 0 bounds.
     if raw is None or not raw.strip():
         return default
     try:
@@ -78,7 +74,6 @@ def _parse_allowed_scopes(raw: str | None) -> dict[str, frozenset[str]]:
         raise ValueError("RCANNON_ALLOWED_SCOPES must be valid JSON.") from error
     if not isinstance(parsed, dict):
         raise ValueError("RCANNON_ALLOWED_SCOPES must be a JSON object.")
-    # Validate every alias and namespace list eagerly at startup.
     scopes: dict[str, frozenset[str]] = {}
     for alias, namespaces in parsed.items():
         if not isinstance(alias, str) or not alias.strip():
@@ -112,7 +107,6 @@ class ApiConfig:
     extra_redaction_secrets: tuple[str, ...] = field(default=(), repr=False)
 
     def __post_init__(self) -> None:
-        # Enforce invariants for direct construction and from_env().
         if not self.ui_tokens or any(not tok.strip() for tok in self.ui_tokens):
             raise ValueError("ui_tokens must contain at least one non-empty token.")
         if not self.operator_tokens or any(
@@ -153,7 +147,6 @@ class ApiConfig:
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> ApiConfig:
         """Build ApiConfig from environment variables and optional token files."""
-        # Allow injecting an isolated mapping for unit tests.
         env = os.environ if environ is None else environ
         ui_tokens = _read_tokens(
             env,

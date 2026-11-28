@@ -24,18 +24,15 @@ BaseWorkflowState = TypedDict(
 
 def build_base_workflow(*, complete: CompleteFn) -> Any:
     """Build a minimal single-node compiled LangGraph for the baseline comparator."""
-    # Validate provider callable eagerly at graph construction time.
     if not callable(complete):
         raise TypeError(
             "complete must be a callable accepting (prompt_path, payload) -> str."
         )
 
     def diagnose(state: BaseWorkflowState) -> BaseWorkflowState:
-        # Baseline comparator returns raw text without schema checks.
         response = complete(BASE_PROMPT_PATH, {"context": state["context"]})
         return {"root-cause": response}
 
-    # Wire a single-step linear graph: START -> diagnose -> END.
     graph = StateGraph(BaseWorkflowState)
     graph.add_node("diagnose", diagnose)
     graph.add_edge(START, "diagnose")

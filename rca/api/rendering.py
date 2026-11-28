@@ -8,7 +8,6 @@ from typing import Any
 
 from rca.contracts.runtime import RunResult
 
-# Regexes matching common credential formats in cluster logs or configs.
 _BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{6,}")
 _API_TOKEN_RE = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{10,})")
 _PEM_BLOCK_RE = re.compile(
@@ -30,7 +29,6 @@ def redact_text(text: str, secrets: Iterable[str] = ()) -> str:
     for secret in secrets:
         if secret:
             cleaned = cleaned.replace(secret, "[REDACTED]")
-    # Apply structural regexes from blocks down to key=value pairs.
     cleaned = _PEM_BLOCK_RE.sub("[REDACTED_KEY]", cleaned)
     cleaned = _KUBECONFIG_CERT_RE.sub(r"\1: [REDACTED]", cleaned)
     cleaned = _BEARER_RE.sub("Bearer [REDACTED]", cleaned)
@@ -76,13 +74,11 @@ def _format_limitations(limitations: list[str], secrets: tuple[str, ...]) -> lis
 def render_run_markdown(run: RunResult, secrets: Iterable[str] = ()) -> str:
     """Render a finalized RunResult into safe Markdown for OpenAI chat completions."""
     secret_tuple = tuple(s for s in secrets if s)
-    # Include run ID, variant, and status for operator correlation.
     sections: list[str] = [
         f"**Run:** `{sanitize_markdown_text(run.run_id, secret_tuple)}` "
         f"| **Variant:** `{run.variant}` | **Status:** `{run.status}`"
     ]
 
-    # Short-circuit insufficient_evidence runs with coverage gaps.
     if run.status == "insufficient_evidence":
         sections.append("## Insufficient Evidence")
         if run.limitations:
@@ -98,7 +94,6 @@ def render_run_markdown(run: RunResult, secrets: Iterable[str] = ()) -> str:
             )
         return "\n\n".join(sections)
 
-    # Short-circuit failed or interrupted runs with error details.
     if run.status in {"failed", "interrupted"}:
         sections.append("## Run Status")
         code = sanitize_markdown_text(run.error_code or run.status, secret_tuple)
@@ -109,7 +104,6 @@ def render_run_markdown(run: RunResult, secrets: Iterable[str] = ()) -> str:
         sections.append(f"- **Code:** `{code}`\n- **Detail:** {msg}")
         return "\n\n".join(sections)
 
-    # Format structured optimal/MAS output into fixed Markdown sections.
     if isinstance(run.result, dict):
         evidence_items = run.result.get("supporting_evidence", [])
         evidence_bullets = "\n".join(
@@ -130,10 +124,8 @@ def render_run_markdown(run: RunResult, secrets: Iterable[str] = ()) -> str:
             ]
         )
     elif isinstance(run.result, str):
-        # Base variant returns plain text; sanitize before emitting.
         sections.append(sanitize_markdown_text(run.result, secret_tuple))
 
-    # Append coverage limitations when evidence was partial or degraded.
     limitation_lines = _format_limitations(run.limitations, secret_tuple)
     if limitation_lines:
         sections.append("\n".join(limitation_lines))

@@ -14,10 +14,8 @@ CompleteFn = Callable[[str, Mapping[str, Any]], str]
 class ProviderResponse:
     """Structured result from a single Chat Completions call."""
 
-    # Model output text and resolved model identifier.
     text: str
     model: str
-    # Correlation IDs and retry/latency telemetry for auditability.
     request_id: str | None
     attempt_id: str
     attempts: int
@@ -26,21 +24,17 @@ class ProviderResponse:
     input_tokens: int | None
     output_tokens: int | None
     total_tokens: int | None
-    # Provider stop reason (e.g., "stop") when available.
     finish_status: str | None
 
 
-# Base error for all failures raised after an API call is attempted.
 class ProviderError(RuntimeError):
     """Base error for provider failures with credential-safe messages."""
 
 
-# Non-retryable authentication or permission failure (HTTP 401/403).
 class ProviderAuthError(ProviderError):
     """Raised on HTTP 401/403 authentication or authorization failures."""
 
 
-# Retryable throttling failure (HTTP 429).
 class ProviderRateLimitError(ProviderError):
     """Raised on HTTP 429 throttling failures."""
 

@@ -90,7 +90,6 @@ class RcaApiService:
             max_workers=config.max_workers,
             thread_name_prefix="rcannon-api",
         )
-        # Aggregate all credentials so every output path can scrub them.
         secrets = [
             *config.ui_tokens,
             *config.operator_tokens,
@@ -125,7 +124,6 @@ class RcaApiService:
         status: CoverageStatus = "unreachable",
         reason: str = "Target evidence collection is unavailable.",
     ) -> EvidenceSnapshot:
-        # Build empty snapshot so runs degrade to insufficient_evidence.
         safe_context: dict[str, Any] = redact_value(
             {
                 "incident": incident,
@@ -186,7 +184,6 @@ class RcaApiService:
                 reason="Target collection failed.",
             )
 
-        # Scrub any secrets from collected cluster payloads and reasons.
         redacted_context = redact_value(collected.context, self._secrets)
         redacted_coverage = {
             source: SourceCoverage(
@@ -220,14 +217,12 @@ class RcaApiService:
         """Validate, redact, and persist an EvidenceSnapshot from a bundle or target."""
         if req.bundle is not None:
             bundle = req.bundle
-            # Check scope allowlist when bundle sets context_alias.
             if bundle.context_alias is not None:
                 if bundle.namespaces:
                     self._assert_scope_allowed(bundle.context_alias, bundle.namespaces)
                 elif bundle.context_alias not in self._config.allowed_scopes:
                     raise ScopeDeniedError("Bundle context_alias is not authorized.")
             redacted_context = redact_value(bundle.context, self._secrets)
-            # Derive default coverage if operator omitted explicit map.
             coverage = (
                 {
                     source: SourceCoverage(
@@ -392,7 +387,6 @@ class RcaApiService:
         mas_traces_lock = threading.Lock()
 
         def _record_mas_trace(trace: AgentExecutionTrace) -> None:
-            # Store MAS traces for error limitations and emit to tracer.
             with mas_traces_lock:
                 mas_traces.append(trace)
             active_tracer = tracer if tracer is not None else self._tracer
@@ -447,7 +441,6 @@ class RcaApiService:
             if active_cancel.is_set():
                 raise RunInterruptedError("Run cancelled.")
 
-            # Collect and persist a live snapshot if none was preloaded.
             if "snapshot" not in snapshot_holder:
                 assert target is not None
                 assert incident is not None
@@ -462,7 +455,6 @@ class RcaApiService:
             snapshot = snapshot_holder["snapshot"]
             limitations = snapshot.build_limitations()
 
-            # Short-circuit without LLM call if no evidence is usable.
             if not snapshot.has_usable_evidence():
                 return RunResult(
                     request_id=request_id,
@@ -488,7 +480,6 @@ class RcaApiService:
             if incident is not None and preloaded is not None:
                 working_context["incident"] = redact_text(incident, self._secrets)
 
-            # Enable evidence validation and tracing only for MAS.
             if variant == "mas":
                 graph = build_workflow(
                     variant,
@@ -502,7 +493,6 @@ class RcaApiService:
                 graph = build_workflow(variant, complete=tracked_complete)
             raw_output = graph.invoke({"context": working_context})
             redacted_result = redact_value(raw_output["root-cause"], self._secrets)
-            # Mark degraded-evidence runs 'qualified' vs 'diagnosed'.
             final_status = "qualified" if snapshot.is_degraded() else "diagnosed"
 
             return RunResult(
@@ -561,7 +551,6 @@ class RcaApiService:
             return lines
 
         loop = asyncio.get_running_loop()
-        # Enforce run_deadline_seconds across collection and diagnosis.
         try:
             finalized = await asyncio.wait_for(
                 loop.run_in_executor(self._executor, _worker),
@@ -632,7 +621,6 @@ class RcaApiService:
             self._store.update_run(failed)
             raise ApiTimeoutError("Diagnosis timed out before completion.") from None
         except (ProviderResponseError, ValueError):
-            # Map malformed model JSON or schema failures to 503.
             snap_id, snap_hash, cov = _terminal_snapshot_fields()
             failed = RunResult(
                 request_id=request_id,

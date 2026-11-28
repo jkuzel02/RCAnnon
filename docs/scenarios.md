@@ -1,24 +1,9 @@
-# Kubernetes RCA example cases
+# Kubernetes RCA example case
 
-These 16 proposed cases support the experiment in `proposal.md`: compare a single agent with a basic prompt, a single agent with an optimized prompt, and a multi-agent system using the same incident evidence. They are scenario specifications, not results collected from a running cluster.
+This example case supports the experiment in `proposal.md`: compare a single agent with a basic prompt, a single agent with an optimized prompt, and a multi-agent system using the same incident evidence.
 
-## Table of contents
+## Example scenario
 
-- [01 — Memory limit below a legitimate working set](../scenarios/01/)
-- [02 — CPU throttling under steady load](../scenarios/02/)
-- [03 — Invalid application configuration](../scenarios/03/)
-- [04 — Nonexistent container image tag](../scenarios/04/)
-- [05 — Missing key in a referenced Secret](../scenarios/05/)
-- [06 — Liveness probe kills a healthy but slow-starting application](../scenarios/06/)
-- [07 — Readiness probe uses the wrong HTTP path](../scenarios/07/)
-- [08 — Service selector matches no Pods](../scenarios/08/)
-- [09 — Service forwards to the wrong target port](../scenarios/09/)
-- [10 — Incorrect dependency DNS name](../scenarios/10/)
-- [11 — NetworkPolicy omits a required dependency](../scenarios/11/)
-- [12 — CPU request exceeds schedulable node capacity](../scenarios/12/)
-- [13 — PVC references a nonexistent StorageClass](../scenarios/13/)
-- [14 — ServiceAccount lacks a required API permission](../scenarios/14/)
-- [15 — Backend OOM causes a frontend outage](../scenarios/15/)
 - [16 — Misconfigured CNI plugin prevents Pod networking and sandbox creation](../scenarios/16/)
 
 ## Dataset format

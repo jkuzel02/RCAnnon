@@ -57,7 +57,6 @@ class _RequestContextAndSizeMiddleware:
         self.max_bundle_bytes = max_bundle_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        # Pass non-HTTP scopes (lifespan, websocket) straight through.
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -112,7 +111,6 @@ class _RequestContextAndSizeMiddleware:
 
         async def wrapped_send(message: Message) -> None:
             nonlocal response_started
-            # Add correlation headers when the response head starts.
             if message["type"] == "http.response.start":
                 response_started = True
                 raw_headers = list(message.get("headers", []))
@@ -207,7 +205,6 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        # Initialize schema and recover interrupted runs before serving.
         active_store.initialize()
         try:
             yield
@@ -332,7 +329,6 @@ def create_app(
         )
 
         async def _watch_disconnect() -> None:
-            # Poll client socket state while the worker thread executes.
             while not run_task.done():
                 if await request.is_disconnected():
                     # Signal the worker thread before cancelling the awaiting task.
@@ -361,7 +357,6 @@ def create_app(
 
     @app.get("/readyz")
     async def readyz() -> JSONResponse:
-        # Readiness probe verifies SQLite connectivity before traffic.
         try:
             ok = active_store.ping()
         except Exception:  # noqa: BLE001
@@ -417,7 +412,7 @@ def create_app(
         created = int(time.time())
 
         if payload.stream:
-            # Emit OpenAI-compatible SSE frames followed by [DONE].
+
             async def _event_stream() -> AsyncIterator[dict[str, str]]:
                 yield {
                     "data": _sse_chunk(
@@ -461,7 +456,6 @@ def create_app(
                 }
             ],
         }
-        # Include usage block only when provider reported token counts.
         if run.usage.reported_total_tokens is not None:
             body["usage"] = {
                 "prompt_tokens": run.usage.reported_input_tokens or 0,

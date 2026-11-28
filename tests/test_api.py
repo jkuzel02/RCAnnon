@@ -26,7 +26,7 @@ from rca.contracts.runtime import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCENARIO_01 = json.loads((REPO_ROOT / "scenarios/01/rca.json").read_text(encoding="utf-8"))
+SCENARIO_16 = json.loads((REPO_ROOT / "scenarios/16/rca.json").read_text(encoding="utf-8"))
 
 UI_TOKEN = "ui-token-abc123456"
 OP_TOKEN = "op-token-xyz987654"
@@ -80,7 +80,7 @@ def _make_config(tmp_path: Path, **overrides: Any) -> ApiConfig:
         "ui_tokens": frozenset({UI_TOKEN}),
         "operator_tokens": frozenset({OP_TOKEN}),
         "allowed_scopes": {
-            "lab": frozenset({"rca-01", "demo"}),
+            "lab": frozenset({"rca-16", "demo"}),
         },
         "db_path": tmp_path / "api.db",
         "snapshot_ttl_seconds": 300,
@@ -113,7 +113,7 @@ def _scenario_collector(
     *,
     degraded: bool = False,
 ) -> EvidenceSnapshot:
-    context = json.loads(json.dumps(SCENARIO_01["context"]))
+    context = json.loads(json.dumps(SCENARIO_16["context"]))
     context["incident"] = incident
     coverage = derive_default_coverage(context)
     if degraded:
@@ -158,13 +158,13 @@ def test_api_config_from_env_and_token_separation(tmp_path: Path) -> None:
         {
             "RCANNON_UI_BEARER_TOKEN_FILE": str(ui_file),
             "RCANNON_OPERATOR_BEARER_TOKEN_FILE": str(op_file),
-            "RCANNON_ALLOWED_SCOPES": '{"lab": ["rca-01", "demo"]}',
+            "RCANNON_ALLOWED_SCOPES": '{"lab": ["rca-16", "demo"]}',
             "RCANNON_DB_PATH": str(tmp_path / "env.db"),
             "RCANNON_SNAPSHOT_TTL_SECONDS": "120",
         }
     )
-    assert cfg.is_scope_allowed("lab", ["rca-01"])
-    assert not cfg.is_scope_allowed("prod", ["rca-01"])
+    assert cfg.is_scope_allowed("lab", ["rca-16"])
+    assert not cfg.is_scope_allowed("prod", ["rca-16"])
     assert not cfg.is_scope_allowed("lab", ["kube-system"])
     assert UI_TOKEN not in repr(cfg)
     assert OP_TOKEN not in repr(cfg)
@@ -244,7 +244,7 @@ def test_scope_validation_tool_overrides_and_payload_size_rejected(tmp_path: Pat
             json={
                 "model": "rcannon-mas",
                 "messages": [
-                    {"role": "user", "content": "/rca context=prod namespace=rca-01 -- outage"}
+                    {"role": "user", "content": "/rca context=prod namespace=rca-16 -- outage"}
                 ],
             },
         )
@@ -372,7 +372,7 @@ def test_openai_sdk_models_streaming_and_redaction(tmp_path: Path) -> None:
                     {"role": "assistant", "content": "Prior assistant history"},
                     {
                         "role": "user",
-                        "content": "/rca context=lab namespace=rca-01 -- api pod is OOMKilled",
+                        "content": "/rca context=lab namespace=rca-16 -- api pod is OOMKilled",
                     },
                 ],
             )
@@ -398,7 +398,7 @@ def test_openai_sdk_models_streaming_and_redaction(tmp_path: Path) -> None:
             model="rcannon-optimal",
             stream=False,
             messages=[
-                {"role": "user", "content": "/rca context=lab namespace=rca-01 -- memory oom"}
+                {"role": "user", "content": "/rca context=lab namespace=rca-16 -- memory oom"}
             ],
         )
         assert completion.choices[0].finish_reason == "stop"
@@ -419,9 +419,9 @@ def test_operator_snapshots_native_runs_and_degraded_or_empty_envelopes(tmp_path
             headers=_op_headers({"X-Request-ID": "req-op-123"}),
             json={
                 "bundle": {
-                    "context": SCENARIO_01["context"],
+                    "context": SCENARIO_16["context"],
                     "context_alias": "lab",
-                    "namespaces": ["rca-01"],
+                    "namespaces": ["rca-16"],
                 }
             },
         )
@@ -463,7 +463,7 @@ def test_operator_snapshots_native_runs_and_degraded_or_empty_envelopes(tmp_path
             headers=_op_headers(),
             json={
                 "variant": "mas",
-                "target": {"context_alias": "lab", "namespaces": ["rca-01"]},
+                "target": {"context_alias": "lab", "namespaces": ["rca-16"]},
                 "incident": "Pod restarts",
             },
         )
@@ -547,7 +547,7 @@ def test_provider_errors_timeout_cancellation_and_restart_recovery(tmp_path: Pat
             headers=_ui_headers(),
             json={
                 "model": "rcannon-optimal",
-                "messages": [{"role": "user", "content": "/rca context=lab namespace=rca-01 -- oom"}],
+                "messages": [{"role": "user", "content": "/rca context=lab namespace=rca-16 -- oom"}],
             },
         )
         assert res_503.status_code == 503
@@ -565,7 +565,7 @@ def test_provider_errors_timeout_cancellation_and_restart_recovery(tmp_path: Pat
             headers=_op_headers(),
             json={
                 "variant": "optimal",
-                "target": {"context_alias": "lab", "namespaces": ["rca-01"]},
+                "target": {"context_alias": "lab", "namespaces": ["rca-16"]},
                 "incident": "oom",
             },
         )
@@ -586,7 +586,7 @@ def test_provider_errors_timeout_cancellation_and_restart_recovery(tmp_path: Pat
             headers=_op_headers(),
             json={
                 "variant": "base",
-                "target": {"context_alias": "lab", "namespaces": ["rca-01"]},
+                "target": {"context_alias": "lab", "namespaces": ["rca-16"]},
                 "incident": "oom",
             },
         )
@@ -616,7 +616,7 @@ def test_provider_errors_timeout_cancellation_and_restart_recovery(tmp_path: Pat
             svc.execute_run(
                 request_id="req_cancel",
                 variant="mas",
-                target=TargetSelector(context_alias="lab", namespaces=["rca-01"]),
+                target=TargetSelector(context_alias="lab", namespaces=["rca-16"]),
                 incident="oom",
                 cancel_event=cancel_event,
             )
