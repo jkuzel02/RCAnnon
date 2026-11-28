@@ -4,6 +4,89 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.3.0](https://github.com/jkuzel02/RCAnnon/compare/0.3.0...0.3.0) (2026-11-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* strip repo to minimal testable MVP (0.3.0)
+* remove LibreChat and MongoDB for API-first deployment
+* Existing Compose deployments must migrate the renamed RCAnnon and LibreChat services and regenerate any Kind override that targets the old API service name.
+
+### Features
+
+* add metrics-server ([db2255e](https://github.com/jkuzel02/RCAnnon/commit/db2255e0b80284def0b48b0fa5bae63067c96438))
+* add project idea ([bd018a0](https://github.com/jkuzel02/RCAnnon/commit/bd018a0f53d24d087b3dc875d845411fda138460))
+* **api:** expose RCAnnon via scoped FastAPI and streaming OpenAI facade ([21c4ad5](https://github.com/jkuzel02/RCAnnon/commit/21c4ad56096bfdcfce04bc22099d146063f559e0))
+* **api:** expose RCAnnon via scoped FastAPI and streaming OpenAI facade ([55b827a](https://github.com/jkuzel02/RCAnnon/commit/55b827a58ec97d2b8b966d259c98c930a3b756de)), closes [#12](https://github.com/jkuzel02/RCAnnon/issues/12)
+* building local cluster ([b967283](https://github.com/jkuzel02/RCAnnon/commit/b967283fc0e29a6d70dcbe1effc17c8d80600121))
+* changed the process to FluxCD bootstrap ([19fcf6c](https://github.com/jkuzel02/RCAnnon/commit/19fcf6c53783d4465c4443b029890f9e3514c928))
+* **ci:** add 3-model matrix for prompt checks and pytest workflow ([26ebff0](https://github.com/jkuzel02/RCAnnon/commit/26ebff01d57f7a989217488eda9a539cf18001ea))
+* **ci:** add 3-model matrix for prompt checks and pytest workflow ([08c9032](https://github.com/jkuzel02/RCAnnon/commit/08c9032016ea047a77d4eb7f5d7a02e96bf23153)), closes [#25](https://github.com/jkuzel02/RCAnnon/issues/25)
+* **ci:** evaluate RCA prompts on e-INFRA ([ac22051](https://github.com/jkuzel02/RCAnnon/commit/ac220515901ac9f0f967d8b8184b247001805164)), closes [#20](https://github.com/jkuzel02/RCAnnon/issues/20)
+* **compose:** package RCAnnon as an independent Docker Compose deployment ([ea2e0b1](https://github.com/jkuzel02/RCAnnon/commit/ea2e0b105410540d1d8cc3315440570a67805cb3))
+* **compose:** package RCAnnon as an independent Docker Compose deployment ([f6b1d4b](https://github.com/jkuzel02/RCAnnon/commit/f6b1d4b8fa982bdd4c6cb6830b9a6b30c692e60c)), closes [#13](https://github.com/jkuzel02/RCAnnon/issues/13)
+* **compose:** simplify quick start with zero-touch docker compose up and Kind guide ([79dc1f6](https://github.com/jkuzel02/RCAnnon/commit/79dc1f612854f4e65d7c85a1ca2c95dc15dc0a09))
+* **compose:** simplify quick start with zero-touch docker compose up and Kind guide ([c5f5e39](https://github.com/jkuzel02/RCAnnon/commit/c5f5e39011f3fcfe3b544ddadc7a602ac32eb452)), closes [#65](https://github.com/jkuzel02/RCAnnon/issues/65)
+* **evidence:** implement read-only Kubernetes evidence collector ([3df5117](https://github.com/jkuzel02/RCAnnon/commit/3df51173919b80097c1096884f88fc095ad6907b))
+* **evidence:** implement read-only Kubernetes evidence collector ([317efde](https://github.com/jkuzel02/RCAnnon/commit/317efded9ef06fb6a2377a1bc95c0d8ff625519e)), closes [#6](https://github.com/jkuzel02/RCAnnon/issues/6)
+* **examples:** add 15 reproducible Kubernetes RCA scenarios ([4840fd7](https://github.com/jkuzel02/RCAnnon/commit/4840fd7a6f61a8375537a14a5c9143e7b4662f76))
+* **examples:** add case 16 for CNI networking failure ([eb3ed66](https://github.com/jkuzel02/RCAnnon/commit/eb3ed661d19e22c0ca513d44617d8056d129bba2)), closes [#28](https://github.com/jkuzel02/RCAnnon/issues/28)
+* **k8s:** add monitoring (kube-prometheus-stack) ([ab459f3](https://github.com/jkuzel02/RCAnnon/commit/ab459f3d4a31476b5fb8e1c5a8c1f4550a4e3b79))
+* **k8s:** auto-wire read-only Kind kubeconfig and Compose override in bootstrap.sh ([73c9741](https://github.com/jkuzel02/RCAnnon/commit/73c9741c700b21ea851ae00c165bb9597ea3bcab))
+* **k8s:** auto-wire read-only Kind kubeconfig and Compose override in bootstrap.sh ([05f4009](https://github.com/jkuzel02/RCAnnon/commit/05f4009ce3aba2e5373ca78dce06ca23f5ab7391)), closes [#68](https://github.com/jkuzel02/RCAnnon/issues/68)
+* **k8s:** expose Grafana through the HTTPS gateway ([f251d72](https://github.com/jkuzel02/RCAnnon/commit/f251d72da1bfca2aca929e7785d60b6adff26eca))
+* **prompts:** add baseline and optimized single-agent RCA prompts ([967b8f6](https://github.com/jkuzel02/RCAnnon/commit/967b8f67bf2f38517928817dedae71fe77995916)), closes [#19](https://github.com/jkuzel02/RCAnnon/issues/19)
+* **prompts:** add multi-agent system prompts for Kubernetes RCA ([15b396e](https://github.com/jkuzel02/RCAnnon/commit/15b396ee93b5ec96b46d5696c3330599f5c11eda)), closes [#16](https://github.com/jkuzel02/RCAnnon/issues/16)
+* **provider:** add shared e-INFRA adapter, contracts, and workflow registry ([68a63bf](https://github.com/jkuzel02/RCAnnon/commit/68a63bf508d4a49ee4294b58e80e96c268ea1029))
+* **provider:** add shared e-INFRA adapter, contracts, and workflow registry ([c73929e](https://github.com/jkuzel02/RCAnnon/commit/c73929e8c270cf555c1caa8aed3acf2dddbfecca)), closes [#7](https://github.com/jkuzel02/RCAnnon/issues/7)
+* **provider:** use OpenAI API directly across provider, compose, evaluation, and docs ([4dd04e8](https://github.com/jkuzel02/RCAnnon/commit/4dd04e82515bb4deff37d77673385574150dec70))
+* **provider:** use OpenAI API directly across provider, compose, evaluation, and docs ([9d293c8](https://github.com/jkuzel02/RCAnnon/commit/9d293c86a4b33af3ab3a9751c264907624ab5d96)), closes [#62](https://github.com/jkuzel02/RCAnnon/issues/62)
+* remove LibreChat and MongoDB for API-first deployment ([2ead200](https://github.com/jkuzel02/RCAnnon/commit/2ead200aa68b7724605e838c706eee8252417787)), closes [#85](https://github.com/jkuzel02/RCAnnon/issues/85)
+* restore all 16 RCA scenarios in minimal single-manifest form ([3702b84](https://github.com/jkuzel02/RCAnnon/commit/3702b84e03cbd2e24d63b4413c6ae0ebe9da7869))
+* restore all 16 RCA scenarios in minimal single-manifest form ([60cc9a0](https://github.com/jkuzel02/RCAnnon/commit/60cc9a03131eee45e9c21c9c61e3f856054008ab)), closes [#100](https://github.com/jkuzel02/RCAnnon/issues/100)
+* simplify first use and make LibreChat optional ([966cdf0](https://github.com/jkuzel02/RCAnnon/commit/966cdf037872779d00df133124e0d5b6851c44be))
+* simplify first use and make LibreChat optional ([da651d5](https://github.com/jkuzel02/RCAnnon/commit/da651d5c36f0605848ace444cfa980b51aa5d057)), closes [#80](https://github.com/jkuzel02/RCAnnon/issues/80)
+* **ui:** integrate LibreChat v0.8.9 and idempotent admin bootstrap ([415a573](https://github.com/jkuzel02/RCAnnon/commit/415a5737756f71b2c7e9f1f5581814d57567046b))
+* **ui:** integrate LibreChat v0.8.9 and idempotent admin bootstrap ([082316a](https://github.com/jkuzel02/RCAnnon/commit/082316a4d513a9bb1b4b21437414432f2e4eead4)), closes [#14](https://github.com/jkuzel02/RCAnnon/issues/14)
+* **workflows:** implement four-call parallel MAS LangGraph workflow ([4a43244](https://github.com/jkuzel02/RCAnnon/commit/4a4324409fa22f71c66113ae5ee6d8c8def3b72f))
+* **workflows:** implement four-call parallel MAS LangGraph workflow ([d7bcab2](https://github.com/jkuzel02/RCAnnon/commit/d7bcab2c6b130d25163c59c3e12ed911a526dcfa)), closes [#10](https://github.com/jkuzel02/RCAnnon/issues/10)
+* **workflows:** implement one-call baseline LangGraph workflow ([a0a407e](https://github.com/jkuzel02/RCAnnon/commit/a0a407e2d723c0d60748f9882ce1c9b6246521df))
+* **workflows:** implement one-call baseline LangGraph workflow ([f2e536c](https://github.com/jkuzel02/RCAnnon/commit/f2e536c7d0313e299041ead5b54fcc215d042a21)), closes [#8](https://github.com/jkuzel02/RCAnnon/issues/8)
+* **workflows:** implement optimized LangGraph workflow with strict RCA validation ([54776d0](https://github.com/jkuzel02/RCAnnon/commit/54776d0e8cdef81b8f02399a7d24b32382ca0e26))
+* **workflows:** implement optimized LangGraph workflow with strict RCA validation ([b91a911](https://github.com/jkuzel02/RCAnnon/commit/b91a911214985d7853381a9e50f624a5fbe5180c)), closes [#9](https://github.com/jkuzel02/RCAnnon/issues/9)
+* **workflows:** validate MAS evidence claims and partial-source failures ([2095108](https://github.com/jkuzel02/RCAnnon/commit/2095108f806eb40f6b1ed07e0c9539d69cb88b0d))
+* **workflows:** validate MAS evidence claims and partial-source failures ([7d75d17](https://github.com/jkuzel02/RCAnnon/commit/7d75d172f013eed925af19863079a86ce806dc6b)), closes [#11](https://github.com/jkuzel02/RCAnnon/issues/11)
+
+
+### Bug Fixes
+
+* adapt project paths for standalone RCAnnon ([2fa0049](https://github.com/jkuzel02/RCAnnon/commit/2fa0049bdcfdaf9a5786f368bf55653d16e6a8ef))
+* automate prompt checks under the test suite ([4b9894e](https://github.com/jkuzel02/RCAnnon/commit/4b9894e00b019de5ed6808efbd9cd76a58887e7c))
+* automate prompt checks under the test suite ([610dfa0](https://github.com/jkuzel02/RCAnnon/commit/610dfa08e1a3b65d747a1a49b25cca6ae3c40780)), closes [#77](https://github.com/jkuzel02/RCAnnon/issues/77)
+* **ci:** exclude virtualenv directories from English-only doc test ([8796fa0](https://github.com/jkuzel02/RCAnnon/commit/8796fa0b801b1c52982939ccfea821f784e25bea)), closes [#5](https://github.com/jkuzel02/RCAnnon/issues/5)
+* **ci:** remove PR path filters from required checks and stale exclusion ([381fd25](https://github.com/jkuzel02/RCAnnon/commit/381fd2558639b1a4ec58ab04995c0a3778471545))
+* **ci:** remove PR path filters from required checks and stale exclusion ([e9c26cd](https://github.com/jkuzel02/RCAnnon/commit/e9c26cd5e2862797af850122649a650213105c58)), closes [#27](https://github.com/jkuzel02/RCAnnon/issues/27)
+* **evaluation:** validate metrics reports and record prompt checks ([816218f](https://github.com/jkuzel02/RCAnnon/commit/816218f931282df923c4b441e0db40ba3e4f2584)), closes [#17](https://github.com/jkuzel02/RCAnnon/issues/17)
+* **k8s:** defer Flux instance readiness checks to kubectl ([297b37a](https://github.com/jkuzel02/RCAnnon/commit/297b37a7e5268141754f4117164e37b7c4f9a599))
+* mark the Compose deployment change as breaking ([e83c78c](https://github.com/jkuzel02/RCAnnon/commit/e83c78c8287d06887f6e51bba9dd486f032abb5d)), closes [#80](https://github.com/jkuzel02/RCAnnon/issues/80)
+* show raw JSON in metrics prompt examples ([a6b4713](https://github.com/jkuzel02/RCAnnon/commit/a6b47134ab8ab647fb9b86f3f0444de746dc14fb)), closes [#77](https://github.com/jkuzel02/RCAnnon/issues/77)
+
+
+### Code Refactoring
+
+* align rca/ with PEP 8 and add thorough comments ([7bc6e86](https://github.com/jkuzel02/RCAnnon/commit/7bc6e86b673ed9e809974d493a31b155da30071a))
+* align rca/ with PEP 8 and add thorough comments ([cb70cb7](https://github.com/jkuzel02/RCAnnon/commit/cb70cb797490b5093d1340eb1df523dc8d819e80)), closes [#92](https://github.com/jkuzel02/RCAnnon/issues/92)
+* organize repository and remove Kagent ([02bb484](https://github.com/jkuzel02/RCAnnon/commit/02bb484460ebb2092f3c0a3723cfd1fade92de32))
+* organize repository into functional directories ([b529118](https://github.com/jkuzel02/RCAnnon/commit/b52911875a9898761c29561a655fd07ced32a065)), closes [#3](https://github.com/jkuzel02/RCAnnon/issues/3)
+* strip repo to minimal testable MVP (0.3.0) ([43cdf85](https://github.com/jkuzel02/RCAnnon/commit/43cdf85b2b3303017b955b7e55d88646952fc825)), closes [#97](https://github.com/jkuzel02/RCAnnon/issues/97)
+
+
+### Miscellaneous Chores
+
+* set next release version to 0.2.1 ([a49fce2](https://github.com/jkuzel02/RCAnnon/commit/a49fce22ea75830026f5b99356f0bf2bfaf00db1)), closes [#88](https://github.com/jkuzel02/RCAnnon/issues/88)
+* set next release version to 0.3.0 ([ad5fb58](https://github.com/jkuzel02/RCAnnon/commit/ad5fb58ceb4f2049133beeb822e7d3af569aef44)), closes [#100](https://github.com/jkuzel02/RCAnnon/issues/100)
+
 ## [0.2.2](https://github.com/jkuzel02/RCAnnon/compare/0.2.1...0.2.2) (2026-11-28)
 
 
