@@ -21,24 +21,29 @@ class RunStore:
         clock_fn: Callable[[], float] = time.time,
     ) -> None:
         self._db_path = str(db_path)
+        # Ensure parent directory exists for file-backed SQLite DBs.
         if self._db_path != ":memory:":
             Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
         self._clock = clock_fn
+        # Reentrant lock lets initialize() call recovery helpers.
         self._lock = threading.RLock()
+        # Share one connection across FastAPI worker threads guarded by self._lock.
         self._conn = sqlite3.connect(
             self._db_path,
             timeout=10.0,
             check_same_thread=False,
         )
         self._conn.row_factory = sqlite3.Row
+        # Enable WAL + FULL sync on disk DBs for crash durability.
         if self._db_path != ":memory:":
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA synchronous=FULL")
         self._initialized = False
 
     def initialize(self) -> int:
-        """Create schema tables, mark stale in-flight runs interrupted, and purge expired snapshots."""
+        """Create tables, mark stale runs interrupted, and purge expired snapshots."""
         with self._lock:
+            # Create schema and indexes idempotently on startup.
             with self._conn:
                 self._conn.executescript(
                     """
@@ -60,9 +65,11 @@ class RunStore:
                         payload_json TEXT NOT NULL
                     );
                     CREATE INDEX IF NOT EXISTS idx_runs_status ON runs (status);
-                    CREATE INDEX IF NOT EXISTS idx_runs_created_at ON runs (created_at DESC);
+                    CREATE INDEX IF NOT EXISTS idx_runs_created_at
+                        ON runs (created_at DESC);
                     """
                 )
+            # Mark initialized before recovery helpers to avoid loops.
             self._initialized = True
             interrupted_count = self.mark_inflight_runs_interrupted()
             self.purge_expired_snapshots()
@@ -73,11 +80,12 @@ class RunStore:
             self.initialize()
 
     def mark_inflight_runs_interrupted(self) -> int:
-        """Transition any persisted 'running' rows to 'interrupted' on startup recovery."""
+        """Mark any persisted 'running' rows 'interrupted' on startup recovery."""
         with self._lock:
             self._ensure_initialized()
             now_epoch = self._clock()
             now_iso = utc_now_iso()
+            # Transition any leftover 'running' rows to 'interrupted'.
             with self._conn:
                 rows = self._conn.execute(
                     "SELECT run_id, payload_json FROM runs WHERE status = 'running'"
@@ -88,7 +96,9 @@ class RunStore:
                         update={
                             "status": "interrupted",
                             "error_code": "process_restarted",
-                            "error_message": "Run was interrupted by a service restart.",
+                            "error_message": (
+                                "Run was interrupted by a service restart."
+                            ),
                             "completed_at": now_iso,
                         }
                     )
@@ -98,7 +108,12 @@ class RunStore:
                         SET status = ?, updated_at = ?, payload_json = ?
                         WHERE run_id = ?
                         """,
-                        ("interrupted", now_epoch, updated.model_dump_json(), row["run_id"]),
+                        (
+                            "interrupted",
+                            now_epoch,
+                            updated.model_dump_json(),
+                            row["run_id"],
+                        ),
                     )
                 return len(rows)
 
@@ -127,6 +142,7 @@ class RunStore:
             now_epoch = self._clock()
             expires_at = now_epoch + ttl_seconds
             payload_json = snapshot.model_dump_json()
+            # Purge expired rows, upsert, and trim excess in one txn.
             with self._conn:
                 self._conn.execute(
                     "DELETE FROM snapshots WHERE expires_at <= ?",
@@ -164,21 +180,25 @@ class RunStore:
         with self._lock:
             self._ensure_initialized()
             now_epoch = self._clock()
+            # Evict expired snapshots first so stale rows never match.
             with self._conn:
                 self._conn.execute(
                     "DELETE FROM snapshots WHERE expires_at <= ?",
                     (now_epoch,),
                 )
                 row = self._conn.execute(
-                    "SELECT payload_json, expires_at FROM snapshots WHERE snapshot_id = ?",
+                    "SELECT payload_json, expires_at FROM snapshots "
+                    "WHERE snapshot_id = ?",
                     (snapshot_id,),
                 ).fetchone()
             if row is None:
                 return None
-            return EvidenceSnapshot.model_validate_json(row["payload_json"]), float(row["expires_at"])
+            return EvidenceSnapshot.model_validate_json(row["payload_json"]), float(
+                row["expires_at"]
+            )
 
     def put_run(self, run: RunResult, *, max_runs: int) -> None:
-        """Persist a new RunResult and trim oldest non-running records beyond max_runs."""
+        """Persist a RunResult and trim oldest completed rows beyond max_runs."""
         with self._lock:
             self._ensure_initialized()
             now_epoch = self._clock()
@@ -198,6 +218,7 @@ class RunStore:
                         run.model_dump_json(),
                     ),
                 )
+                # Never evict active in-flight runs during bounded history trimming.
                 self._conn.execute(
                     """
                     DELETE FROM runs
@@ -224,11 +245,13 @@ class RunStore:
                     """,
                     (run.status, now_epoch, run.model_dump_json(), run.run_id),
                 )
+                # Insert fallback if the row was not previously saved.
                 if cur.rowcount == 0:
                     self._conn.execute(
                         """
                         INSERT INTO runs (
-                            run_id, request_id, status, created_at, updated_at, payload_json
+                            run_id, request_id, status, created_at,
+                            updated_at, payload_json
                         ) VALUES (?, ?, ?, ?, ?, ?)
                         """,
                         (
@@ -258,7 +281,8 @@ class RunStore:
         with self._lock:
             self._ensure_initialized()
             rows = self._conn.execute(
-                "SELECT payload_json FROM runs ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                "SELECT payload_json FROM runs "
+                "ORDER BY created_at DESC, rowid DESC LIMIT ?",
                 (limit,),
             ).fetchall()
             return [RunResult.model_validate_json(row["payload_json"]) for row in rows]

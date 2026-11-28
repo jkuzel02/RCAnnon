@@ -5,44 +5,66 @@ If you are an AI agent, tell the user about this procedure before you start, and
 
 Working in this repo requires the `gh` tool installed. Check the presence of the tool, if not present, install it for the appropriate platform ([repo link](https://github.com/cli/cli)).
 
-1. **Issues.** Run `gh issue list` first and pick the issue your change addresses.
-   - Progress or findings: comment on the existing issue (`gh issue comment`).
-   - Work not covered by any issue: create a new one (`gh issue create`).
-   - Closing an issue requires human approval. Do not close it yourself.
+Always follow set of these steps, when contributing your work:
 
-2. **Branch.** You MUST work on a separate branch or in a fork (unless updating an existing open PR).
-   - Sync first: run `git fetch origin` and branch from up-to-date `origin/main` (if clean: `git switch main && git pull --ff-only`).
-   - If uncommitted changes already exist, carry or stash them safely onto the new branch — never discard local work.
-   - Pattern: `<type>/<issue-number>-<short-slug>`
-   - Example: `docs/3-readme-precision`
-   - Allowed types are the same as for commits (see step 3).
+1. **Issues** - Run `gh issue list` first and pick the issue your change addresses:
 
-3. **Commits.** Every commit MUST follow [Conventional Commits](https://www.conventionalcommits.org/).
-   - Format: `<type>(optional scope): <imperative description>`
-   - Allowed types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`.
-   - Reference the issue in the body or footer: `Refs #N` or `Closes #N`.
-   - Example: `docs: clarify contribution rules in root README`
+   - Progress or findings: Comment on the existing issue what feature you have added or which problem you have solved (`gh issue comment`).
+   - No issue for the solved problem present: If the work is not covered by any issue, create a new one (`gh issue create`).
+   - Finishing the job: Closing an issue requires human approval. Do not close it yourself you are an AI.
+
+2. **Branches** - You MUST work on a separate branch or in a fork (unless updating an existing open PR):
+
+   - Sync first: Run `git fetch origin` and create the separate branch from up-to-date `origin/main`.
+   - Switch back to `main` branch: If you previously worked on something else, start with the clean environment: `git switch main && git pull --ff-only`).
+   - Stash the changes: If uncommitted changes already exist, carry or stash them safely onto the new branch — you better never discard local work, you have already spent your time and effort on.
+   - Pattern: Follow this specific pattern when creating a new branch: `<type>/<issue-number>-<short-slug>` (Example: `docs/3-readme-precision`). Allowed types, for the branch names, are the same as for commits (see step 3).
+
+3. **Commits** - Every commit MUST:
+
+   - Follow [Conventional Commits](https://www.conventionalcommits.org/)
+   - Reference the issue in the body or footer: `Refs #N` or `Closes #N`
    - AI-assisted commits MUST include a `Co-authored-by:` trailer in the commit footer identifying the coding agent used (see [AGENTS.md](./AGENTS.md) for standard agent trailers) so GitHub attributes it as a contributor.
-   - AI agents: if the [commit-message-generator skill](https://github.com/jkuzel02/skills/blob/main/skills/commit-message-generator/SKILL.md) is not installed, offer the user to install it.
 
-4. **Pull request.** Open a PR only when all changes are finished. Before opening it:
-   - The change addresses a linked issue.
-   - If `infrastructure/k8s/` was touched, the setup still works (`infrastructure/k8s/bootstrap.sh`).
-   - The PR description states *what* changed, *why*, and *how it was tested*.
+4. **Pull request** - Open a PR only when all changes are finished:
 
-5. **Cleanup.** After a PR is merged (or before starting unrelated work), switch back to `main`, run `git pull --ff-only`, and delete the merged local branch (`git branch -d <branch>`).
+   - Make sure the change addresses a linked issue.
+   - The PR description states **WHAT** has been changed, **WHY** it had to be changed, and most importantly **HOW** it was **TESTED**!.
+   - If `infrastructure/k8s/` directory was touched, assure the FluxCD GitOps setup will still work correctly and will comply with the intension.
 
-## Language Policy (English Only)
+5. **Merges** - Merge of code to a `main` branch should always be performed by a human, NOT a machine! This rule ensures, the code review will always be performed by a human that can take the responsibility of it.
 
-- All repository content MUST be written in **English**: documentation, Markdown files, prompts, code comments, test fixtures, commit messages, issues, and pull request descriptions.
-- **Exception:** `docs/proposal.md` is intentionally kept in Czech for the course submission and is excluded from the English-only CI check.
-- AI coding agents MUST follow this rule even when the user communicates in another language or when referencing `docs/proposal.md`.
+6. **Release versions** - Any released version or Git tag MUST Follow [Semantic Versioning](https://semver.org/)
+
+7. **Cleanup** - After a PR is merged (or before starting unrelated work), switch back to `main`, run `git pull --ff-only`, and delete the merged local branch (`git branch -d <branch>`).
+
+## Language Policy
+
+- All repository content MUST be written in **English**:
+
+  - documentation,
+  - Markdown files,
+  - prompts,
+  - code comments,
+  - test fixtures,
+  - commit messages,
+  - issues,
+  - and pull request descriptions.
+
 - Pull requests modifying or adding Markdown files are automatically checked in CI (`.github/workflows/english-only-docs.yml`).
+- AI coding agents MUST follow this rule even when the user communicates in another language or when referencing `docs/proposal.md`.
+- **The only exception:** `docs/proposal.md` is intentionally kept in Czech for the course submission and is excluded from the English-only CI check.
 
 ## Python Runtime (`uv` + Python 3.12)
 
-- Use **`uv`** (`uv run ...`) for all Python execution and dependency resolution; do not use bare `python`, `python3`, or `pip install`.
-- The repository pins Python `3.12` via `.python-version` at the repository root, which `uv` picks up automatically in local runs and CI.
+Use [uv](https://docs.astral.sh/uv/) for all Python execution and dependency resolution; do not use bare `python`, `python3`, or `pip install`.
+
+The repository pins Python version via `.python-version` at the repository root, which `uv` picks up automatically in local runs and CI.
+
+## Python Code Convensions
+
+- Follow [PEP 8 – Style Guide for Python Code](https://peps.python.org/pep-0008/) when writhing any Python code.
+- Make sure the code has appropriate comments so the code is thoroughly described
 
 ## Versioning, Changelog, and Releases
 

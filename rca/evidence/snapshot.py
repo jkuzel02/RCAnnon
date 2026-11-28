@@ -23,6 +23,7 @@ from rca.contracts.runtime import (
 )
 from rca.evidence.redaction import redact_reason, redact_text, redact_value
 
+# Cap bundles at 256 KiB by default to bound memory and prompt size.
 DEFAULT_MAX_BUNDLE_BYTES = 256 * 1024
 
 
@@ -51,6 +52,7 @@ class CollectionLimits:
     allow_cached_fallback: bool = True
 
     def __post_init__(self) -> None:
+        # Fail fast on non-positive bounds so loops never spin or stall.
         positive_floats = (
             ("deadline_seconds", self.deadline_seconds),
             ("per_request_timeout_seconds", self.per_request_timeout_seconds),
@@ -85,18 +87,22 @@ def normalize_coverage(
 ) -> dict[str, SourceCoverage]:
     """Normalize per-source coverage counts and enforce non-empty observed semantics."""
     normalized: dict[str, SourceCoverage] = {}
+    # Iterate canonical sources so every snapshot has a complete map.
     for source in CANONICAL_EVIDENCE_SOURCES:
         items = context.get(source, [])
         count = len(items) if isinstance(items, list) else 0
         existing = coverage.get(source)
+        # Synthesize default coverage when a source was omitted.
         if existing is None:
             status: CoverageStatus = "observed" if count > 0 else "observed_empty"
             normalized[source] = SourceCoverage(status=status, count=count)
             continue
 
         status = existing.status
+        # Downgrade "observed" with zero items to match evidence count.
         if status == "observed" and count == 0:
             status = "observed_empty"
+        # Scrub any secrets out of diagnostic reasons before storing.
         normalized[source] = SourceCoverage(
             status=status,
             count=count,
@@ -120,8 +126,10 @@ def build_snapshot(
 ) -> EvidenceSnapshot:
     """Build a redacted, scope-hashed EvidenceSnapshot/v1 envelope."""
     ns_list = list(namespaces)
+    # Redact context before normalizing or hashing to avoid leaks.
     redacted_context: dict[str, Any] = redact_value(dict(context), secrets)
     normalized_cov = normalize_coverage(coverage, redacted_context, secrets=secrets)
+    # Hash redacted context so scope_hash never depends on raw secrets.
     scope_hash = compute_scope_hash(context_alias, ns_list, redacted_context)
     return EvidenceSnapshot(
         snapshot_id=snapshot_id or f"snap_{uuid.uuid4().hex}",
@@ -152,35 +160,47 @@ class SnapshotCache:
             raise ValueError("ttl_seconds must be greater than zero.")
         self._max_entries = max_entries
         self._ttl_seconds = ttl_seconds
+        # Allow clock injection for deterministic TTL unit tests.
         self._clock = clock or time.monotonic
         self._lock = threading.Lock()
-        self._entries: OrderedDict[tuple[str, tuple[str, ...]], tuple[float, EvidenceSnapshot]] = (
-            OrderedDict()
-        )
+        # Store entries in insertion/access order for O(1) LRU eviction.
+        self._entries: OrderedDict[
+            tuple[str, tuple[str, ...]], tuple[float, EvidenceSnapshot]
+        ] = OrderedDict()
 
     @staticmethod
-    def _scope_key(context_alias: str, namespaces: Iterable[str]) -> tuple[str, tuple[str, ...]]:
+    def _scope_key(
+        context_alias: str, namespaces: Iterable[str]
+    ) -> tuple[str, tuple[str, ...]]:
+        # Sort namespaces so equivalent scopes share the same key.
         return (context_alias, tuple(sorted(namespaces)))
 
     def _evict_expired(self, now: float) -> None:
-        expired = [k for k, (expires_at, _) in self._entries.items() if expires_at <= now]
+        # Collect keys first to avoid mutating OrderedDict during scan.
+        expired = [
+            k for k, (expires_at, _) in self._entries.items() if expires_at <= now
+        ]
         for key in expired:
             del self._entries[key]
 
     def put(self, snapshot: EvidenceSnapshot) -> bool:
         """Retain a usable scoped snapshot; return True if stored."""
+        # Skip unscoped or empty snapshots so failures do not evict.
         if snapshot.context_alias is None or not snapshot.namespaces:
             return False
         if not snapshot.has_usable_evidence():
             return False
         key = self._scope_key(snapshot.context_alias, snapshot.namespaces)
         now = self._clock()
+        # Deep-copy on write so caller mutations cannot corrupt cache.
         stored = copy.deepcopy(snapshot)
         with self._lock:
             self._evict_expired(now)
+            # Delete before re-inserting to refresh LRU order and TTL.
             if key in self._entries:
                 del self._entries[key]
             self._entries[key] = (now + self._ttl_seconds, stored)
+            # Evict oldest entries first once max_entries is exceeded.
             while len(self._entries) > self._max_entries:
                 self._entries.popitem(last=False)
         return True
@@ -200,10 +220,12 @@ class SnapshotCache:
             item = self._entries.get(key)
             if item is None:
                 return None
+            # Promote hit to most-recently-used and copy outside lock.
             self._entries.move_to_end(key)
             cached = copy.deepcopy(item[1])
 
         context = copy.deepcopy(cached.context)
+        # Update incident text for the current caller while redacting.
         if incident is not None:
             context["incident"] = redact_text(incident, secrets)
         return build_snapshot(
@@ -213,6 +235,7 @@ class SnapshotCache:
             coverage=cached.coverage,
             source_type="cached",
             collected_at=utc_now_iso(),
+            # Preserve original observation time, stamp retrieval time.
             observed_at=cached.observed_at or cached.collected_at,
             secrets=secrets,
         )

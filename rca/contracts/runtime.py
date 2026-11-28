@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from rca.contracts.schemas import CASE
 
+# Per-source collection outcomes distinguishing empty vs failed sources.
 CoverageStatus = Literal[
     "observed",
     "observed_empty",
@@ -25,10 +26,14 @@ CoverageStatus = Literal[
     "truncated",
     "invalid",
 ]
+# Subset of CoverageStatus representing degraded or failed collection;
+# observed, observed_empty, and not_requested are normal outcomes.
 DEGRADED_COVERAGE_STATUSES: frozenset[str] = frozenset(
     {"unsupported", "forbidden", "unreachable", "timeout", "truncated", "invalid"}
 )
+# Origin of an EvidenceSnapshot for provenance and fallback tracking.
 SnapshotSourceType = Literal["live", "cached", "bundle", "fixture"]
+# Lifecycle states for an RCA run from start to terminal outcome.
 RunStatus = Literal[
     "running",
     "diagnosed",
@@ -37,8 +42,10 @@ RunStatus = Literal[
     "failed",
     "interrupted",
 ]
+# Supported RCA execution variants.
 VariantName = Literal["base", "optimal", "mas"]
 
+# Five canonical evidence buckets expected inside IncidentContext.
 CANONICAL_EVIDENCE_SOURCES: tuple[str, ...] = (
     "resources",
     "events",
@@ -46,18 +53,25 @@ CANONICAL_EVIDENCE_SOURCES: tuple[str, ...] = (
     "metrics",
     "checks",
 )
+# Pre-compile the IncidentContext validator once at import time.
 _CONTEXT_VALIDATOR = Draft202012Validator(CASE["properties"]["context"])
 
 
 def utc_now_iso() -> str:
     """Return the current UTC timestamp formatted in ISO-8601 with Z suffix."""
+    # Normalize +00:00 to Z for uniform lexicographical timestamps.
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-def _validate_safe_identifier(value: str, field_name: str, *, allow_star: bool = False) -> str:
+def _validate_safe_identifier(
+    value: str, field_name: str, *, allow_star: bool = False
+) -> str:
+    # Strip outer whitespace first so blank values fail immediately.
     cleaned = value.strip()
     if not cleaned:
         raise ValueError(f"{field_name} must not be empty.")
+    # Reject path separators, traversal, colons, and whitespace to
+    # prevent scope injection or unsafe filesystem/cache keys.
     forbidden_chars = {"/", "\\", ":"}
     if not allow_star:
         forbidden_chars.add("*")
@@ -73,6 +87,7 @@ def _validate_safe_identifier(value: str, field_name: str, *, allow_star: bool =
 class TargetSelector(BaseModel):
     """Allowlisted target Kubernetes cluster alias and namespace scope."""
 
+    # Reject unknown fields early so misconfigured selectors fail fast.
     model_config = ConfigDict(extra="forbid")
 
     context_alias: str
@@ -98,9 +113,11 @@ class TargetSelector(BaseModel):
     def _validate_workload_selector(cls, value: str | None) -> str | None:
         if value is None:
             return None
+        # Treat whitespace-only selectors as unset (no workload filter).
         cleaned = value.strip()
         if not cleaned:
             return None
+        # Reject ASCII control chars that could corrupt CLI/API queries.
         if any(ord(ch) < 32 for ch in cleaned):
             raise ValueError("workload_selector contains control characters.")
         return cleaned
@@ -120,6 +137,7 @@ class SourceCoverage(BaseModel):
 class EvidenceSnapshot(BaseModel):
     """Versioned internal evidence envelope wrapping IncidentContext and coverage."""
 
+    # Pin schema_version and forbid extras for forward-safe caching.
     model_config = ConfigDict(extra="forbid")
 
     schema_version: Literal["v1"] = "v1"
@@ -140,6 +158,8 @@ class EvidenceSnapshot(BaseModel):
             _CONTEXT_VALIDATOR.validate(value)
         except JsonSchemaValidationError as error:
             location = ".".join(map(str, error.absolute_path)) or "root"
+            # Suppress the raw jsonschema chain so callers get a
+            # concise path-and-validator error without payload dumps.
             raise ValueError(
                 f"Invalid IncidentContext at {location} ({error.validator})."
             ) from None
@@ -147,10 +167,14 @@ class EvidenceSnapshot(BaseModel):
 
     def has_usable_evidence(self) -> bool:
         """Return True when at least one evidence source contains items."""
-        return any(bool(self.context.get(source)) for source in CANONICAL_EVIDENCE_SOURCES)
+        # Gate RCA execution when every canonical bucket is empty.
+        return any(
+            bool(self.context.get(source)) for source in CANONICAL_EVIDENCE_SOURCES
+        )
 
     def is_degraded(self) -> bool:
         """Return True when cached fallback or degraded/truncated coverage occurred."""
+        # Cached snapshots always count as degraded (live fallback).
         if self.source_type == "cached":
             return True
         return any(
@@ -159,15 +183,18 @@ class EvidenceSnapshot(BaseModel):
         )
 
     def build_limitations(self) -> list[str]:
-        """Return deterministic human-readable limitation lines for non-observed sources."""
+        """Return deterministic limitation lines for non-observed sources."""
         lines: list[str] = []
         if self.source_type == "cached":
             lines.append("cached snapshot used after live collection fallback")
+        # Iterate in sorted source order so limitation output is stable.
         for source in sorted(self.coverage):
             cov = self.coverage[source]
+            # Skip healthy sources that are observed and not truncated.
             if cov.status == "observed" and not cov.truncated:
                 continue
             details: list[str] = []
+            # Avoid repeating "truncated" when status is "truncated".
             if cov.truncated and cov.status != "truncated":
                 details.append("truncated")
             if cov.reason:
@@ -186,6 +213,8 @@ class RunUsage(BaseModel):
 
     duration_seconds: float | None = None
     logical_calls: int = 0
+    # Track reported tokens apart from calls lacking usage telemetry
+    # so missing counts are never silently treated as zero.
     reported_input_tokens: int | None = None
     reported_output_tokens: int | None = None
     reported_total_tokens: int | None = None
@@ -220,6 +249,8 @@ def compute_scope_hash(
     context: dict[str, Any],
 ) -> str:
     """Compute a deterministic SHA-256 hex digest over target scope and context."""
+    # Sort keys and use compact separators so identical dicts hash the
+    # same regardless of insertion order; keep UTF-8 chars unescaped.
     canonical = json.dumps(
         {
             "context_alias": context_alias,
@@ -238,6 +269,7 @@ def derive_default_coverage(context: dict[str, Any]) -> dict[str, SourceCoverage
     coverage: dict[str, SourceCoverage] = {}
     for source in CANONICAL_EVIDENCE_SOURCES:
         items = context.get(source, [])
+        # Guard against non-list values when counting fixture items.
         count = len(items) if isinstance(items, list) else 0
         coverage[source] = SourceCoverage(
             status="observed" if count > 0 else "observed_empty",
@@ -246,4 +278,5 @@ def derive_default_coverage(context: dict[str, Any]) -> dict[str, SourceCoverage
     return coverage
 
 
+# Signature for live/cached evidence collectors returning a snapshot.
 CollectorFn = Callable[[TargetSelector, str], EvidenceSnapshot]
