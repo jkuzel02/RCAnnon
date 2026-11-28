@@ -4,6 +4,14 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.2.2](https://github.com/jkuzel02/RCAnnon/compare/0.2.1...0.2.2) (2026-11-28)
+
+
+### Code Refactoring
+
+* align rca/ with PEP 8 and add thorough comments ([7bc6e86](https://github.com/jkuzel02/RCAnnon/commit/7bc6e86b673ed9e809974d493a31b155da30071a))
+* align rca/ with PEP 8 and add thorough comments ([cb70cb7](https://github.com/jkuzel02/RCAnnon/commit/cb70cb797490b5093d1340eb1df523dc8d819e80)), closes [#92](https://github.com/jkuzel02/RCAnnon/issues/92)
+
 ## [0.2.1](https://github.com/jkuzel02/RCAnnon/compare/0.2.0...0.2.1) (2026-11-27)
 
 
