@@ -8,7 +8,7 @@ import re
 import threading
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -50,19 +50,24 @@ class _PayloadTooLargeError(Exception):
 
 
 class _RequestContextAndSizeMiddleware:
-    """Pure ASGI middleware for X-Request-ID propagation, X-Run-ID, and body-size caps."""
+    """Pure ASGI middleware for request/run ID propagation and body-size caps."""
 
     def __init__(self, app: ASGIApp, *, max_bundle_bytes: int) -> None:
         self.app = app
         self.max_bundle_bytes = max_bundle_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # Pass non-HTTP scopes (lifespan, websocket) straight through.
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
-        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+        headers = {
+            k.decode("latin-1").lower(): v.decode("latin-1")
+            for k, v in scope.get("headers", [])
+        }
         incoming_id = headers.get("x-request-id", "").strip()
+        # Accept caller-supplied X-Request-ID only if it matches safe header chars.
         request_id = (
             incoming_id
             if incoming_id and _SAFE_REQUEST_ID_RE.fullmatch(incoming_id)
@@ -71,6 +76,7 @@ class _RequestContextAndSizeMiddleware:
         state = scope.setdefault("state", {})
         state["request_id"] = request_id
 
+        # Fast-fail on invalid or huge Content-Length before reading.
         raw_content_length = headers.get("content-length")
         if raw_content_length is not None:
             try:
@@ -106,6 +112,7 @@ class _RequestContextAndSizeMiddleware:
 
         async def wrapped_send(message: Message) -> None:
             nonlocal response_started
+            # Add correlation headers when the response head starts.
             if message["type"] == "http.response.start":
                 response_started = True
                 raw_headers = list(message.get("headers", []))
@@ -122,6 +129,7 @@ class _RequestContextAndSizeMiddleware:
             nonlocal received_bytes
             message = await receive()
             if message["type"] == "http.request":
+                # Enforce body cap on streamed chunks even if Content-Length is absent.
                 chunk = message.get("body", b"")
                 received_bytes += len(chunk)
                 if received_bytes > self.max_bundle_bytes:
@@ -131,6 +139,7 @@ class _RequestContextAndSizeMiddleware:
         try:
             await self.app(scope, capped_receive, wrapped_send)
         except _PayloadTooLargeError:
+            # Only emit 413 if headers have not yet been sent to the client.
             if not response_started:
                 response = JSONResponse(
                     status_code=413,
@@ -186,6 +195,7 @@ def create_app(
     store: RunStore | None = None,
 ) -> FastAPI:
     """Build the FastAPI service exposing scoped OpenAI and operator RCA endpoints."""
+    # Only close the SQLite store on shutdown if this app created it.
     owned_store = store is None
     active_store = store or RunStore(config.db_path)
     service = RcaApiService(
@@ -197,6 +207,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        # Initialize schema and recover interrupted runs before serving.
         active_store.initialize()
         try:
             yield
@@ -208,6 +219,7 @@ def create_app(
     app = FastAPI(
         title="RCAnnon API",
         version="0.1.0",
+        # Disable interactive API docs to minimize unauthenticated attack surface.
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -225,10 +237,13 @@ def create_app(
     async def _validation_error_handler(
         _request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        # Scrub any secret substrings from Pydantic validation messages.
         safe_details = [
             {
                 "loc": list(err.get("loc", ())),
-                "msg": redact_text(str(err.get("msg", "Invalid value.")), service.secrets),
+                "msg": redact_text(
+                    str(err.get("msg", "Invalid value.")), service.secrets
+                ),
                 "type": str(err.get("type", "value_error")),
             }
             for err in exc.errors()
@@ -253,14 +268,19 @@ def create_app(
         )
 
     @app.exception_handler(HTTPException)
-    async def _http_error_handler(_request: Request, exc: HTTPException) -> JSONResponse:
+    async def _http_error_handler(
+        _request: Request, exc: HTTPException
+    ) -> JSONResponse:
+        # Preserve structured error dicts raised by auth dependencies.
         detail = exc.detail
         if isinstance(detail, dict):
             return JSONResponse(status_code=exc.status_code, content=detail)
         return _error_response(exc.status_code, "http_error", str(detail))
 
     @app.exception_handler(ScopeDeniedError)
-    async def _scope_error_handler(_request: Request, exc: ScopeDeniedError) -> JSONResponse:
+    async def _scope_error_handler(
+        _request: Request, exc: ScopeDeniedError
+    ) -> JSONResponse:
         return _error_response(403, "forbidden", str(exc))
 
     @app.exception_handler(SnapshotNotFoundError)
@@ -275,12 +295,19 @@ def create_app(
         return _error_response(503, "provider_unavailable", str(exc))
 
     @app.exception_handler(ApiTimeoutError)
-    async def _timeout_error_handler(_request: Request, exc: ApiTimeoutError) -> JSONResponse:
+    async def _timeout_error_handler(
+        _request: Request, exc: ApiTimeoutError
+    ) -> JSONResponse:
         return _error_response(504, "timeout", str(exc))
 
     @app.exception_handler(Exception)
-    async def _generic_error_handler(_request: Request, _exc: Exception) -> JSONResponse:
-        return _error_response(500, "internal_error", "An unexpected internal error occurred.")
+    async def _generic_error_handler(
+        _request: Request, _exc: Exception
+    ) -> JSONResponse:
+        # Never expose raw exception text or tracebacks on 500s.
+        return _error_response(
+            500, "internal_error", "An unexpected internal error occurred."
+        )
 
     async def _run_with_disconnect(
         request: Request,
@@ -292,6 +319,7 @@ def create_app(
     ) -> RunResult:
         request_id = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex}")
         cancel_event = threading.Event()
+        # Run execution in a task so disconnect polling can cancel it.
         run_task = asyncio.create_task(
             service.execute_run(
                 request_id=request_id,
@@ -304,8 +332,10 @@ def create_app(
         )
 
         async def _watch_disconnect() -> None:
+            # Poll client socket state while the worker thread executes.
             while not run_task.done():
                 if await request.is_disconnected():
+                    # Signal the worker thread before cancelling the awaiting task.
                     cancel_event.set()
                     run_task.cancel()
                     return
@@ -314,6 +344,7 @@ def create_app(
         watcher = asyncio.create_task(_watch_disconnect())
         try:
             run = await run_task
+            # Expose run_id to middleware for X-Run-ID header.
             request.state.run_id = run.run_id
             return run
         finally:
@@ -325,10 +356,12 @@ def create_app(
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
+        # Liveness probe stays dependency-free and unauthenticated.
         return {"status": "ok"}
 
     @app.get("/readyz")
     async def readyz() -> JSONResponse:
+        # Readiness probe verifies SQLite connectivity before traffic.
         try:
             ok = active_store.ping()
         except Exception:  # noqa: BLE001
@@ -368,6 +401,7 @@ def create_app(
             max_prompt_chars=config.max_prompt_chars,
         )
         variant = OPENAI_MODEL_TO_VARIANT[payload.model]
+        # Check scope and snapshot before starting a run or SSE.
         service.precheck_run_inputs(
             snapshot_id=directive.snapshot_id,
             target=directive.target,
@@ -383,6 +417,7 @@ def create_app(
         created = int(time.time())
 
         if payload.stream:
+            # Emit OpenAI-compatible SSE frames followed by [DONE].
             async def _event_stream() -> AsyncIterator[dict[str, str]]:
                 yield {
                     "data": _sse_chunk(
@@ -426,6 +461,7 @@ def create_app(
                 }
             ],
         }
+        # Include usage block only when provider reported token counts.
         if run.usage.reported_total_tokens is not None:
             body["usage"] = {
                 "prompt_tokens": run.usage.reported_input_tokens or 0,

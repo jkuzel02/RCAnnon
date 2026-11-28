@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# Conservative defaults bounding storage, payload size, and workers.
 DEFAULT_DB_PATH = Path("rcannon_api.db")
 DEFAULT_SNAPSHOT_TTL_SECONDS = 3600
 DEFAULT_MAX_SNAPSHOTS = 100
@@ -18,22 +19,31 @@ DEFAULT_MAX_WORKERS = 4
 DEFAULT_RUN_DEADLINE_SECONDS = 90.0
 
 
-def _read_tokens(env: Mapping[str, str], var_name: str, file_var_name: str) -> frozenset[str]:
+def _read_tokens(
+    env: Mapping[str, str], var_name: str, file_var_name: str
+) -> frozenset[str]:
+    # Prefer direct env value; fall back to secret file if unset.
     raw_value = env.get(var_name, "").strip()
     if not raw_value:
         file_path = env.get(file_var_name, "").strip()
         if file_path:
             path = Path(file_path)
             if not path.is_file():
-                raise ValueError(f"Token file referenced by {file_var_name} does not exist.")
+                raise ValueError(
+                    f"Token file referenced by {file_var_name} does not exist."
+                )
             raw_value = path.read_text(encoding="utf-8").strip()
+    # Support comma-separated tokens for zero-downtime token rotation.
     tokens = frozenset(part.strip() for part in raw_value.split(",") if part.strip())
     if not tokens:
-        raise ValueError(f"Missing bearer token configuration: set {var_name} or {file_var_name}.")
+        raise ValueError(
+            f"Missing bearer token configuration: set {var_name} or {file_var_name}."
+        )
     return tokens
 
 
 def _parse_positive_int(raw: str | None, default: int, name: str) -> int:
+    # Treat unset or blank env vars as default; reject <= 0 bounds.
     if raw is None or not raw.strip():
         return default
     try:
@@ -46,6 +56,7 @@ def _parse_positive_int(raw: str | None, default: int, name: str) -> int:
 
 
 def _parse_positive_float(raw: str | None, default: float, name: str) -> float:
+    # Treat unset or blank env vars as default; reject <= 0 bounds.
     if raw is None or not raw.strip():
         return default
     try:
@@ -58,6 +69,7 @@ def _parse_positive_float(raw: str | None, default: float, name: str) -> float:
 
 
 def _parse_allowed_scopes(raw: str | None) -> dict[str, frozenset[str]]:
+    # Unset allowlist defaults to {} (deny all cluster scopes).
     if raw is None or not raw.strip():
         return {}
     try:
@@ -66,6 +78,7 @@ def _parse_allowed_scopes(raw: str | None) -> dict[str, frozenset[str]]:
         raise ValueError("RCANNON_ALLOWED_SCOPES must be valid JSON.") from error
     if not isinstance(parsed, dict):
         raise ValueError("RCANNON_ALLOWED_SCOPES must be a JSON object.")
+    # Validate every alias and namespace list eagerly at startup.
     scopes: dict[str, frozenset[str]] = {}
     for alias, namespaces in parsed.items():
         if not isinstance(alias, str) or not alias.strip():
@@ -84,6 +97,7 @@ def _parse_allowed_scopes(raw: str | None) -> dict[str, frozenset[str]]:
 class ApiConfig:
     """Validated configuration for the FastAPI and OpenAI-compatible facade."""
 
+    # Hide secret fields from repr() to prevent accidental log exposure.
     ui_tokens: frozenset[str] = field(repr=False)
     operator_tokens: frozenset[str] = field(repr=False)
     allowed_scopes: dict[str, frozenset[str]] = field(default_factory=dict)
@@ -98,11 +112,17 @@ class ApiConfig:
     extra_redaction_secrets: tuple[str, ...] = field(default=(), repr=False)
 
     def __post_init__(self) -> None:
+        # Enforce invariants for direct construction and from_env().
         if not self.ui_tokens or any(not tok.strip() for tok in self.ui_tokens):
             raise ValueError("ui_tokens must contain at least one non-empty token.")
-        if not self.operator_tokens or any(not tok.strip() for tok in self.operator_tokens):
-            raise ValueError("operator_tokens must contain at least one non-empty token.")
+        if not self.operator_tokens or any(
+            not tok.strip() for tok in self.operator_tokens
+        ):
+            raise ValueError(
+                "operator_tokens must contain at least one non-empty token."
+            )
         if not self.ui_tokens.isdisjoint(self.operator_tokens):
+            # Enforce strict role separation between UI and operator credentials.
             raise ValueError("UI and operator bearer tokens must be distinct.")
         if self.snapshot_ttl_seconds <= 0:
             raise ValueError("snapshot_ttl_seconds must be greater than zero.")
@@ -120,18 +140,20 @@ class ApiConfig:
             raise ValueError("run_deadline_seconds must be greater than zero.")
 
     def is_scope_allowed(self, context_alias: str, namespaces: Iterable[str]) -> bool:
-        """Return True iff context_alias and all namespaces are explicitly allowlisted."""
+        """Return True iff context_alias and all namespaces are allowlisted."""
         allowed_ns = self.allowed_scopes.get(context_alias)
         if allowed_ns is None:
             return False
         ns_list = list(namespaces)
         if not ns_list:
+            # Empty namespace lists are denied to prevent cluster-wide queries.
             return False
         return all(ns in allowed_ns for ns in ns_list)
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> ApiConfig:
         """Build ApiConfig from environment variables and optional token files."""
+        # Allow injecting an isolated mapping for unit tests.
         env = os.environ if environ is None else environ
         ui_tokens = _read_tokens(
             env,
