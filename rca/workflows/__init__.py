@@ -34,14 +34,12 @@ def register_variant(
     replace: bool = False,
 ) -> None:
     """Register a workflow builder for a named RCA variant."""
-    # Normalize whitespace so padding cannot create duplicates.
     key = name.strip()
     if not key:
         raise ValueError("Workflow variant name must not be empty.")
     if not callable(builder):
         raise TypeError("Workflow builder must be callable.")
     with _REGISTRY_LOCK:
-        # Guard against silent overrides unless replace=True is passed.
         if key in _REGISTRY and not replace:
             raise ValueError(
                 f"Workflow variant {key!r} is already registered. "
@@ -52,21 +50,18 @@ def register_variant(
 
 def unregister_variant(name: str) -> None:
     """Remove a registered workflow variant (primarily for tests)."""
-    # Idempotent pop avoids KeyError during test teardown.
     with _REGISTRY_LOCK:
         _REGISTRY.pop(name, None)
 
 
 def list_variants() -> tuple[str, ...]:
     """Return sorted names of all registered workflow variants."""
-    # Return an immutable sorted snapshot so callers cannot mutate it.
     with _REGISTRY_LOCK:
         return tuple(sorted(_REGISTRY))
 
 
 def build_workflow(variant: str, *, complete: CompleteFn, **kwargs: Any) -> Any:
     """Build and return a compiled workflow graph for the requested variant."""
-    # Fail fast on invalid provider callables before registry lookup.
     if not callable(complete):
         raise TypeError(
             "complete must be a callable accepting (prompt_path, payload) -> str."
@@ -83,12 +78,10 @@ def build_workflow(variant: str, *, complete: CompleteFn, **kwargs: Any) -> Any:
     return builder(complete=complete, **kwargs)
 
 
-# Register the three built-in RCA workflow variants at import time.
 register_variant("base", build_base_workflow)
 register_variant("optimal", build_optimal_workflow)
 register_variant("mas", build_mas_workflow)
 
-# Re-export registry helpers alongside MAS validation and tracing.
 __all__ = [
     "AgentExecutionTrace",
     "EvidenceClaimIssue",

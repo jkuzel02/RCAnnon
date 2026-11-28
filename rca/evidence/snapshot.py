@@ -23,7 +23,6 @@ from rca.contracts.runtime import (
 )
 from rca.evidence.redaction import redact_reason, redact_text, redact_value
 
-# Cap bundles at 256 KiB by default to bound memory and prompt size.
 DEFAULT_MAX_BUNDLE_BYTES = 256 * 1024
 
 
@@ -87,12 +86,10 @@ def normalize_coverage(
 ) -> dict[str, SourceCoverage]:
     """Normalize per-source coverage counts and enforce non-empty observed semantics."""
     normalized: dict[str, SourceCoverage] = {}
-    # Iterate canonical sources so every snapshot has a complete map.
     for source in CANONICAL_EVIDENCE_SOURCES:
         items = context.get(source, [])
         count = len(items) if isinstance(items, list) else 0
         existing = coverage.get(source)
-        # Synthesize default coverage when a source was omitted.
         if existing is None:
             status: CoverageStatus = "observed" if count > 0 else "observed_empty"
             normalized[source] = SourceCoverage(status=status, count=count)
@@ -102,7 +99,6 @@ def normalize_coverage(
         # Downgrade "observed" with zero items to match evidence count.
         if status == "observed" and count == 0:
             status = "observed_empty"
-        # Scrub any secrets out of diagnostic reasons before storing.
         normalized[source] = SourceCoverage(
             status=status,
             count=count,
@@ -126,7 +122,6 @@ def build_snapshot(
 ) -> EvidenceSnapshot:
     """Build a redacted, scope-hashed EvidenceSnapshot/v1 envelope."""
     ns_list = list(namespaces)
-    # Redact context before normalizing or hashing to avoid leaks.
     redacted_context: dict[str, Any] = redact_value(dict(context), secrets)
     normalized_cov = normalize_coverage(coverage, redacted_context, secrets=secrets)
     # Hash redacted context so scope_hash never depends on raw secrets.
@@ -163,7 +158,6 @@ class SnapshotCache:
         # Allow clock injection for deterministic TTL unit tests.
         self._clock = clock or time.monotonic
         self._lock = threading.Lock()
-        # Store entries in insertion/access order for O(1) LRU eviction.
         self._entries: OrderedDict[
             tuple[str, tuple[str, ...]], tuple[float, EvidenceSnapshot]
         ] = OrderedDict()
@@ -200,7 +194,6 @@ class SnapshotCache:
             if key in self._entries:
                 del self._entries[key]
             self._entries[key] = (now + self._ttl_seconds, stored)
-            # Evict oldest entries first once max_entries is exceeded.
             while len(self._entries) > self._max_entries:
                 self._entries.popitem(last=False)
         return True
@@ -220,12 +213,10 @@ class SnapshotCache:
             item = self._entries.get(key)
             if item is None:
                 return None
-            # Promote hit to most-recently-used and copy outside lock.
             self._entries.move_to_end(key)
             cached = copy.deepcopy(item[1])
 
         context = copy.deepcopy(cached.context)
-        # Update incident text for the current caller while redacting.
         if incident is not None:
             context["incident"] = redact_text(incident, secrets)
         return build_snapshot(

@@ -38,7 +38,7 @@ services:
       - demo_api
     volumes:
       - ./infrastructure/compose/scripts/demo-incident.py:/demo/incident.py:ro
-      - ./scenarios/01/rca.json:/demo/case.json:ro
+      - ./scenarios/16/rca.json:/demo/case.json:ro
       - rcannon_api_secrets:/run/rcannon-secrets:ro
     healthcheck:
       test:

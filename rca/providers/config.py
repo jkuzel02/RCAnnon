@@ -7,8 +7,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Safe baseline defaults: deterministic temperature, bounded timeouts,
-# and zero automatic retries unless explicitly opted in.
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_MODEL = "gpt-4o-mini"
 DEFAULT_TEMPERATURE = 0.0
@@ -19,7 +17,6 @@ DEFAULT_RETRY_BACKOFF_SECONDS = 0.25
 
 
 def _parse_optional_int(raw: str | None, name: str) -> int | None:
-    # Treat unset or whitespace-only values as "no limit configured".
     if raw is None or not raw.strip():
         return None
     try:
@@ -34,7 +31,6 @@ def _parse_optional_int(raw: str | None, name: str) -> int | None:
 def _parse_float(
     raw: str | None, default: float, name: str, *, allow_zero: bool = False
 ) -> float:
-    # Fall back to the default when unset or blank.
     if raw is None or not raw.strip():
         return default
     try:
@@ -52,7 +48,6 @@ def _parse_float(
 
 
 def _parse_non_negative_int(raw: str | None, default: int, name: str) -> int:
-    # Fall back to the default when unset; 0 disables retries.
     if raw is None or not raw.strip():
         return default
     try:
@@ -71,13 +66,11 @@ def _load_env_file(path: Path) -> dict[str, str]:
         return values
     for raw_line in path.read_text(encoding="utf-8").splitlines():
         line = raw_line.strip()
-        # Skip blank lines, comments, and lines without key=value pairs.
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip()
-        # Strip matching outer quotes without altering inner characters.
         if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
             value = value[1:-1]
         if key:

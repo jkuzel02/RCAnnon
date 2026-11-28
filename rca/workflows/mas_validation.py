@@ -50,7 +50,6 @@ _CLAUSE_SPLIT_RE = re.compile(
     r"[.;\n]+|,\s*(?=(?:although|while|whereas|but|however|though)\b)",
     re.IGNORECASE,
 )
-# Clauses containing negation or hedging indicate absence, not a claim.
 _ABSENCE_OR_HEDGE_RE = re.compile(
     r"\b(?:no|not|none|never|without|absent|missing|uncollected|unobserved|"
     r"unavailable|unmeasured|unrecorded|undetermined|empty|cannot|could\s+not|"
@@ -59,7 +58,6 @@ _ABSENCE_OR_HEDGE_RE = re.compile(
     r"when\s+collected|pending\s+collection|would\s+confirm|expected)\b",
     re.IGNORECASE,
 )
-# Per-source patterns matching affirmative assertions of observed data.
 _AFFIRMATIVE_SOURCE_PATTERNS: dict[str, re.Pattern[str]] = {
     "logs": re.compile(
         r"\b(?:(?:container|pod|application|previous)\s+logs?|logs?|stdout|stderr)\s+"
@@ -96,20 +94,16 @@ _AFFIRMATIVE_SOURCE_PATTERNS: dict[str, re.Pattern[str]] = {
     ),
 }
 
-# Match Kubernetes Kind/name references in prose and structured fields.
 _K8S_REF_RE = re.compile(
     r"\b(?P<kind>Deployment|Service|Pod|ConfigMap|Secret|NetworkPolicy|"
     r"PersistentVolumeClaim|PVC|StorageClass|Role|RoleBinding|ClusterRole|"
     r"ClusterRoleBinding|ServiceAccount|Ingress|Gateway|HTTPRoute|DaemonSet|"
     r"StatefulSet|ReplicaSet|Job|CronJob|Node)/(?P<name>[A-Za-z0-9._-]+)\b"
 )
-# Normalize shorthand Kind aliases to canonical Kubernetes Kind names.
 _KIND_ALIASES: dict[str, str] = {"PVC": "PersistentVolumeClaim"}
-# Workload controllers whose names prefix generated Pod names.
 _POD_CONTROLLER_KINDS: frozenset[str] = frozenset(
     {"Deployment", "ReplicaSet", "StatefulSet", "DaemonSet", "Job", "CronJob"}
 )
-# SourceCoverage statuses that mean no usable evidence was collected.
 _DEGRADED_OR_EMPTY_STATUSES: frozenset[str] = frozenset(
     {
         "observed_empty",
@@ -219,7 +213,6 @@ class RecordingMasTracer:
 
 
 def _emit_trace(tracer: MasTracer | None, record: AgentExecutionTrace) -> None:
-    # Support both .record(trace) tracer objects and plain callables.
     if tracer is None:
         return
     record_fn = getattr(tracer, "record", None)
@@ -232,13 +225,11 @@ def _emit_trace(tracer: MasTracer | None, record: AgentExecutionTrace) -> None:
 
 def classify_error(exc: BaseException) -> str:
     """Map exceptions into bounded machine-readable MAS error categories."""
-    # Preserve explicit validation categories (e.g. unverified ref).
     if isinstance(exc, MasValidationError):
         return exc.error_category
     exc_name = type(exc).__name__.lower()
     if "interrupt" in exc_name or "cancel" in exc_name:
         return "cancelled"
-    # Map provider-layer failures to stable telemetry categories.
     if isinstance(exc, ProviderAuthError):
         return "provider_auth"
     if isinstance(exc, ProviderRateLimitError):
@@ -249,7 +240,6 @@ def classify_error(exc: BaseException) -> str:
         return "provider_response_error"
     if isinstance(exc, ProviderError):
         return "provider_unavailable"
-    # Distinguish JSON/schema/observation errors raised as ValueError.
     if isinstance(exc, ValueError):
         msg = str(exc).lower()
         if "json" in msg:
@@ -279,8 +269,6 @@ def _absent_sources(
     coverage: Mapping[str, SourceCoverage] | None = None,
 ) -> set[str]:
     absent: set[str] = set()
-    # Mark a source absent if its input list is empty or coverage is
-    # zero/degraded (e.g. forbidden, timeout, observed_empty).
     for source in ("events", "logs", "metrics", "checks"):
         if source in context_or_payload and not context_or_payload.get(source):
             absent.add(source)
@@ -305,13 +293,10 @@ def detect_affirmative_source_claims(
         return []
 
     issues: list[EvidenceClaimIssue] = []
-    # Split on sentence boundaries and contrastive conjunctions so
-    # hedged disclaimers do not mask claims in adjacent clauses.
     for raw_clause in _CLAUSE_SPLIT_RE.split(text):
         clause = raw_clause.strip()
         if not clause:
             continue
-        # Skip negated or hedged clauses (e.g. "no logs collected").
         if _ABSENCE_OR_HEDGE_RE.search(clause):
             continue
         for source in sources:
@@ -332,14 +317,12 @@ def detect_affirmative_source_claims(
 
 
 def _collect_refs_from_text(text: str, refs: set[str]) -> None:
-    # Extract normalized Kind/name tokens from free-form text.
     for match in _K8S_REF_RE.finditer(text):
         kind = _KIND_ALIASES.get(match.group("kind"), match.group("kind"))
         refs.add(f"{kind}/{match.group('name')}")
 
 
 def _extract_pod_containers(spec: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    # Gather containers from Pod, controller, and CronJob specs.
     containers: list[Mapping[str, Any]] = []
     for key in ("containers", "initContainers", "ephemeralContainers"):
         raw = spec.get(key)
@@ -366,12 +349,10 @@ def extract_known_references(context: Mapping[str, Any]) -> KnownContextReferenc
     metric_names: set[str] = set()
     check_targets: set[str] = set()
 
-    # Seed resource refs mentioned directly in the incident summary.
     incident = context.get("incident")
     if isinstance(incident, str):
         _collect_refs_from_text(incident, resource_refs)
 
-    # Index K8s resources, controllers, pods, volumes, and env refs.
     resources = context.get("resources")
     has_resources = isinstance(resources, list) and len(resources) > 0
     if isinstance(resources, list):
@@ -439,7 +420,6 @@ def extract_known_references(context: Mapping[str, Any]) -> KnownContextReferenc
                         ):
                             resource_refs.add(f"ConfigMap/{cm_ref['name']}")
 
-    # Index involved objects from K8s events (string or dict form).
     events = context.get("events")
     if isinstance(events, list):
         for ev in events:
@@ -457,7 +437,6 @@ def extract_known_references(context: Mapping[str, Any]) -> KnownContextReferenc
                     if ek == "Pod":
                         pod_names.add(en)
 
-    # Index container/pod/source identifiers from collected log entries.
     logs = context.get("logs")
     if isinstance(logs, list):
         for entry in logs:
@@ -471,7 +450,6 @@ def extract_known_references(context: Mapping[str, Any]) -> KnownContextReferenc
                         pod_names.add(val)
                         resource_refs.add(f"Pod/{val}")
 
-    # Index metric names, pods, and nodes from telemetry series.
     metrics = context.get("metrics")
     if isinstance(metrics, list):
         for entry in metrics:
@@ -498,7 +476,6 @@ def extract_known_references(context: Mapping[str, Any]) -> KnownContextReferenc
             if isinstance(mnode, str) and mnode:
                 resource_refs.add(f"Node/{mnode}")
 
-    # Index target/source identifiers from connectivity checks.
     checks = context.get("checks")
     if isinstance(checks, list):
         for chk in checks:
@@ -522,7 +499,6 @@ def extract_known_references(context: Mapping[str, Any]) -> KnownContextReferenc
 
 
 def _extract_volume_refs(volumes: Any, refs: set[str]) -> None:
-    # Collect ConfigMap, Secret, and PVC names mounted by Pod volumes.
     if not isinstance(volumes, list):
         return
     for vol in volumes:
@@ -553,7 +529,6 @@ def _check_text_k8s_refs(
     *,
     field: str,
 ) -> list[EvidenceClaimIssue]:
-    # Only verify Kind/name references when resources were supplied.
     if not text or not known_refs.has_resources:
         return []
     issues: list[EvidenceClaimIssue] = []
@@ -585,14 +560,12 @@ def validate_specialist_claims(
 ) -> list[EvidenceClaimIssue]:
     """Run deterministic claim and reference checks on a validated specialist report."""
     issues: list[EvidenceClaimIssue] = []
-    # Treat empty payload sources or degraded coverage as absent.
     absent = _absent_sources(payload, coverage)
     if coverage is not None and "resources" in coverage:
         res_cov = coverage["resources"]
         if res_cov.count == 0 or res_cov.status in _DEGRADED_OR_EMPTY_STATUSES:
             absent.add("resources")
 
-    # 1. Affirmative prose claims for absent sources.
     if isinstance(report.get("preliminary_assessment"), str):
         issues.extend(
             detect_affirmative_source_claims(
@@ -612,15 +585,12 @@ def validate_specialist_claims(
             )
         )
 
-    # 2. Stable reference verification when source objects exist.
     # Prefer full context over partitioned payload so cross-source refs
     # (e.g. Pod names from events/logs) remain verifiable.
     ref_context = context if context is not None else payload
     known_refs = extract_known_references(ref_context)
     if known_refs.has_resources:
         if specialist == "k8s-config-events":
-            # Verify Kind/name refs in anomalies, suspicious resources,
-            # and significant events.
             for idx, anomaly in enumerate(report.get("anomalies", [])):
                 res = anomaly.get("resource")
                 if isinstance(res, str):
@@ -660,7 +630,6 @@ def validate_specialist_claims(
         and payload.get("logs")
         and known_refs.log_sources
     ):
-        # Match log sources case-insensitively against collected names.
         allowed_log_sources = {s.casefold() for s in known_refs.log_sources}
         for idx, item in enumerate(report.get("log_findings", [])):
             src = str(item.get("source", "")).strip()
@@ -682,10 +651,8 @@ def validate_specialist_claims(
         and payload.get("metrics")
         and known_refs.metric_names
     ):
-        # Match claimed metric names case-insensitively against inputs.
         allowed_metrics = {m.casefold() for m in known_refs.metric_names}
         for idx, item in enumerate(report.get("resource_findings", [])):
-            # Skip uncollected findings; claimed metrics must exist.
             if item.get("status") == "uncollected":
                 continue
             mname = str(item.get("metric_name", "")).strip()
@@ -714,7 +681,6 @@ def validate_specialist_report(
     """Parse, schema-validate, and evidence-check a single MAS specialist response."""
     schema = REPORT_SCHEMAS[specialist]
     label = f"MAS {specialist} report"
-    # Stage 1: parse JSON and enforce the specialist report schema.
     try:
         report = parse_and_validate_json(raw, schema, label=label)
     except ValueError as error:
@@ -724,7 +690,6 @@ def validate_specialist_report(
             error_category=classify_error(error),
         ) from None
 
-    # Stage 2: enforce structural observation rules against payload.
     try:
         validate_observations(report, payload)
     except ValueError as error:
@@ -741,7 +706,6 @@ def validate_specialist_report(
             issues=(issue,),
         ) from None
 
-    # Stage 3: run deterministic claim and K8s reference checks.
     issues = validate_specialist_claims(
         specialist,
         report,
@@ -769,7 +733,6 @@ def validate_coordinator_rca(
     strict: bool = True,
 ) -> tuple[dict[str, Any], list[EvidenceClaimIssue]]:
     """Parse, schema-validate, and evidence-check the MAS coordinator RCA output."""
-    # Stage 1: parse JSON and enforce the final RCA schema.
     try:
         parsed = parse_and_validate_json(raw, RCA, label="MAS coordinator RCA")
     except ValueError as error:
@@ -783,8 +746,6 @@ def validate_coordinator_rca(
     absent = _absent_sources(context, coverage)
     known_refs = extract_known_references(context)
 
-    # Stage 2: check cause, causal_chain, and supporting_evidence for
-    # absent-source claims and unverified Kubernetes Kind/name refs.
     for field_name in ("cause", "causal_chain"):
         val = parsed.get(field_name)
         if isinstance(val, str):
@@ -806,8 +767,6 @@ def validate_coordinator_rca(
                 )
             )
 
-    # Stage 3: flag contradiction if coordinator claims metrics proof
-    # when metrics were absent and the metrics specialist found none.
     metrics_report = agent_reports.get("metrics-telemetry", {})
     if (
         "metrics" in absent
@@ -896,7 +855,6 @@ def build_validated_mas_workflow(
         state_key = SPECIALIST_STATE_KEYS[specialist]
 
         def _run_specialist(state: MasWorkflowState) -> MasWorkflowState:
-            # Time specialist execution and validate its report.
             started = time.perf_counter()
             ctx = state["context"]
             payload = _build_specialist_payload(specialist, ctx)
@@ -911,7 +869,6 @@ def build_validated_mas_workflow(
                     strict=strict_claims,
                 )
             except BaseException as exc:
-                # Emit failure/cancel trace and block coordinator.
                 duration = round(time.perf_counter() - started, 4)
                 category = classify_error(exc)
                 status: Literal["failed", "cancelled"] = (
@@ -940,12 +897,10 @@ def build_validated_mas_workflow(
             )
             return {state_key: report}  # type: ignore[misc]
 
-        # Give the node a readable function name for LangGraph traces.
         _run_specialist.__name__ = f"specialist_{specialist.replace('-', '_')}"
         return _run_specialist
 
     def coordinator(state: MasWorkflowState) -> MasWorkflowState:
-        # Gather all specialist reports after the fan-in barrier.
         started = time.perf_counter()
         ctx = state["context"]
         agent_reports = {
@@ -965,7 +920,6 @@ def build_validated_mas_workflow(
                 strict=strict_claims,
             )
         except BaseException as exc:
-            # Record coordinator failure/cancel trace before raising.
             duration = round(time.perf_counter() - started, 4)
             category = classify_error(exc)
             status: Literal["failed", "cancelled"] = (
@@ -1004,5 +958,4 @@ def build_validated_mas_workflow(
     graph.add_edge(list(SPECIALIST_ORDER), "coordinator")
     graph.add_edge("coordinator", END)
 
-    # Bind effective max_concurrency onto the compiled LangGraph.
     return graph.compile().with_config({"max_concurrency": effective_concurrency})

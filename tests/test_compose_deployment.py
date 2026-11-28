@@ -15,7 +15,6 @@ from fastapi.testclient import TestClient
 
 from rca.api import create_app_from_env
 from rca.api.server import check_runtime_identity
-from rca.api.ui_stub import create_ui_app_from_env
 from rca.evidence import KubeconfigSecurityError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -287,50 +286,6 @@ def test_relative_kubeconfig_ca_and_identity_check_succeed_and_state_survives_re
             ).status_code
             == 200
         )
-
-
-def test_ui_gateway_enforces_token_isolates_operator_routes_and_persists_state(tmp_path: Path):
-    with pytest.raises(ValueError, match="UI service bearer token"):
-        create_ui_app_from_env({})
-
-    api_app = create_app_from_env(_base_env(tmp_path))
-    ui_tok_file = tmp_path / "ui.secret"
-    state_file = tmp_path / "ui-state" / "state.json"
-    ui_env = {
-        "RCANNON_API_URL": "http://api.internal",
-        "RCANNON_UI_BEARER_TOKEN_FILE": str(ui_tok_file),
-        "RCANNON_UI_STATE_PATH": str(state_file),
-    }
-
-    with TestClient(api_app):
-        ui_app_1 = create_ui_app_from_env(ui_env, transport=httpx.ASGITransport(app=api_app))
-        with TestClient(ui_app_1) as ui1:
-            assert ui1.get("/healthz").status_code == 200
-            assert ui1.get("/v1/models").status_code == 200
-            assert ui1.get("/api/v1/runs").status_code == 404
-
-            chat = ui1.post(
-                "/v1/chat/completions",
-                json={
-                    "model": "rcannon-base",
-                    "messages": [
-                        {
-                            "role": "user",
-                            "content": "/rca context=lab namespace=demo -- ui-compose-canary-token check",
-                        }
-                    ],
-                },
-            )
-            assert chat.status_code == 200
-
-        # Restart UI gateway against same state path and verify history persists cleanly
-        ui_app_2 = create_ui_app_from_env(ui_env, transport=httpx.ASGITransport(app=api_app))
-        with TestClient(ui_app_2) as ui2:
-            hist = ui2.get("/ui/history")
-            assert hist.status_code == 200
-            entries = hist.json()["entries"]
-            assert len(entries) == 1
-            assert "ui-compose-canary-token" not in json.dumps(entries)
 
 
 def test_dockerfile_dockerignore_and_compose_security_posture():

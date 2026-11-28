@@ -21,7 +21,6 @@ class RunStore:
         clock_fn: Callable[[], float] = time.time,
     ) -> None:
         self._db_path = str(db_path)
-        # Ensure parent directory exists for file-backed SQLite DBs.
         if self._db_path != ":memory:":
             Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
         self._clock = clock_fn
@@ -43,7 +42,6 @@ class RunStore:
     def initialize(self) -> int:
         """Create tables, mark stale runs interrupted, and purge expired snapshots."""
         with self._lock:
-            # Create schema and indexes idempotently on startup.
             with self._conn:
                 self._conn.executescript(
                     """
@@ -85,7 +83,6 @@ class RunStore:
             self._ensure_initialized()
             now_epoch = self._clock()
             now_iso = utc_now_iso()
-            # Transition any leftover 'running' rows to 'interrupted'.
             with self._conn:
                 rows = self._conn.execute(
                     "SELECT run_id, payload_json FROM runs WHERE status = 'running'"
@@ -142,7 +139,6 @@ class RunStore:
             now_epoch = self._clock()
             expires_at = now_epoch + ttl_seconds
             payload_json = snapshot.model_dump_json()
-            # Purge expired rows, upsert, and trim excess in one txn.
             with self._conn:
                 self._conn.execute(
                     "DELETE FROM snapshots WHERE expires_at <= ?",
@@ -245,7 +241,6 @@ class RunStore:
                     """,
                     (run.status, now_epoch, run.model_dump_json(), run.run_id),
                 )
-                # Insert fallback if the row was not previously saved.
                 if cur.rowcount == 0:
                     self._conn.execute(
                         """

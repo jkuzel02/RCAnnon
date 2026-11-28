@@ -64,7 +64,6 @@ _PROMETHEUS_FIXED_QUERIES: dict[str, str] = {
     ),
 }
 
-# Explicit (group, version, plural) allowlist; Secrets excluded.
 READ_ONLY_ALLOWED_RESOURCES: frozenset[tuple[str, str, str]] = frozenset(
     {
         ("", "v1", "pods"),
@@ -247,7 +246,6 @@ class TargetClusterConfig:
 
 def assert_resource_allowed(group: str, version: str, plural: str) -> None:
     """Reject Secrets and any resource outside the read-only allowlist."""
-    # Enforce least-privilege read-only access on any kubeconfig.
     if plural == "secrets":
         raise ForbiddenOperationError(
             "Reading Kubernetes Secret resources is prohibited."
@@ -264,7 +262,6 @@ def _decode_base64_material(raw: Any, label: str) -> bytes:
         raise KubeconfigSecurityError(
             f"Kubeconfig {label} must be a non-empty base64 string."
         )
-    # Require strict base64 validation so malformed blobs fail early.
     try:
         return base64.b64decode(raw.strip(), validate=True)
     except (binascii.Error, ValueError) as error:
@@ -279,7 +276,6 @@ def _resolve_kubeconfig_file(path_value: Any, base_dir: Path, label: str) -> Pat
             f"Kubeconfig {label} must be a non-empty file path."
         )
     candidate = Path(path_value.strip())
-    # Resolve relative cert/token paths against kubeconfig dir.
     if not candidate.is_absolute():
         candidate = (base_dir / candidate).resolve()
     if not candidate.is_file():
@@ -315,7 +311,6 @@ def load_isolated_kube_configuration(
     except (OSError, yaml.YAMLError) as error:
         raise KubeconfigSecurityError("Failed to read kubeconfig YAML.") from error
 
-    # Validate YAML structure and resolve only the requested context.
     if not isinstance(parsed, Mapping):
         raise KubeconfigSecurityError("Kubeconfig root must be a YAML mapping.")
 
@@ -393,7 +388,6 @@ def load_isolated_kube_configuration(
             "Embedded credentials in cluster server URL are prohibited."
         )
 
-    # Build an isolated Configuration with TLS and zero client retries.
     base_dir = kubeconfig_path.resolve().parent
     config = k8s_client.Configuration()
     config.host = server.strip().rstrip("/")
@@ -407,11 +401,9 @@ def load_isolated_kube_configuration(
         nonlocal temp_dir
         if temp_dir is None:
             temp_dir = Path(tempfile.mkdtemp(prefix="rcannon-kube-"))
-            # Register cleanup at exit to remove materialized PEMs.
             atexit.register(lambda d=temp_dir: _cleanup_dir(d))
         return temp_dir
 
-    # Materialize base64 CA/cert/key blobs and track for redaction.
     ca_data = cluster_entry.get("certificate-authority-data")
     ca_file = cluster_entry.get("certificate-authority")
     if ca_data is not None:
@@ -446,7 +438,6 @@ def load_isolated_kube_configuration(
             _resolve_kubeconfig_file(client_key_file, base_dir, "client-key")
         )
 
-    # Load inline or file-backed bearer token and track for redaction.
     token = user_entry.get("token")
     token_file = user_entry.get("tokenFile")
     if isinstance(token, str) and token.strip():
@@ -495,10 +486,8 @@ def build_isolated_api_client(config: k8s_client.Configuration) -> k8s_client.Ap
 
 
 def _map_k8s_exception(error: Exception) -> AdapterError:
-    # Preserve already-mapped AdapterError instances without wrapping.
     if isinstance(error, AdapterError):
         return error
-    # Translate HTTP status and transport errors into typed errors.
     if isinstance(error, ApiException):
         status = getattr(error, "status", 0) or 0
         reason = str(getattr(error, "reason", "") or "")
@@ -550,7 +539,6 @@ class KubernetesClientAdapter:
     ) -> bytes:
         headers: dict[str, str] = {"Accept": accept}
         queries: list[tuple[str, str]] = []
-        # Populate Bearer token headers using isolated Configuration.
         self._client.update_params_for_auth(
             headers,
             queries,
@@ -568,7 +556,6 @@ class KubernetesClientAdapter:
                 header_params=headers,
                 _request_timeout=timeout_seconds,
             )
-            # Map non-2xx HTTP statuses when call_api returns one.
             status = getattr(response, "status", None)
             if isinstance(status, int):
                 if 300 <= status < 400:
@@ -632,7 +619,6 @@ class KubernetesClientAdapter:
         groups: set[str] = {""}
         group_resources: dict[str, set[str]] = {}
 
-        # Probe core v1 resources and non-core API group names.
         core = self._get_json("/api/v1", timeout_seconds=timeout_seconds)
         raw_core_res = core.get("resources")
         if isinstance(raw_core_res, list):
@@ -764,7 +750,6 @@ class HttpPrometheusAdapter:
                 f"Prometheus query {query_name!r} is outside "
                 "the fixed read-only allowlist."
             )
-        # Validate namespaces against DNS-label rules before format.
         for ns in namespaces:
             if not _VALID_NAMESPACE_RE.fullmatch(ns):
                 raise ScopeDeniedError(
@@ -866,7 +851,6 @@ class _RegisteredTarget:
 
 
 def _error_to_coverage_status(error: AdapterError) -> tuple[CoverageStatus, str]:
-    # Map typed adapter failures to canonical SourceCoverage statuses.
     if isinstance(error, AdapterForbiddenError):
         return "forbidden", "rbac_forbidden"
     if isinstance(error, AdapterAuthError):
@@ -907,7 +891,6 @@ def _worst_status(
 
 
 def _pod_sort_key(pod: Mapping[str, Any]) -> tuple[int, int, str]:
-    # Order non-Running or unready pods first, then by restart count.
     status = pod.get("status") if isinstance(pod.get("status"), Mapping) else {}
     phase = str(status.get("phase") or "")
     restarts = 0
@@ -941,7 +924,6 @@ def _pod_containers(pod: Mapping[str, Any]) -> list[tuple[str, int]]:
 
 
 def _normalize_event(raw: Mapping[str, Any]) -> dict[str, Any]:
-    # Normalize core/v1 and events.k8s.io/v1 fields into one shape.
     involved = raw.get("involvedObject") or raw.get("regarding") or {}
     if isinstance(involved, Mapping):
         kind = involved.get("kind") or ""
@@ -990,13 +972,11 @@ def _derive_readonly_checks(
     *,
     coredns_checked: bool,
 ) -> list[dict[str, Any]]:
-    # Pass 1: index ready endpoints per service and StorageClasses.
     checks: list[dict[str, Any]] = []
     endpointslices_by_svc: dict[tuple[str, str], int] = {}
     storageclasses: set[str] = set()
     coredns_endpoints = 0
 
-    # Pass 2: verify Service endpoints and PVC StorageClass existence.
     for res in resources:
         kind = res.get("kind")
         meta = res.get("metadata") if isinstance(res.get("metadata"), Mapping) else {}
@@ -1034,7 +1014,6 @@ def _derive_readonly_checks(
         elif kind == "StorageClass" and name:
             storageclasses.add(name)
 
-    # Pass 2: verify Service endpoints and PVC StorageClass existence.
     for res in resources:
         kind = res.get("kind")
         meta = res.get("metadata") if isinstance(res.get("metadata"), Mapping) else {}
@@ -1073,7 +1052,6 @@ def _derive_readonly_checks(
                     }
                 )
 
-    # Report CoreDNS API endpoint readiness (not an active DNS probe).
     if coredns_checked:
         checks.append(
             {
@@ -1114,7 +1092,6 @@ class KubernetesEvidenceCollector:
         """Register an immutable target alias with an isolated client adapter."""
         if max_concurrency <= 0:
             raise ValueError("max_concurrency must be greater than zero.")
-        # Collect all known credential strings for redaction.
         secrets = list(config.extra_secrets)
         if config.prometheus_bearer_token:
             secrets.append(config.prometheus_bearer_token)
@@ -1152,7 +1129,6 @@ class KubernetesEvidenceCollector:
             self._targets[config.context_alias] = entry
 
     def _get_target(self, target: TargetSelector) -> _RegisteredTarget:
-        # Enforce registered alias and namespace allowlist first.
         with self._lock:
             entry = self._targets.get(target.context_alias)
         if entry is None:
@@ -1170,7 +1146,6 @@ class KubernetesEvidenceCollector:
         return entry
 
     def _remaining_timeout(self, deadline_at: float, per_request: float) -> float:
-        # Cap each request to the remaining overall collection deadline.
         remaining = deadline_at - monotonic()
         if remaining <= 0:
             raise AdapterTimeoutError("Collection deadline exceeded.")
@@ -1197,7 +1172,6 @@ class KubernetesEvidenceCollector:
         retried_410 = False
 
         page = 0
-        # Paginate up to max_pages or max_items, bounded by deadline.
         while page < limits.max_pages and len(items) < max_items:
             timeout = self._remaining_timeout(
                 deadline_at, limits.per_request_timeout_seconds
@@ -1228,7 +1202,6 @@ class KubernetesEvidenceCollector:
             page += 1
             for item in result.items:
                 items.append(item)
-                # Stop mid-page if max_items is hit; mark truncated.
                 if len(items) >= max_items:
                     if result.continue_token or len(result.items) > 0:
                         truncated = True
@@ -1289,7 +1262,6 @@ class KubernetesEvidenceCollector:
         entry = self._get_target(target)
         safe_incident = redact_text(incident, entry.secrets)
 
-        # Acquire per-target semaphore; fall back to cache on timeout.
         acquired = entry.semaphore.acquire(timeout=active_limits.deadline_seconds)
         if not acquired:
             if active_limits.allow_cached_fallback:
@@ -1310,7 +1282,6 @@ class KubernetesEvidenceCollector:
             deadline_at = monotonic() + active_limits.deadline_seconds
             observed_at = utc_now_iso()
 
-            # Probe API discovery first to skip unsupported groups.
             try:
                 discovery_timeout = self._remaining_timeout(
                     deadline_at, active_limits.per_request_timeout_seconds
@@ -1334,7 +1305,6 @@ class KubernetesEvidenceCollector:
                     secrets=entry.secrets,
                 )
 
-            # 1. Resources (namespaced, cluster-scoped, and CoreDNS)
             resources: list[dict[str, Any]] = []
             raw_pods: list[dict[str, Any]] = []
             res_truncated = False
@@ -1364,7 +1334,6 @@ class KubernetesEvidenceCollector:
             for ns in target.namespaces:
                 endpointslice_ok = False
                 for group, version, plural, apply_selector in namespaced_specs:
-                    # Skip legacy Endpoints if EndpointSlice succeeded.
                     if plural == "endpoints" and endpointslice_ok:
                         continue
                     if group and not discovery.has_resource(group, plural):
@@ -1401,7 +1370,6 @@ class KubernetesEvidenceCollector:
                                 resources.append(cleaned)
                     except AdapterError as error:
                         st, rsn = _error_to_coverage_status(error)
-                        # Ignore 404 for optional APIs; stop on timeout.
                         if isinstance(error, AdapterNotFoundError):
                             continue
                         res_errors.append(st)
@@ -1409,7 +1377,6 @@ class KubernetesEvidenceCollector:
                         if isinstance(error, AdapterTimeoutError):
                             break
 
-            # Collect cluster-scoped storage, node, and RBAC resources.
             cluster_specs: list[tuple[str, str, str]] = [
                 ("storage.k8s.io", "v1", "storageclasses"),
                 ("", "v1", "persistentvolumes"),
@@ -1464,7 +1431,6 @@ class KubernetesEvidenceCollector:
                     res_errors.append(st)
                     res_reasons.append(f"{plural}:{rsn}")
 
-            # Inspect kube-system CoreDNS within the allowlist.
             coredns_checked = False
             if (
                 active_limits.include_coredns
@@ -1536,7 +1502,6 @@ class KubernetesEvidenceCollector:
                 truncated=res_truncated,
             )
 
-            # 2. Events (prefer events.k8s.io/v1, fall back to core/v1)
             events: list[dict[str, Any]] = []
             ev_truncated = False
             ev_errors: list[CoverageStatus] = []
@@ -1597,13 +1562,11 @@ class KubernetesEvidenceCollector:
                 truncated=ev_truncated,
             )
 
-            # 3. Logs (unhealthy pods first, bounded by byte cap)
             logs: list[dict[str, Any]] = []
             log_truncated = False
             log_errors: list[CoverageStatus] = []
             log_reasons: list[str] = []
             total_log_bytes = 0
-            # Prioritize unhealthy/restarting pods within cap.
             sorted_pods = sorted(raw_pods, key=_pod_sort_key)[
                 : active_limits.max_log_pods
             ]
@@ -1625,7 +1588,6 @@ class KubernetesEvidenceCollector:
                     if total_log_bytes >= active_limits.max_total_log_bytes:
                         log_truncated = True
                         break
-                    # Fetch previous logs first if restarts occurred.
                     streams = (True, False) if restarts > 0 else (False,)
                     for previous in streams:
                         if total_log_bytes >= active_limits.max_total_log_bytes:
@@ -1699,7 +1661,6 @@ class KubernetesEvidenceCollector:
                 truncated=log_truncated,
             )
 
-            # 4. Metrics (metrics.k8s.io plus optional Prometheus)
             metrics: list[dict[str, Any]] = []
             met_truncated = False
             met_errors: list[CoverageStatus] = []
@@ -1831,7 +1792,6 @@ class KubernetesEvidenceCollector:
                 truncated=met_truncated,
             )
 
-            # 5. Read-only Checks (derived purely from collected state)
             checks = _derive_readonly_checks(
                 resources, coredns_checked=coredns_checked
             )[: active_limits.max_checks]
@@ -1878,7 +1838,6 @@ class KubernetesEvidenceCollector:
                 secrets=entry.secrets,
             )
 
-            # Cache usable live snapshots; else try cached fallback.
             if snapshot.has_usable_evidence():
                 self._cache.put(snapshot)
                 return snapshot

@@ -43,7 +43,10 @@ def test_ghcr_workflow_builds_safely_on_pr_and_publishes_attested_multiarch_imag
     assert "workflow_call" in triggers
     assert "workflow_dispatch" in triggers
     assert "main" in triggers["push"]["branches"]
-    assert "tags" not in triggers["push"]
+    assert triggers["push"]["tags"] == [
+        "[0-9]*.[0-9]*.[0-9]*",
+        "v[0-9]*.[0-9]*.[0-9]*",
+    ]
 
     expected_paths = [
         "Dockerfile",
@@ -70,15 +73,6 @@ def test_ghcr_workflow_builds_safely_on_pr_and_publishes_attested_multiarch_imag
         "compose.yaml",
     ):
         assert excluded_path not in triggers["push"]["paths"]
-
-    tag_wf = _load_workflow(REPO_ROOT / ".github" / "workflows" / "ghcr-release-tag.yml")
-    assert tag_wf["on"]["push"]["tags"] == [
-        "[0-9]*.[0-9]*.[0-9]*",
-        "v[0-9]*.[0-9]*.[0-9]*",
-    ]
-    tag_job = tag_wf["jobs"]["publish-tag-image"]
-    assert tag_job["uses"] == "./.github/workflows/ghcr.yml"
-    assert tag_job["with"]["tag_name"] == "${{ github.ref_name }}"
 
     assert wf["permissions"] == {"contents": "read"}
     job = wf["jobs"]["container"]
@@ -108,24 +102,6 @@ def test_ghcr_workflow_builds_safely_on_pr_and_publishes_attested_multiarch_imag
     assert publish_build["with"]["platforms"] == "linux/amd64,linux/arm64"
     assert publish_build["with"]["sbom"] is True
     assert publish_build["with"]["provenance"] == "mode=max"
-
-
-def test_release_please_workflow_chains_ghcr_release_publish():
-    wf = _load_workflow(REPO_ROOT / ".github" / "workflows" / "release-please.yml")
-    triggers = wf["on"]
-    assert "main" in triggers["push"]["branches"]
-
-    rp_job = wf["jobs"]["release-please"]
-    assert rp_job["permissions"] == {"contents": "write", "pull-requests": "write"}
-    assert any(
-        s.get("uses") == "googleapis/release-please-action@v4" for s in rp_job["steps"]
-    )
-
-    pub_job = wf["jobs"]["publish-release-image"]
-    assert pub_job["needs"] == "release-please"
-    assert "release_created == 'true'" in pub_job["if"]
-    assert pub_job["uses"] == "./.github/workflows/ghcr.yml"
-    assert pub_job["with"]["tag_name"] == "${{ needs.release-please.outputs.tag_name }}"
 
 
 def test_container_docs_changelog_dockerfile_labels_and_compose_image_var():
@@ -197,32 +173,3 @@ def test_release_please_extra_files_sync_doc_versions():
             assert project_version in segment, (
                 f"Expected version {project_version!r} in marked segment of {rel_path}: {segment!r}"
             )
-
-
-def test_release_please_triggers_only_on_release_worthy_paths_and_commits():
-    config = json.loads((REPO_ROOT / "release-please-config.json").read_text(encoding="utf-8"))
-    sections = {entry["type"]: entry for entry in config["changelog-sections"]}
-    for non_release_type in ("docs", "chore", "ci", "test"):
-        assert sections[non_release_type].get("hidden") is True
-    for release_type in ("feat", "fix", "perf", "refactor"):
-        assert sections[release_type].get("hidden") is not True
-
-    wf = _load_workflow(REPO_ROOT / ".github/workflows/release-please.yml")
-    paths = wf["on"]["push"]["paths"]
-    for required_pattern in (
-        "rca/**",
-        "pyproject.toml",
-        "Dockerfile",
-        "compose.yaml",
-        "prompts/base.md",
-        "prompts/optimal.md",
-        "prompts/mas/*.md",
-        "!prompts/**/README.md",
-        "scenarios/**",
-        "!scenarios/**/README.md",
-        ".release-please-manifest.json",
-        "CHANGELOG.md",
-    ):
-        assert required_pattern in paths
-    for excluded_pattern in ("docs/**", "README.md", "tests/**", ".github/**"):
-        assert excluded_pattern not in paths

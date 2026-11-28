@@ -32,7 +32,6 @@ def _read_optional_secret(
     var_name: str,
     file_var_name: str,
 ) -> str | None:
-    # Return None when unset; fail fast on missing/empty secret files.
     raw = env.get(var_name, "").strip()
     if raw:
         return raw
@@ -70,7 +69,6 @@ def mock_complete(prompt_path: str, payload: Mapping[str, Any]) -> str:
             "namespace."
         )
 
-    # Return schema-compatible JSON stubs for each MAS specialist agent.
     if prompt_path == "mas/k8s-config-events.md":
         return json.dumps(
             {
@@ -108,7 +106,6 @@ def mock_complete(prompt_path: str, payload: Mapping[str, Any]) -> str:
             }
         )
 
-    # Fall through to synthesis JSON for optimal and MAS root-cause.
     return json.dumps(
         {
             "cause": "Mock offline diagnosis completed without live LLM inference.",
@@ -166,11 +163,9 @@ def _build_collector_from_env(
 ) -> tuple[CollectorFn | None, tuple[str, ...], list[str]]:
     kubeconfig_raw = env.get("RCANNON_KUBECONFIG_PATH", "").strip()
     targets_file_raw = env.get("RCANNON_TARGETS_CONFIG_FILE", "").strip()
-    # Collector is optional; omit both vars for bundle-only deployments.
     if not kubeconfig_raw and not targets_file_raw:
         return None, (), []
 
-    # Reject setting both single- and multi-target env vars together.
     if kubeconfig_raw and targets_file_raw:
         raise ValueError(
             "Configure either RCANNON_KUBECONFIG_PATH or "
@@ -182,7 +177,6 @@ def _build_collector_from_env(
     extra_secrets: list[str] = []
 
     if kubeconfig_raw:
-        # Single-target mode binds one kubeconfig context to a scope.
         kube_context = env.get("RCANNON_KUBE_CONTEXT", "").strip()
         if not kube_context:
             raise ValueError(
@@ -221,7 +215,6 @@ def _build_collector_from_env(
         )
         registered_aliases.append(alias)
     else:
-        # Multi-target mode loads cluster definitions from a JSON file.
         targets_path = Path(targets_file_raw)
         if not targets_path.is_file():
             raise ValueError("RCANNON_TARGETS_CONFIG_FILE does not exist.")
@@ -321,7 +314,6 @@ def create_app_from_env(environ: Mapping[str, str] | None = None) -> FastAPI:
         run_deadline_seconds=base_config.run_deadline_seconds,
         extra_redaction_secrets=merged_secrets,
     )
-    # Ensure SQLite parent directory exists before RunStore initializes.
     api_config.db_path.parent.mkdir(parents=True, exist_ok=True)
     app = create_app(config=api_config, complete=complete_fn, collector=collector_fn)
     app.state.provider_mode = provider_mode
@@ -329,7 +321,6 @@ def create_app_from_env(environ: Mapping[str, str] | None = None) -> FastAPI:
 
 
 def _main(argv: list[str] | None = None) -> int:
-    # CLI entrypoint for container pre-flight checks via --check-config.
     parser = argparse.ArgumentParser(
         description="RCAnnon API runtime configuration check."
     )
