@@ -1,45 +1,37 @@
-# Kubernetes RCA example case
+# Kubernetes RCA Example Cases
 
-This example case supports the experiment in `proposal.md`: compare a single agent with a basic prompt, a single agent with an optimized prompt, and a multi-agent system using the same incident evidence.
+These 16 scenarios support the experiment in the project proposal: run an incident in an isolated namespace (`rca-01`–`rca-16`), capture cluster context (manifests, events, logs, metrics, checks), and compare the `base`, `optimal`, and `mas` approaches against the known root cause in `rca.json`.
 
-## Example scenario
+## Scenarios
 
-- [16 — Misconfigured CNI plugin prevents Pod networking and sandbox creation](../scenarios/16/)
+| Case | Namespace | Failure Mode | Manifest |
+| --- | --- | --- | --- |
+| `01` | `rca-01` | Memory limit below working set (OOMKilled) | [manifest.yaml](../scenarios/01/manifest.yaml) |
+| `02` | `rca-02` | CPU throttling under load (`50m` limit) | [manifest.yaml](../scenarios/02/manifest.yaml) |
+| `03` | `rca-03` | Invalid `APP_MODE` in `ConfigMap/settings` | [manifest.yaml](../scenarios/03/manifest.yaml) |
+| `04` | `rca-04` | Nonexistent container image tag | [manifest.yaml](../scenarios/04/manifest.yaml) |
+| `05` | `rca-05` | Missing `api-token` key in `Secret/credentials` | [manifest.yaml](../scenarios/05/manifest.yaml) |
+| `06` | `rca-06` | Liveness probe kills slow-starting Pod | [manifest.yaml](../scenarios/06/manifest.yaml) |
+| `07` | `rca-07` | Readiness probe requests `/readyz` instead of `/ready` | [manifest.yaml](../scenarios/07/manifest.yaml) |
+| `08` | `rca-08` | `Service/api` selector typo (`app=ap1`) | [manifest.yaml](../scenarios/08/manifest.yaml) |
+| `09` | `rca-09` | `Service/api` wrong `targetPort` (`8080` vs `5678`) | [manifest.yaml](../scenarios/09/manifest.yaml) |
+| `10` | `rca-10` | Wrong dependency DNS name (`http://catalogue`) | [manifest.yaml](../scenarios/10/manifest.yaml) |
+| `11` | `rca-11` | `NetworkPolicy/frontend-egress` omits backend TCP `8080` | [manifest.yaml](../scenarios/11/manifest.yaml) |
+| `12` | `rca-12` | CPU request (`1000` cores) exceeds node capacity | [manifest.yaml](../scenarios/12/manifest.yaml) |
+| `13` | `rca-13` | PVC requests nonexistent `StorageClass` | [manifest.yaml](../scenarios/13/manifest.yaml) |
+| `14` | `rca-14` | `Role/config-reader` omits `list` on ConfigMaps | [manifest.yaml](../scenarios/14/manifest.yaml) |
+| `15` | `rca-15` | Backend OOM causes frontend HTTP `502` | [manifest.yaml](../scenarios/15/manifest.yaml) |
+| `16` | `rca-16` | Misconfigured CNI plugin (`nonexistent-cni-plugin`) | [manifest.yaml](../scenarios/16/manifest.yaml) |
 
-## Dataset format
+## Usage
 
-The dataset location is `scenarios/`, with one numbered directory per case containing a `README.md`, an `app/` directory, and an `rca.json` file. Each JSON file has exactly two top-level keys:
+Apply any scenario directly without Kustomize:
 
-```json
-{
-  "context": {
-    "incident": "User-visible problem and affected workload",
-    "time_window": "UTC start and end of the captured observation window",
-    "resources": [],
-    "events": [],
-    "logs": [],
-    "metrics": [],
-    "checks": []
-  },
-  "root-cause": {
-    "cause": "Specific fault and affected resource or configuration field",
-    "causal_chain": "How the fault produces the observed problem",
-    "supporting_evidence": [],
-    "remediation": "Recommended correction",
-    "recovery_check": "Observable condition confirming recovery"
-  }
-}
+```sh
+kubectl --context kind-local apply -f scenarios/01/manifest.yaml
 ```
 
-Give agents only `context`. Keep `root-cause` private to the evaluator. Use neutral directory names such as `01/`, so paths do not reveal diagnoses. The descriptive titles above are authoring notes, not agent input.
-
-Populate `context` with actual observations when implementing the cases. The evidence described below is expected evidence to capture, not fabricated telemetry to present as a real run. Preserve timestamps, namespaces, resource names, container names, units, and relevant configuration. Record unavailable evidence explicitly; an empty metrics list must not imply measured zero usage. Redact secret values while retaining key names and error categories.
-
-## Execution and evaluation conditions
-
-- Establish a healthy baseline, inject the specified fault, capture a fixed evidence window, then restore the baseline. Run one case at a time in an isolated test namespace.
-- The current demo contains HTTP echo applications. Cases requiring configuration validation, authentication, memory allocation, startup delays, or dependency calls have dedicated test workloads under `scenarios/`.
-- Flux manages the existing demo. Use dedicated test resources outside its reconciliation scope, or an explicit GitOps-controlled fault mechanism, so reconciliation does not silently undo a fault during capture.
-- Preserve the same evidence bundle and task prompt across all three approaches. Keep the injection instructions and expected answer outside agent input. Compare diagnosis accuracy, evidence correctness, output structure, analysis time, and total token usage across all agents and tool calls.
-- Score the specific underlying fault, not just a status such as `CrashLoopBackOff`. Require cited evidence and a causal explanation. Report unsupported claims separately. If essential evidence is missing, accept an appropriately qualified diagnosis rather than rewarding invented certainty.
-- Verify recovery after the correction, but keep recovery observations out of the incident input. The cases below have not been executed or validated against this cluster.
+Each directory (`scenarios/01/`–`scenarios/16/`) contains only three files:
+- `manifest.yaml` — single plain Kubernetes manifest in its isolated `rca-NN` namespace
+- `rca.json` — incident `context` and evaluator-only `root-cause`
+- `README.md` — short reproduction and cleanup instructions

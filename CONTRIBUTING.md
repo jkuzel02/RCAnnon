@@ -105,7 +105,7 @@ uv run --no-project --with-requirements .github/scripts/requirements.txt \
    infrastructure/compose/secrets/*.md
 ```
 
-Before pushing any changes to the Kubernetes case or test setup, provision a minimal local Kind cluster (`metrics-server` + read-only RBAC) and use the example CNI outage scenario (`scenarios/16`):
+Before pushing any changes to the Kubernetes cases or test setup, provision a minimal local Kind cluster (`metrics-server` + read-only RBAC) and test with the 16 minimal single-manifest scenarios (`scenarios/01`–`scenarios/16`):
 
 ```sh
 ./infrastructure/k8s/bootstrap.sh
