@@ -11,6 +11,7 @@ bash try-rcannon.sh up
 ```
 
 The script:
+
 - Initializes isolated API bearer tokens in Docker volumes (`secrets-init`).
 - Starts the `rcannon` FastAPI service on `http://127.0.0.1:8000` in offline `mock` mode.
 - Seeds a sample Kubernetes incident snapshot (`lab/demo`) so every API route works without an external LLM key or Kubernetes cluster.
