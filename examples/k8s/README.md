@@ -11,7 +11,7 @@ This directory provisions a minimal local Kubernetes cluster (`kind-local`) for 
 ## Bootstrap
 
 ```sh
-bash infrastructure/k8s/bootstrap.sh
+bash examples/k8s/bootstrap.sh
 ```
 
 The script:

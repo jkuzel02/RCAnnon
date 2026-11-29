@@ -17,7 +17,7 @@ compose.override.yaml
 .env.*
 docs
 evaluation
-infrastructure
+examples
 prompts/README.md
 prompts/**/README.md
 scenarios

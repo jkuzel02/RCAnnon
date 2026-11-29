@@ -32,7 +32,7 @@ Always follow set of these steps, when contributing your work:
 
    - Make sure the change addresses a linked issue.
    - The PR description states **WHAT** has been changed, **WHY** it had to be changed, and most importantly **HOW** it was **TESTED**!.
-   - If `infrastructure/k8s/` directory was touched, assure the Kind lab setup (`bootstrap.sh`) still works correctly.
+   - If `examples/k8s/` directory was touched, assure the Kind lab setup (`bootstrap.sh`) still works correctly.
 
 6. **Merges** - Merge of code to a `main` branch should always be performed by a human, NOT a machine! This rule ensures, the code review will always be performed by a human that can take the responsibility of it.
 
@@ -42,7 +42,7 @@ Always follow set of these steps, when contributing your work:
    - **Automated changelog:** `CHANGELOG.md` and version bumps are automated via Release Please (`.github/workflows/release-please.yml` and `release-please-config.json`) from [Conventional Commits](https://www.conventionalcommits.org/). Write accurate English Conventional Commit titles because they generate release notes. NEVER NOT manually edit the changelog!
    - **Release triggers:**
       - Documentation-only (`README.md`, `docs/**`, `CONTRIBUTING.md`, `SECURITY.md`,, `**/README.md`), test-only (`tests/**`), and CI-only changes do not trigger new releases.
-      - Releases trigger only when the runtime codebase (`src/`), Python/container packaging (`pyproject.toml`, `Dockerfile`, `compose.yaml`, runtime `infrastructure/` assets), locked system prompts (`prompts/`), or incident scenarios (`scenarios/`) change.
+      - Releases trigger only when the runtime codebase (`src/`), Python/container packaging (`pyproject.toml`, `Dockerfile`, `compose.yaml`), locked system prompts (`prompts/`), or incident scenarios (`scenarios/`) change.
    - **Release approvals and GHCR publishing:** Release PRs opened by Release Please require human review and human merge just like any other PR (AI agents must NEVER approve, merge, or push release tags). Merging a Release PR creates the matching tag, GitHub Release, and multi-architecture container image (`ghcr.io/jkuzel02/rcannon:<version>`, discussed further in [documentation](docs/container-image.md)).
 
 8. **Cleanup** - After a PR is merged (or before starting a new, previously unrelated work), switch back to `main`, run `git pull --ff-only`, and delete the merged local branch (`git branch -d <branch>`). This does NOT apply for the work, that is possible to fit into an existing issue (even closed ones, that could actually be reopened for that reason).
@@ -88,10 +88,10 @@ Offline prompt and schema validation tests (`tests/prompt_checks/`) run in secon
 Before pushing any changes to the Kubernetes cases or test setup, provision a minimal local Kind cluster (`metrics-server` + read-only RBAC) and test with the 16 minimal single-manifest scenarios (`scenarios/01`–`scenarios/16`):
 
 ```sh
-./infrastructure/k8s/bootstrap.sh
+./examples/k8s/bootstrap.sh
 ```
 
-> Clean up anytime with `kind delete cluster --name local`. See [infrastructure/k8s/README.md](./infrastructure/k8s/README.md) and [docs/scenarios.md](./docs/scenarios.md) for lab details, fault-injection rules, and `rca.json` format.
+> Clean up anytime with `kind delete cluster --name local`. See [examples/k8s/README.md](./examples/k8s/README.md) and [docs/scenarios.md](./docs/scenarios.md) for lab details, fault-injection rules, and `rca.json` format.
 
 ### Project Status & Roadmap
 
@@ -106,7 +106,7 @@ RCAnnon/
 ├── src/             # Architecture v2 Python application (FastAPI + FastMCP, evidence, workflows, SQLite; will also house prompts/)
 ├── prompts/         # Locked versioned system prompts (base.md, optimal.md, mas/*.md; planned to move under src/)
 ├── scenarios/       # 16 reproducible Kubernetes incident specs (01..16) with manifest.yaml + rca.json
-├── infrastructure/  # Minimal Kind lab cluster (k8s/)
+├── examples/        # Minimal Kind lab cluster (k8s/)
 ├── docs/            # Architecture v2 blueprint, scenarios, testing, and guides
 └── tests/           # Prompt validation tests (tests/prompt_checks/)
 ```
@@ -119,7 +119,7 @@ RCAnnon/
 | [docs/getting-started.md](./docs/getting-started.md) | Offline local Docker Compose demo (`try-rcannon.sh`) with seeded incident and `curl` queries |
 | [docs/scenarios.md](./docs/scenarios.md) | 16 reproducible Kubernetes incidents specs (01..16) with manifest.yaml + rca.json description |
 | [docs/testing.md](./docs/testing.md) | Focused `pytest` commands, workflow contract, and MAS claim-validation guarantees |
-| [infrastructure/k8s/README.md](./infrastructure/k8s/README.md) | Kind lab cluster description |
+| [examples/k8s/README.md](./examples/k8s/README.md) | Kind lab cluster description |
 | [tests/prompt_checks/README.md](./tests/prompt_checks/README.md) | Local live LLM prompt smoke checks against any OpenAI API-compatible Model Provider descriptions |
 | [SECURITY.md](./SECURITY.md) | Isolation model, container posture verification, and vulnerability reporting |
 | [CHANGELOG.md](./CHANGELOG.md) | Automated Conventional Commits release history |

@@ -36,4 +36,4 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 - `scenarios/`: 16 minimal single-manifest Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
 - `tests/prompt_checks/`: Self-contained offline prompt and schema validation tests.
 - `tests/benchmarks/`: Planned live `pytest` benchmark suite (excluded from default offline CI) that calls the running Docker `/api`, validates the `RCA` JSON schema, and scores against `scenarios/NN/rca.json`.
-- `infrastructure/k8s/`: Minimal `kind` lab (`metrics-server` + read-only RBAC).
+- `examples/k8s/`: Minimal `kind` lab (`metrics-server` + read-only RBAC).

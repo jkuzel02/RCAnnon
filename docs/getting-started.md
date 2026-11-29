@@ -11,7 +11,7 @@ RCAnnon is currently transitioning to **Architecture v2** (`src/`): a minimal Do
   ```
 - **Minimal Kind lab (16 scenarios in `scenarios/01`–`scenarios/16`):**
   ```sh
-  bash infrastructure/k8s/bootstrap.sh
+  bash examples/k8s/bootstrap.sh
   kubectl --context kind-local apply -f scenarios/01/manifest.yaml
   ```
 

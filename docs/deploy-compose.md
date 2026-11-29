@@ -7,7 +7,7 @@ RCAnnon v2 is designed to run in Docker with a single `Dockerfile` and `compose.
 ## Local Kind Target Cluster
 
 ```sh
-bash infrastructure/k8s/bootstrap.sh
+bash examples/k8s/bootstrap.sh
 ```
 
 This creates a minimal `kind` cluster with `metrics-server`, read-only RBAC, and a scoped `kubeconfig` for Compose.
