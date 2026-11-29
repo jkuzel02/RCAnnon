@@ -16,6 +16,9 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
   - **MCP Server (`/mcp`, Streamable HTTP):** Exposes 3 core tools for AI coding assistants:
     - `analyze_incident`, `list_workflows`, and `collect_evidence`
 - **Stateless Evidence + Selectable Workflows:** The Kubernetes Evidence Service collects a read-only, secret-redacted namespace snapshot per criteria (`manifests`, `events`, `logs`, `metrics`, `checks`) in memory and routes evidence to the selected `LangGraph` workflow (`base`, `optimal`, or `mas`) backed by an OpenAI-compatible model provider.
+- **Privacy-Safe Telemetry & Comprehensible Logging:**
+  - **OpenTelemetry (`OTLP`):** Exports correlated traces and metrics across `/api`, `/mcp`, `Kubernetes Evidence`, and `LangGraph` workflow/model calls (latency, token usage, coverage, and outcome status) while stripping raw prompts, pod logs, kubeconfig contents, and credentials. Telemetry export never blocks diagnostics if no collector is configured or reachable.
+  - **Application Logging (`logger`):** Uses Python's `logger` (`logging`) library to emit structured, comprehensible application logs for request lifecycle, evidence collection, workflow execution, and error diagnostics (scrubbed of secrets).
 
 ## Runtime Flow
 
@@ -28,7 +31,7 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 
 ## Repository Layout (`v2` Reset)
 
-- `src/rcannon/`: Architecture v2 application package (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows).
+- `src/rcannon/`: Architecture v2 application package (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows, `OpenTelemetry` + `logger` observability).
 - `src/rcannon/prompts/`: Locked versioned system prompts (`base.md`, `optimal.md`, `mas/*.md`) loaded by the workflows at runtime and shipped in the image. See [Prompts](prompts.md).
 - `scenarios/`: 16 minimal single-manifest Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
 - `tests/prompt_checks/`: Self-contained offline prompt and schema validation tests.
