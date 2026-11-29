@@ -11,9 +11,9 @@ on:
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
-      - '.github/workflows/test.yml'
+      - '.github/workflows/tests.yml'
 
-  # Re-run on main after merging
+  # Re-run on main after a PR is merged
   push:
     branches: [main]
     paths:
@@ -24,11 +24,12 @@ on:
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
-      - '.github/workflows/test.yml'
+      - '.github/workflows/tests.yml'
 
   # Allow manual runs from the GitHub Actions UI
   workflow_dispatch:
 
+# Least-privilege token: only read repository contents
 permissions:
   contents: read
 
@@ -37,18 +38,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Fetch the repository without persisting git credentials
       - name: Check out repository
         uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      # Install Python 3.12 (from .python-version) and uv with dependency caching
+      # Install uv and Python 3.12 (pinned in .python-version) with cached dependencies
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
         with:
           python-version-file: .python-version
           enable-cache: true
 
-      # Runs tests/prompt_checks/ now and any future tests/ once src/ is added
+      # Run the test suite (-rx shows extra summary info for skipped/xfailed tests)
+      # Covers tests/prompt_checks/ now and any future unit/integration tests once src/ is added
       - name: Run pytest
         run: uv run pytest tests -rx
