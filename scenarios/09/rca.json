@@ -85,7 +85,7 @@
       "Application configuration/listening logs identify port 5678.",
       "Direct Pod-IP:5678 requests succeed while Pod-IP:8080 requests fail; endpoint addresses are selected and ready."
     ],
-    "remediation": "Update Service/api in manifest.yaml to set targetPort: 5678 and re-apply manifest.yaml.",
+    "remediation": "Update Service/api targetPort from 8080 to 5678.",
     "recovery_check": "Requests through the existing Service address succeed with ready endpoints on port 5678."
   }
 }

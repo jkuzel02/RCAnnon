@@ -74,7 +74,7 @@
       "The faulty Pod template has no startupProbe.",
       "Liveness failure and killing events occur before the application logs listening; memory evidence does not indicate OOM."
     ],
-    "remediation": "Update Deployment/api in manifest.yaml to add a startupProbe (or increase initialDelaySeconds) covering the 40-second startup and re-apply manifest.yaml.",
+    "remediation": "Add a startupProbe (or increase livenessProbe.initialDelaySeconds) on Deployment/api to cover the 40-second startup.",
     "recovery_check": "Initialization completes, the HTTP listener starts, and subsequent startup, readiness, and liveness checks pass without more restarts."
   }
 }

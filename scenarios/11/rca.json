@@ -149,7 +149,7 @@
       "Service/backend endpoints and backend readiness are healthy, and frontend DNS lookup succeeds.",
       "A frontend TCP check to backend:8080 fails while the equivalent check from the unselected control client succeeds; review every additive policy."
     ],
-    "remediation": "Update NetworkPolicy/frontend-egress in manifest.yaml to allow egress to backend pods on TCP port 8080 and re-apply manifest.yaml.",
+    "remediation": "Update NetworkPolicy/frontend-egress to allow egress to backend pods on TCP port 8080.",
     "recovery_check": "Frontend-to-backend requests succeed with the policy still selecting the frontend and DNS continuing to work."
   }
 }

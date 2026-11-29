@@ -66,7 +66,7 @@
       "Pod has no assigned node and scheduler events report insufficient CPU.",
       "There are no unrelated affinity/taint constraints; low instantaneous CPU utilization does not satisfy an oversized request."
     ],
-    "remediation": "Update Deployment/api in manifest.yaml to lower the CPU request to a schedulable value (such as 25m) and re-apply manifest.yaml.",
+    "remediation": "Lower the web container CPU request on Deployment/api to a schedulable value (such as 25m).",
     "recovery_check": "The Pod receives a node assignment and becomes ready."
   }
 }
