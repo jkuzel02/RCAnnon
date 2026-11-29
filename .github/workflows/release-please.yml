@@ -17,7 +17,7 @@ on:
       - 'infrastructure/k8s/rbac/**'
       - 'infrastructure/k8s/bootstrap.sh'
       - 'infrastructure/k8s/kind/**'
-      - 'infrastructure/k8s/flux/**'
+      - 'infrastructure/k8s/metrics-server/**'
       - 'prompts/base.md'
       - 'prompts/optimal.md'
       - 'prompts/mas/*.md'

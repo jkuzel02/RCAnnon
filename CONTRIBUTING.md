@@ -32,7 +32,7 @@ Always follow set of these steps, when contributing your work:
 
    - Make sure the change addresses a linked issue.
    - The PR description states **WHAT** has been changed, **WHY** it had to be changed, and most importantly **HOW** it was **TESTED**!.
-   - If `infrastructure/k8s/` directory was touched, assure the FluxCD GitOps setup will still work correctly and will comply with the intension.
+   - If `infrastructure/k8s/` directory was touched, assure the Kind lab setup (`bootstrap.sh`) still works correctly.
 
 6. **Merges** - Merge of code to a `main` branch should always be performed by a human, NOT a machine! This rule ensures, the code review will always be performed by a human that can take the responsibility of it.
 
