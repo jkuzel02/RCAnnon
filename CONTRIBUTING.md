@@ -95,7 +95,7 @@ Before pushing any changes to the Kubernetes cases or test setup, provision a mi
 
 ### Project Status & Roadmap
 
-- [x] **Architecture v2 Blueprint & Diagrams** — FastAPI + FastMCP, Kubernetes Evidence Service, selectable LangGraph workflows, SQLite ([docs/architecture.md](./docs/architecture.md))
+- [x] **Architecture v2 Blueprint & Diagrams** — FastAPI + FastMCP, Kubernetes Evidence Service, selectable LangGraph workflows ([docs/architecture.md](./docs/architecture.md))
 - [x] **16 Minimal Kubernetes Scenarios & Prompt Suite** — `scenarios/01`–`16` (`manifest.yaml` + `rca.json`) and offline prompt checks (`src/rcannon/prompts/`, `tests/prompt_checks/`)
 - [ ] **Architecture v2 Application (`src/`)** — Minimal Docker-first FastAPI + FastMCP implementation, read-only Kubernetes Evidence Service, and `base`/`optimal`/`mas` workflows
 
@@ -103,7 +103,7 @@ Before pushing any changes to the Kubernetes cases or test setup, provision a mi
 
 ```text
 RCAnnon/
-├── src/rcannon/     # Architecture v2 Python package (FastAPI + FastMCP, evidence, workflows, SQLite)
+├── src/rcannon/     # Architecture v2 Python package (FastAPI + FastMCP, evidence, workflows)
 │   └── prompts/     # Locked versioned system prompts (base.md, optimal.md, mas/*.md)
 ├── scenarios/       # 16 reproducible Kubernetes incident specs (01..16) with manifest.yaml + rca.json
 ├── examples/        # Minimal Kind lab cluster (k8s/)

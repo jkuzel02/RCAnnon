@@ -6,17 +6,16 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 
 ## Design Goals
 
-- **Zero-friction Docker usage (planned):** Single `Dockerfile` + single `compose.yaml` with minimal `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL` as in `.env.example`), mounted `kubeconfig`, and one `SQLite` volume. Neither file exists until the application is implemented.
+- **Zero-friction Docker usage (planned):** Single `Dockerfile` + single `compose.yaml` with minimal `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL` as in `.env.example`) and mounted `kubeconfig`. Neither file exists until the application is implemented.
 - **Single ASGI Server (Port `8000`):**
   - **REST API (`/api`):** Clean HTTP endpoints without OpenAI `/v1/chat/completions` emulation:
     - `POST /api/analyze` — run RCA for a target namespace (supports per-request `workflow`: `base` | `optimal` | `mas`)
     - `GET /api/workflows` — list available workflows
     - `GET` / `PUT /api/workflows/default` — inspect or switch the default workflow (useful before running `pytest` benchmarks)
-    - `GET /api/runs/{id}` — retrieve a stored analysis run
     - `GET /api/health` — liveness/readiness check
-  - **MCP Server (`/mcp`, Streamable HTTP):** Exposes 4 core tools for AI coding assistants:
-    - `analyze_incident`, `list_workflows`, `collect_evidence`, and `get_run`
-- **Deterministic Evidence + Selectable Workflows:** The Kubernetes Evidence Service collects a read-only, secret-redacted namespace snapshot per criteria (`manifests`, `events`, `logs`, `metrics`, `checks`), stores snapshots and runs in `SQLite`, and routes evidence to the selected `LangGraph` workflow (`base`, `optimal`, or `mas`) backed by an OpenAI-compatible model provider.
+  - **MCP Server (`/mcp`, Streamable HTTP):** Exposes 3 core tools for AI coding assistants:
+    - `analyze_incident`, `list_workflows`, and `collect_evidence`
+- **Stateless Evidence + Selectable Workflows:** The Kubernetes Evidence Service collects a read-only, secret-redacted namespace snapshot per criteria (`manifests`, `events`, `logs`, `metrics`, `checks`) in memory and routes evidence to the selected `LangGraph` workflow (`base`, `optimal`, or `mas`) backed by an OpenAI-compatible model provider.
 
 ## Runtime Flow
 
@@ -24,12 +23,12 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 > A `detailed-architecture.svg` diagram will be added once the `src/` service and LangGraph workflow execution paths are implemented.
 
 1. **Request (`/api` or `/mcp`):** A caller selects a workflow (`base`, `optimal`, or `mas`)—or uses the configured default—and targets a cluster/namespace.
-2. **Collect Evidence:** The Kubernetes Evidence Service gathers manifests, events, logs, metrics (`metrics.k8s.io`), and diagnostic checks read-only, redacts secrets, and saves the snapshot in `SQLite`.
-3. **Run Workflow & Store:** `LangGraph` executes the selected workflow against the OpenAI-compatible model provider, persists the run in `SQLite`, and returns the structured `RCA` result.
+2. **Collect Evidence:** The Kubernetes Evidence Service gathers manifests, events, logs, metrics (`metrics.k8s.io`), and diagnostic checks read-only and redacts secrets in memory.
+3. **Run Workflow:** `LangGraph` executes the selected workflow against the OpenAI-compatible model provider and returns the structured `RCA` result directly.
 
 ## Repository Layout (`v2` Reset)
 
-- `src/rcannon/`: Architecture v2 application package (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows, `SQLite` store).
+- `src/rcannon/`: Architecture v2 application package (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows).
 - `src/rcannon/prompts/`: Locked versioned system prompts (`base.md`, `optimal.md`, `mas/*.md`) loaded by the workflows at runtime and shipped in the image. See [Prompts](prompts.md).
 - `scenarios/`: 16 minimal single-manifest Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
 - `tests/prompt_checks/`: Self-contained offline prompt and schema validation tests.
