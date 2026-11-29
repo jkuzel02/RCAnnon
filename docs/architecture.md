@@ -14,12 +14,12 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 
 ## Runtime Flow
 
-![RCAnnon v2 Runtime Flow](diagrams/architecture-runtime.svg)
+> [!NOTE]
+> A dedicated runtime flow diagram will be added once the `src/` service and LangGraph workflow execution paths are implemented.
 
 1. **Request (`cURL` or `MCP`):** A caller selects a workflow (`base`, `optimal`, or `mas`) and targets a cluster/namespace.
-2. **Collect Evidence:** The Kubernetes Evidence Service gathers manifests, events, logs, metrics (`metrics.k8s.io`), and diagnostic checks read-only, redacts secrets, and stores a snapshot in `SQLite`.
-3. **Run Workflow:** If usable evidence exists, the selected `LangGraph` workflow queries the OpenAI-compatible model provider; otherwise it returns `insufficient_evidence`.
-4. **Store & Return:** Results are saved in `SQLite` and returned as JSON, SSE, or an MCP tool response.
+2. **Orchestration & Evidence:** `FastAPI` / `FastMCP` dispatches the selected `LangGraph` workflow, which uses the Kubernetes Evidence Service (read-only manifests, events, logs, metrics) and persists snapshots/runs in `SQLite`.
+3. **Model & Response:** The workflow queries the OpenAI-compatible model provider and returns JSON, SSE, or an MCP tool result.
 
 ## Repository Layout (`v2` Reset)
 
@@ -27,4 +27,4 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 - `prompts/`: Locked versioned system prompts (`base.md`, `optimal.md`, `mas/*.md`).
 - `scenarios/`: 16 minimal single-manifest Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
 - `tests/prompt_checks/`: Self-contained offline prompt and schema validation tests.
-- `infrastructure/`: Minimal `kind` lab (`metrics-server` + read-only RBAC) and Docker Compose templates.
+- `infrastructure/k8s/`: Minimal `kind` lab (`metrics-server` + read-only RBAC).
