@@ -4,8 +4,6 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 
 ![RCAnnon v2 Architecture](diagrams/architecture.svg)
 
-[Editable Draw.io source](diagrams/architecture.drawio)
-
 ## Design Goals
 
 - **Zero-friction Docker usage (planned):** Single `Dockerfile` + single `compose.yaml` with minimal `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL` as in `.env.example`), mounted `kubeconfig`, and one `SQLite` volume. Neither file exists until the application is implemented.
