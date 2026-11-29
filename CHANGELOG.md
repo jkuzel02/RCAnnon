@@ -4,6 +4,13 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.3.1](https://github.com/jkuzel02/RCAnnon/compare/0.3.0...0.3.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* sync rca.json context.resources with minimal manifest.yaml files ([05d6784](https://github.com/jkuzel02/RCAnnon/commit/05d678496e9abd429846bc003e5e512899453444)), closes [#105](https://github.com/jkuzel02/RCAnnon/issues/105)
+
 ## [0.3.0](https://github.com/jkuzel02/RCAnnon/compare/0.3.0...0.3.0) (2026-11-28)
 
 
