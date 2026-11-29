@@ -4,6 +4,30 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.4.0](https://github.com/jkuzel02/RCAnnon/compare/0.3.2...0.4.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* move prompts into src/rcannon and drop unimplemented files
+* remove v1 infrastructure/compose directory
+* reset to Architecture v2 blueprint with prompt-only tests
+
+### Features
+
+* change name of files ([2e6bbeb](https://github.com/jkuzel02/RCAnnon/commit/2e6bbeb685f104d181b39a7a371c305d4f17b8a3))
+
+
+### Code Refactoring
+
+* move prompts into src/rcannon and drop unimplemented files ([fc07b34](https://github.com/jkuzel02/RCAnnon/commit/fc07b3490fbad40080a1e343617294331b43f686)), closes [#111](https://github.com/jkuzel02/RCAnnon/issues/111)
+* reset to Architecture v2 blueprint with prompt-only tests ([a937076](https://github.com/jkuzel02/RCAnnon/commit/a93707673078eeddac4659776c18a72464691ec3)), closes [#111](https://github.com/jkuzel02/RCAnnon/issues/111)
+
+
+### Miscellaneous Chores
+
+* remove v1 infrastructure/compose directory ([f5e3f4b](https://github.com/jkuzel02/RCAnnon/commit/f5e3f4b1a7840ba12662a26b17e4593b53681097)), closes [#111](https://github.com/jkuzel02/RCAnnon/issues/111)
+
 ## [0.3.2](https://github.com/jkuzel02/RCAnnon/compare/0.3.1...0.3.2) (2026-11-29)
 
 
