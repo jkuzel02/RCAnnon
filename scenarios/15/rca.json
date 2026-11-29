@@ -326,7 +326,7 @@
       "Correlate backend OOM/restart timestamps and endpoint readiness changes with frontend dependency errors and load-generator HTTP 502 responses.",
       "The frontend remains healthy without local restarts or resource exhaustion; node conditions exclude node memory pressure."
     ],
-    "remediation": "Restore only the backend memory limit to 256Mi using app/.",
+    "remediation": "Restore only the backend memory limit to 256Mi using manifest.yaml.",
     "recovery_check": "The backend completes its allocation without new OOM terminations and frontend requests succeed at the original offered load."
   }
 }

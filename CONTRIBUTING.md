@@ -134,7 +134,7 @@ RCAnnon/
 │   ├── providers/   # Shared OpenAI-compatible Chat Completions adapter
 │   └── workflows/   # base, optimal, parallel mas workflows & MAS evidence validation
 ├── prompts/         # Locked versioned system prompts (base.md, optimal.md, mas/*.md)
-├── scenarios/       # 16 reproducible Kubernetes incidents specs (01..16) with app/ + rca.json
+├── scenarios/       # 16 reproducible Kubernetes incidents specs (01..16) with manifest.yaml + rca.json
 ├── infrastructure/  # Docker Compose packaging & Kind lab cluster
 ├── docs/            # Architecture, container image, scenarios, testing, and user guides
 └── tests/           # Pytest suites and live prompt checks
@@ -146,7 +146,7 @@ RCAnnon/
 | [docs/container-image.md](./docs/container-image.md) | Multi-arch GHCR container image usage, runtime posture, env/secret config, and SBOM/SLSA verification |
 | [docs/deploy-compose.md](./docs/deploy-compose.md) | Two-command Docker Compose deployment with optional Kind cluster, OpenAI config, and `curl` examples |
 | [docs/getting-started.md](./docs/getting-started.md) | Offline local Docker Compose demo (`try-rcannon.sh`) with seeded incident and `curl` queries |
-| [docs/scenarios.md](./docs/scenarios.md) | 16 reproducible Kubernetes incidents specs (01..16) with app/ + rca.json description |
+| [docs/scenarios.md](./docs/scenarios.md) | 16 reproducible Kubernetes incidents specs (01..16) with manifest.yaml + rca.json description |
 | [docs/testing.md](./docs/testing.md) | Focused `pytest` commands, workflow contract, and MAS claim-validation guarantees |
 | [infrastructure/k8s/README.md](./infrastructure/k8s/README.md) | Kind lab cluster description |
 | [tests/prompt_checks/README.md](./tests/prompt_checks/README.md) | Local live LLM prompt smoke checks against any OpenAI API-compatible Model Provider descriptions |

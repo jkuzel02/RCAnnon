@@ -162,7 +162,7 @@
       "The Role verbs include get but not list for core ConfigMaps.",
       "Controller logs show get=200 and list=403 Forbidden identifying the ServiceAccount; authorization checks agree."
     ],
-    "remediation": "Restore the namespace-scoped list permission in Role/config-reader using app/.",
+    "remediation": "Restore the namespace-scoped list permission in Role/config-reader using manifest.yaml.",
     "recovery_check": "The same ServiceAccount can list ConfigMaps and controller logs show successful reconciliation without granting cluster-admin."
   }
 }

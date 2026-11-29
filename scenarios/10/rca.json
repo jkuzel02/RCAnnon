@@ -243,7 +243,7 @@
       "Lookup from the frontend network context fails for catalogue but succeeds for catalog.",
       "A direct request to http://catalog succeeds and frontend logs show name-resolution errors for the configured URL."
     ],
-    "remediation": "Restore DEPENDENCY_URL=http://catalog using app/.",
+    "remediation": "Restore DEPENDENCY_URL=http://catalog using manifest.yaml.",
     "recovery_check": "The frontend resolves its configured dependency and returns successful responses."
   }
 }

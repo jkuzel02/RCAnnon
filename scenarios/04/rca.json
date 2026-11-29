@@ -136,7 +136,7 @@
       "Image-pull events identify a missing manifest or tag, rather than a transport or authorization failure.",
       "The same registry and network can retrieve the known-good python:3.12.8-slim image; this must be checked independently."
     ],
-    "remediation": "Restore the known-good python:3.12.8-slim image by applying app/.",
+    "remediation": "Restore the known-good python:3.12.8-slim image by applying manifest.yaml.",
     "recovery_check": "The image is retrieved successfully and the new api replica becomes ready."
   }
 }

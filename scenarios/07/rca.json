@@ -145,7 +145,7 @@
       "Direct Pod checks show /ready returns 200 and /readyz returns 404.",
       "Pod Ready=false and endpoint ready=false, with no new restarts."
     ],
-    "remediation": "Restore the readiness path to /ready by applying app/.",
+    "remediation": "Restore the readiness path to /ready by applying manifest.yaml.",
     "recovery_check": "Pod Ready becomes true, the endpoint becomes ready, and requests through Service/api succeed."
   }
 }

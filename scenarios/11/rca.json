@@ -356,7 +356,7 @@
       "Service/backend endpoints and backend readiness are healthy, and frontend DNS lookup succeeds.",
       "A frontend TCP check to backend:8080 fails while the equivalent check from the unselected control client succeeds; review every additive policy."
     ],
-    "remediation": "Restore the narrowly scoped backend TCP 8080 egress rule using app/.",
+    "remediation": "Restore the narrowly scoped backend TCP 8080 egress rule using manifest.yaml.",
     "recovery_check": "Frontend-to-backend requests succeed with the policy still selecting the frontend and DNS continuing to work."
   }
 }
