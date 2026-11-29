@@ -1,0 +1,54 @@
+name: Tests
+
+on:
+  # Run pytest (including prompt checks) on PRs touching code, prompts, scenarios, or deps
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'prompts/**'
+      - 'scenarios/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.python-version'
+      - '.github/workflows/test.yml'
+
+  # Re-run on main after merging
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'prompts/**'
+      - 'scenarios/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.python-version'
+      - '.github/workflows/test.yml'
+
+  # Allow manual runs from the GitHub Actions UI
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # Install Python 3.12 (from .python-version) and uv with dependency caching
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version-file: .python-version
+          enable-cache: true
+
+      # Runs tests/prompt_checks/ now and any future tests/ once src/ is added
+      - name: Run pytest
+        run: uv run pytest tests -rx
