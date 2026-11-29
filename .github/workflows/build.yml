@@ -1,4 +1,4 @@
-name: Container image
+name: Build
 
 on:
   # Validate that the Docker image builds on pull requests

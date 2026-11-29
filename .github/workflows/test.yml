@@ -1,4 +1,4 @@
-name: Tests
+name: Test
 
 on:
   # Run pytest (including prompt checks) on PRs touching code, prompts, scenarios, or deps
