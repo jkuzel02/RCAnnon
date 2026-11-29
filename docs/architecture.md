@@ -1,6 +1,6 @@
 # RCAnnon Architecture v2
 
-RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) service being built under `src/`. It exposes both a REST HTTP API (`FastAPI` at `/api`) and an MCP server (`FastMCP` at `/mcp`) on a single port (`8000`) so users, `pytest` benchmarks, and AI coding assistants (Antigravity, Codex, Claude Code, and similar tools) can run and compare the three LangGraph workflows (`base`, `optimal`, `mas`) against a target Kubernetes cluster with minimal setup.
+RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) service being built under `src/`. It exposes both a REST HTTP API (`FastAPI` at `/api`) and an MCP server (`FastMCP` at `/mcp`) on a single port (`8000`) so users, `pytest` benchmarks, and AI coding assistants (Antigravity, Codex, Claude Code, OpenCode, Vibe, and similar tools) can run and compare the three LangGraph workflows (`base`, `optimal`, `mas`) against a target Kubernetes cluster with minimal setup.
 
 ![RCAnnon v2 Architecture](diagrams/architecture.svg)
 
