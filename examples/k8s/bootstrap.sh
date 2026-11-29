@@ -17,7 +17,7 @@ kubectl --context "$context" apply -k metrics-server/
 # Create the namespaces and apply the read-only RBAC used by RCAnnon
 kubectl --context "$context" create namespace rcannon-system --dry-run=client -o yaml | kubectl --context "$context" apply -f -
 kubectl --context "$context" create namespace demo --dry-run=client -o yaml | kubectl --context "$context" apply -f -
-kubectl --context "$context" apply -f rbac/rcannon-readonly.yaml
+kubectl --context "$context" apply -f rbac/manifest.yaml
 
 printf '\nKind lab ready (bare cluster + metrics-server + read-only RBAC).\n'
 printf 'Kubernetes context: %s\n' "$context"
