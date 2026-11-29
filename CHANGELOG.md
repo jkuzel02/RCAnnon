@@ -4,6 +4,14 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.3.2](https://github.com/jkuzel02/RCAnnon/compare/0.3.1...0.3.2) (2026-11-29)
+
+
+### Code Refactoring
+
+* slim down prompts and remove scenario/file leakage ([2194846](https://github.com/jkuzel02/RCAnnon/commit/2194846b950b2e056fba1724bdc61ab20e6974da))
+* slim down prompts and remove scenario/file leakage ([7be763f](https://github.com/jkuzel02/RCAnnon/commit/7be763f71a37d86133d79ede16c7893a3b8e607e)), closes [#108](https://github.com/jkuzel02/RCAnnon/issues/108)
+
 ## [0.3.1](https://github.com/jkuzel02/RCAnnon/compare/0.3.0...0.3.1) (2026-11-29)
 
 
