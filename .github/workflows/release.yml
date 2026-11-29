@@ -2,38 +2,18 @@ name: Release
 
 on:
   push:
+    # Run Release Please on pushes to main
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.python-version'
-      - 'Dockerfile'
-      - '.dockerignore'
-      - 'compose.yaml'
-      - 'infrastructure/k8s/rbac/**'
-      - 'infrastructure/k8s/bootstrap.sh'
-      - 'infrastructure/k8s/kind/**'
-      - 'infrastructure/k8s/metrics-server/**'
-      - 'prompts/base.md'
-      - 'prompts/optimal.md'
-      - 'prompts/mas/*.md'
-      - '!prompts/**/README.md'
-      - 'scenarios/**'
-      - '!scenarios/**/README.md'
-      - '.release-please-manifest.json'
-      - 'release-please-config.json'
-      - 'CHANGELOG.md'
-      - '.github/workflows/release.yml'
+    # Also allow publishing a container image on manual SemVer tag pushes
     tags:
-      - '[0-9]*.[0-9]*.[0-9]*'
       - 'v[0-9]*.[0-9]*.[0-9]*'
-  workflow_dispatch:
+      - '[0-9]*.[0-9]*.[0-9]*'
 
 permissions:
   contents: read
 
 jobs:
+  # Manages the Release PR and creates a GitHub Release + git tag when merged
   release-please:
     if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
@@ -45,19 +25,19 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - name: Run Release Please
         id: release
+        uses: googleapis/release-please-action@v4
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
 
-  publish-release-image:
+  # Publishes the release container image after a Release Please tag or manual tag push
+  publish-image:
     needs: [release-please]
     if: ${{ !failure() && !cancelled() && (github.ref_type == 'tag' || needs.release-please.outputs.release_created == 'true') }}
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
     uses: ./.github/workflows/container.yml
     with:
       tag_name: ${{ github.ref_type == 'tag' && github.ref_name || needs.release-please.outputs.tag_name }}

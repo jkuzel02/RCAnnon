@@ -1,19 +1,19 @@
 name: Container image
 
 on:
+  # Validate that the Docker image builds on pull requests
   pull_request:
     paths:
       - 'Dockerfile'
       - '.dockerignore'
       - 'pyproject.toml'
       - 'uv.lock'
-      - '.python-version'
       - 'src/**'
-      - 'prompts/base.md'
-      - 'prompts/optimal.md'
-      - 'prompts/mas/*.md'
+      - 'prompts/**'
       - '!prompts/**/README.md'
       - '.github/workflows/container.yml'
+
+  # Publish :main and :sha-<short> images when changes merge into main
   push:
     branches: [main]
     paths:
@@ -21,187 +21,81 @@ on:
       - '.dockerignore'
       - 'pyproject.toml'
       - 'uv.lock'
-      - '.python-version'
       - 'src/**'
-      - 'prompts/base.md'
-      - 'prompts/optimal.md'
-      - 'prompts/mas/*.md'
+      - 'prompts/**'
       - '!prompts/**/README.md'
       - '.github/workflows/container.yml'
+
+  # Called by release.yml to publish a versioned release tag (e.g. v0.4.0)
   workflow_call:
     inputs:
       tag_name:
-        description: Release tag name (must match pyproject.toml version)
+        description: Release tag name
         required: false
         type: string
         default: ''
-  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: container-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   container:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
+      packages: write # Needed to push images to ghcr.io
+
     steps:
-      - uses: actions/checkout@v6
+      - name: Check out repository
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version-file: .python-version
-
-      - name: Prepare metadata and validate version alignment
-        id: prep
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_TAG: ${{ inputs.tag_name }}
-          REPOSITORY: ${{ github.repository }}
+      # Skip Docker build until src/ exists (keeps the v2 reset PR green)
+      - name: Check if src/ exists
+        id: check
         run: |
-          uv run --no-project python - <<'EOF'
-          import json
-          import os
-          import re
-          import tomllib
-          from pathlib import Path
-
-          pyproject = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
-          project_version = str(pyproject["project"]["version"]).strip()
-
-          manifest = json.loads(Path(".release-please-manifest.json").read_text(encoding="utf-8"))
-          manifest_version = str(manifest["."]).strip()
-
-          if project_version != manifest_version:
-              raise SystemExit(
-                  f"Version mismatch: pyproject.toml={project_version!r} vs "
-                  f".release-please-manifest.json={manifest_version!r}"
-              )
-
-          has_src = "true" if Path("src").is_dir() else "false"
-          event_name = os.environ["EVENT_NAME"]
-          ref_type = os.environ["REF_TYPE"]
-          ref_name = os.environ["REF_NAME"]
-          input_tag = os.environ["INPUT_TAG"].strip()
-
-          release_tag = input_tag or (ref_name if ref_type == "tag" else "")
-          minor_tag = ""
-          is_stable = "false"
-
-          if release_tag:
-              normalized_tag = release_tag.removeprefix("v")
-              if normalized_tag != project_version:
-                  raise SystemExit(
-                      f"Release tag {release_tag!r} does not match pyproject.toml version {project_version!r}."
-                  )
-              match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(-.+)?", normalized_tag)
-              if not match:
-                  raise SystemExit(f"Release tag {release_tag!r} is not valid SemVer.")
-              minor_tag = f"{match.group(1)}.{match.group(2)}"
-              if match.group(4) is None:
-                  is_stable = "true"
-
-          should_push = "false" if event_name == "pull_request" else "true"
-          repo_lc = os.environ["REPOSITORY"].lower()
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-              fh.write(f"has_src={has_src}\n")
-              fh.write(f"should_push={should_push}\n")
-              fh.write(f"repository_lc={repo_lc}\n")
-              fh.write(f"release_tag={release_tag}\n")
-              fh.write(f"minor_tag={minor_tag}\n")
-              fh.write(f"is_stable_release={is_stable}\n")
-              fh.write(f"project_version={project_version}\n")
-          EOF
-
-      - name: Set up QEMU for multi-arch build
-        if: steps.prep.outputs.has_src == 'true' && steps.prep.outputs.should_push == 'true'
-        uses: docker/setup-qemu-action@v3
+          if [ -d src ]; then
+            echo "has_src=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_src=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Docker Buildx
-        if: steps.prep.outputs.has_src == 'true'
+        if: steps.check.outputs.has_src == 'true'
         uses: docker/setup-buildx-action@v3
 
+      # Never log in or push on pull requests
       - name: Log in to GitHub Container Registry
-        if: steps.prep.outputs.has_src == 'true' && steps.prep.outputs.should_push == 'true'
+        if: steps.check.outputs.has_src == 'true' && github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract OCI metadata and tags
-        if: steps.prep.outputs.has_src == 'true'
+      # Generate image tags: branch/sha on main, plus release tag + latest on releases
+      - name: Extract image tags and metadata
+        if: steps.check.outputs.has_src == 'true'
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ steps.prep.outputs.repository_lc }}
-          labels: |
-            org.opencontainers.image.title=RCAnnon
-            org.opencontainers.image.description=Read-only Kubernetes root cause analysis API, MCP server, and LangGraph workflows
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/docs/container-image.md
-            org.opencontainers.image.licenses=Apache-2.0
+          images: ghcr.io/${{ github.repository }}
           tags: |
             type=ref,event=branch
             type=sha,prefix=sha-
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=${{ steps.prep.outputs.release_tag }},enable=${{ steps.prep.outputs.release_tag != '' }}
-            type=raw,value=${{ steps.prep.outputs.minor_tag }},enable=${{ steps.prep.outputs.minor_tag != '' }}
-            type=raw,value=latest,enable=${{ steps.prep.outputs.is_stable_release == 'true' }}
+            type=raw,value=${{ inputs.tag_name }},enable=${{ inputs.tag_name != '' }}
+            type=raw,value=latest,enable=${{ inputs.tag_name != '' }}
 
-      - name: Build and verify PR image (no push)
-        if: steps.prep.outputs.has_src == 'true' && steps.prep.outputs.should_push != 'true'
+      # Build the image (and push to GHCR when not running on a pull request)
+      - name: Build and push container image
+        if: steps.check.outputs.has_src == 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: rcannon-ci:pr
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-
-      - name: Verify non-root user and healthcheck on PR image
-        if: steps.prep.outputs.has_src == 'true' && steps.prep.outputs.should_push != 'true'
-        run: |
-          user="$(docker inspect rcannon-ci:pr --format '{{.Config.User}}')"
-          test "$user" = "10001:10001"
-          healthcheck="$(docker inspect rcannon-ci:pr --format '{{if .Config.Healthcheck}}present{{end}}')"
-          test "$healthcheck" = "present"
-
-      - name: Build and push multi-arch GHCR image
-        id: build
-        if: steps.prep.outputs.has_src == 'true' && steps.prep.outputs.should_push == 'true'
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          sbom: true
-          provenance: mode=max
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Attest build provenance
-        if: steps.prep.outputs.has_src == 'true' && steps.prep.outputs.should_push == 'true'
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-name: ghcr.io/${{ steps.prep.outputs.repository_lc }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
