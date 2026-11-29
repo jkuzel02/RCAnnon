@@ -55,7 +55,7 @@
       "Image-pull events identify a missing manifest or tag, rather than a transport or authorization failure.",
       "The same registry and network can retrieve the known-good python:3.12.8-slim image; this must be checked independently."
     ],
-    "remediation": "Update Deployment/api in manifest.yaml to reference a valid image tag (such as python:3.12-alpine) and re-apply manifest.yaml.",
+    "remediation": "Update the web container image on Deployment/api to reference a valid image tag (such as python:3.12-alpine).",
     "recovery_check": "The image is retrieved successfully and the new api replica becomes ready."
   }
 }

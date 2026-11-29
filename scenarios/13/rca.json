@@ -93,7 +93,7 @@
       "PVC remains Pending; capture provisioning/binding events and dependent Pod scheduling events.",
       "No static PV matches the claim; this is not normal delayed binding for an existing WaitForFirstConsumer class."
     ],
-    "remediation": "Delete the unbound PVC and Deployment, update PersistentVolumeClaim/data in manifest.yaml to use an available StorageClass (such as standard), and re-apply manifest.yaml.",
+    "remediation": "Delete and recreate PersistentVolumeClaim/data using an available StorageClass (such as standard).",
     "recovery_check": "The recreated PVC becomes Bound and the api container mounts /data and becomes ready."
   }
 }

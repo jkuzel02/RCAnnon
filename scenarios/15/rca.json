@@ -125,7 +125,7 @@
       "Correlate backend OOM/restart timestamps and endpoint readiness changes with frontend dependency errors and load-generator HTTP 502 responses.",
       "The frontend remains healthy without local restarts or resource exhaustion; node conditions exclude node memory pressure."
     ],
-    "remediation": "Update Deployment/backend in manifest.yaml to raise the web container memory limit (for example to 256Mi) and re-apply manifest.yaml.",
+    "remediation": "Raise the web container memory limit on Deployment/backend (for example to 256Mi).",
     "recovery_check": "The backend completes its allocation without new OOM terminations and frontend requests succeed at the original offered load."
   }
 }

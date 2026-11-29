@@ -78,7 +78,7 @@
       "The configured mode is unsupported.",
       "Previous container logs report invalid APP_MODE and termination history records exit code 1."
     ],
-    "remediation": "Update ConfigMap/settings in manifest.yaml to set APP_MODE=production, re-apply manifest.yaml, and restart Deployment/api so it reloads its environment.",
+    "remediation": "Update ConfigMap/settings to set APP_MODE=production and restart Deployment/api so it reloads its environment.",
     "recovery_check": "The process starts, becomes ready, and serves requests without further configuration-validation exits."
   }
 }

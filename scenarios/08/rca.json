@@ -85,7 +85,7 @@
       "Backend Pods are Ready and respond by Pod IP.",
       "EndpointSlices have no selected backend addresses; the Service DNS record still resolves."
     ],
-    "remediation": "Update Service/api in manifest.yaml to fix the selector to app: api and re-apply manifest.yaml.",
+    "remediation": "Update Service/api spec.selector from app=ap1 to app=api.",
     "recovery_check": "EndpointSlices contain the intended ready backend addresses and Service requests succeed."
   }
 }
