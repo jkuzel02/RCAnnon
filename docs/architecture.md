@@ -23,8 +23,8 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 
 ## Repository Layout (`v2` Reset)
 
-- `src/`: New Architecture v2 application code (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows, `SQLite` store).
-- `prompts/`: Locked versioned system prompts (`base.md`, `optimal.md`, `mas/*.md`).
+- `src/`: New Architecture v2 application code (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows, `SQLite` store), which will also house `prompts/` (e.g. `src/prompts/`) once implemented.
+- `prompts/`: Locked versioned system prompts (`base.md`, `optimal.md`, `mas/*.md`; currently at repo root and planned to move under `src/` alongside the v2 runtime).
 - `scenarios/`: 16 minimal single-manifest Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
 - `tests/prompt_checks/`: Self-contained offline prompt and schema validation tests.
 - `infrastructure/k8s/`: Minimal `kind` lab (`metrics-server` + read-only RBAC).

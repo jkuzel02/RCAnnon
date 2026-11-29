@@ -103,10 +103,10 @@ Before pushing any changes to the Kubernetes cases or test setup, provision a mi
 
 ```text
 RCAnnon/
-├── src/             # Architecture v2 Python application (FastAPI + FastMCP, evidence, workflows, SQLite)
-├── prompts/         # Locked versioned system prompts (base.md, optimal.md, mas/*.md)
+├── src/             # Architecture v2 Python application (FastAPI + FastMCP, evidence, workflows, SQLite; will also house prompts/)
+├── prompts/         # Locked versioned system prompts (base.md, optimal.md, mas/*.md; planned to move under src/)
 ├── scenarios/       # 16 reproducible Kubernetes incident specs (01..16) with manifest.yaml + rca.json
-├── infrastructure/  # Docker Compose packaging & minimal Kind lab cluster
+├── infrastructure/  # Minimal Kind lab cluster (k8s/)
 ├── docs/            # Architecture v2 blueprint, scenarios, testing, and guides
 └── tests/           # Prompt validation tests (tests/prompt_checks/)
 ```

@@ -9,7 +9,7 @@ uv run --no-sync pytest tests/prompt_checks -rx
 ```
 
 This verifies:
-- All 6 prompts (`base.md`, `optimal.md`, `mas/*.md`) exist and match expected inventory.
+- All 6 prompts (`base.md`, `optimal.md`, `mas/*.md` — currently in `prompts/`, planned to move under `src/`) exist and match expected inventory.
 - All 16 scenario fixtures (`scenarios/01`–`scenarios/16`) and `tests/prompt_checks/expectations.json` validate cleanly against the `CASE` / `RCA` JSON schemas.
 - Specialist prompt rules reject fabricated findings when input sources (`events`, `logs`, `checks`, `metrics`) are empty.
 
