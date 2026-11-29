@@ -14,7 +14,7 @@ At ratification of `v1`, the repository already provides:
 - The shared Chat Completions provider configuration and adapter in `rca/providers/`.
 - All three compiled LangGraph workflows (`base`, `optimal`, `mas`) behind `rca.workflows.build_workflow` in `rca/workflows/`.
 - Sixteen Kubernetes incident scenarios in `scenarios/`, unchanged prompts in `prompts/`, and prompt smoke checks in `tests/prompt_checks/`.
-- Kind, Flux, Prometheus, and Grafana lab manifests in `infrastructure/`.
+- Minimal Kind lab (`metrics-server` and read-only RBAC) and Docker Compose manifests in `infrastructure/`.
 
 Downstream modules (`rca/evidence/`, `rca/api/`, Docker Compose packaging, OpenTelemetry export, and the live benchmark harness) consume the contracts ratified here.
 
