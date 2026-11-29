@@ -20,3 +20,7 @@ Set `OPENAI_API_KEY` and run against any OpenAI-compatible endpoint:
 ```sh
 uv run --no-sync python -m tests.prompt_checks.run --case 16
 ```
+
+## Live Benchmark Suite (Planned)
+
+Once `src/` is implemented, `tests/benchmarks/` (excluded from default offline CI) will run against the Docker `/api` (selecting `base`, `optimal`, or `mas` via `/api/workflows/default` or per request), validate the `RCA` JSON schema, and score results against `scenarios/01`–`scenarios/16` (`rca.json`).

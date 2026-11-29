@@ -1,6 +1,6 @@
 # Getting Started
 
-RCAnnon is currently transitioning to **Architecture v2** (`src/`): a minimal Docker-first service exposing **FastAPI** (for `curl` / HTTP) and **FastMCP** (for AI coding assistants like Antigravity, Codex, and Claude Code) with selectable `LangGraph` workflows (`base`, `optimal`, `mas`).
+RCAnnon is currently transitioning to **Architecture v2** (`src/`): a minimal Docker-first service on port `8000` exposing **FastAPI** at `/api` (for `curl` / HTTP and `tests/benchmarks/`) and **FastMCP** at `/mcp` (Streamable HTTP for AI coding assistants like Antigravity, Codex, and Claude Code) with selectable `LangGraph` workflows (`base`, `optimal`, `mas`).
 
 ## What Works Today
 
