@@ -60,88 +60,36 @@
         ]
       },
       {
-        "apiVersion": "v1",
-        "data": {
-          "controller.py": "import json\nimport os\nimport ssl\nimport time\nimport urllib.error\nimport urllib.request\nfrom pathlib import Path\n\naccount = Path(\"/var/run/secrets/kubernetes.io/serviceaccount\")\nnamespace = account.joinpath(\"namespace\").read_text().strip()\ntoken = account.joinpath(\"token\").read_text().strip()\ncontext = ssl.create_default_context(cafile=str(account / \"ca.crt\"))\nhost = os.environ[\"KUBERNETES_SERVICE_HOST\"]\nif \":\" in host:\n    host = \"[\" + host + \"]\"\nbase = \"https://\" + host + \":\" + os.environ[\"KUBERNETES_SERVICE_PORT_HTTPS\"]\npath = \"/api/v1/namespaces/\" + namespace + \"/configmaps\"\nwhile True:\n    for action, suffix in ((\"get\", \"/settings\"), (\"list\", \"\")):\n        request = urllib.request.Request(base + path + suffix, headers={\"Authorization\": \"Bearer \" + token})\n        try:\n            with urllib.request.urlopen(request, context=context, timeout=5) as response:\n                body = json.load(response)\n                print(json.dumps({\"action\": action, \"status\": response.status, \"reconciled\": action == \"list\", \"timestamp\": time.time()}), flush=True)\n        except urllib.error.HTTPError as error:\n            print(json.dumps({\"action\": action, \"status\": error.code, \"error\": error.read().decode(), \"timestamp\": time.time()}), flush=True)\n        except (urllib.error.URLError, TimeoutError, OSError) as error:\n            print(json.dumps({\"action\": action, \"error\": str(error), \"timestamp\": time.time()}), flush=True)\n    time.sleep(5)\n"
-        },
-        "kind": "ConfigMap",
-        "metadata": {
-          "name": "code",
-          "namespace": "rca-14"
-        }
-      },
-      {
-        "apiVersion": "v1",
-        "data": {
-          "APP_MODE": "production"
-        },
-        "kind": "ConfigMap",
-        "metadata": {
-          "name": "settings",
-          "namespace": "rca-14"
-        }
-      },
-      {
         "apiVersion": "apps/v1",
         "kind": "Deployment",
         "metadata": {
-          "name": "api",
+          "name": "controller",
           "namespace": "rca-14"
         },
         "spec": {
           "replicas": 1,
           "selector": {
             "matchLabels": {
-              "app": "api"
+              "app": "controller"
             }
-          },
-          "strategy": {
-            "type": "Recreate"
           },
           "template": {
             "metadata": {
               "labels": {
-                "app": "api"
+                "app": "controller"
               }
             },
             "spec": {
+              "serviceAccountName": "controller",
               "containers": [
                 {
+                  "name": "controller",
+                  "image": "curlimages/curl:8.11.1",
                   "command": [
-                    "python",
-                    "-u",
-                    "/app/controller.py"
-                  ],
-                  "image": "python:3.12.8-slim",
-                  "imagePullPolicy": "IfNotPresent",
-                  "name": "web",
-                  "resources": {
-                    "limits": {
-                      "cpu": "500m",
-                      "memory": "128Mi"
-                    },
-                    "requests": {
-                      "cpu": "25m",
-                      "memory": "32Mi"
-                    }
-                  },
-                  "volumeMounts": [
-                    {
-                      "mountPath": "/app",
-                      "name": "code",
-                      "readOnly": true
-                    }
+                    "sh",
+                    "-c",
+                    "TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)\ncurl -sSk -f -H \"Authorization: Bearer $TOKEN\" \\\n  https://kubernetes.default.svc/api/v1/namespaces/rca-14/configmaps\n"
                   ]
-                }
-              ],
-              "serviceAccountName": "controller",
-              "terminationGracePeriodSeconds": 1,
-              "volumes": [
-                {
-                  "configMap": {
-                    "name": "code"
-                  },
-                  "name": "code"
                 }
               ]
             }
