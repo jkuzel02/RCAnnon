@@ -84,15 +84,8 @@ Offline prompt and schema validation tests (`tests/prompt_checks/`) run in secon
 
 ### Build and/or Verify the Artifacts
 
-Before pushing anything that the docker image touches, build and verify the Compose stack from local source:
-
-```sh
-docker compose config --quiet
-docker compose \
-   -f compose.yaml \
-   -f infrastructure/compose/compose.build.yaml \
-   up -d --build --force-recreate --wait
-```
+> [!NOTE]
+> The Architecture v2 `src/` package and simplified Docker/Compose setup are being rebuilt from scratch. Until `src/` is implemented, run the prompt verification tests (`uv run --no-sync pytest tests -rx`).
 
 Before pushing Markdown edits, verify English-only docs compliance:
 
@@ -100,9 +93,7 @@ Before pushing Markdown edits, verify English-only docs compliance:
 uv run --no-project --with-requirements .github/scripts/requirements.txt \
    python3 .github/scripts/check_english_docs.py \
    docs/*.md \
-   *.md \
-   infrastructure/compose/*.md \
-   infrastructure/compose/secrets/*.md
+   *.md
 ```
 
 Before pushing any changes to the Kubernetes cases or test setup, provision a minimal local Kind cluster (`metrics-server` + read-only RBAC) and test with the 16 minimal single-manifest scenarios (`scenarios/01`–`scenarios/16`):
