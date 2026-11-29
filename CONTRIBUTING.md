@@ -42,7 +42,7 @@ Always follow set of these steps, when contributing your work:
    - **Automated changelog:** `CHANGELOG.md` and version bumps are automated via Release Please (`.github/workflows/release-please.yml` and `release-please-config.json`) from [Conventional Commits](https://www.conventionalcommits.org/). Write accurate English Conventional Commit titles because they generate release notes. NEVER NOT manually edit the changelog!
    - **Release triggers:**
       - Documentation-only (`README.md`, `docs/**`, `CONTRIBUTING.md`, `SECURITY.md`,, `**/README.md`), test-only (`tests/**`), and CI-only changes do not trigger new releases.
-      - Releases trigger only when the runtime codebase (`rca/`), Python/container packaging (`pyproject.toml`, `Dockerfile`, `compose.yaml`, runtime `infrastructure/` assets), locked system prompts (`prompts/`), or incident scenarios (`scenarios/`) change.
+      - Releases trigger only when the runtime codebase (`src/`), Python/container packaging (`pyproject.toml`, `Dockerfile`, `compose.yaml`, runtime `infrastructure/` assets), locked system prompts (`prompts/`), or incident scenarios (`scenarios/`) change.
    - **Release approvals and GHCR publishing:** Release PRs opened by Release Please require human review and human merge just like any other PR (AI agents must NEVER approve, merge, or push release tags). Merging a Release PR creates the matching tag, GitHub Release, and multi-architecture container image (`ghcr.io/jkuzel02/rcannon:<version>`, discussed further in [documentation](docs/container-image.md)).
 
 8. **Cleanup** - After a PR is merged (or before starting a new, previously unrelated work), switch back to `main`, run `git pull --ff-only`, and delete the merged local branch (`git branch -d <branch>`). This does NOT apply for the work, that is possible to fit into an existing issue (even closed ones, that could actually be reopened for that reason).
@@ -80,7 +80,7 @@ uv sync
 uv run --no-sync pytest tests -rx
 ```
 
-All `120+` offline unit, contract, evidence, API, and Compose tests run in seconds without live LLM credentials or a cluster.
+Offline prompt and schema validation tests (`tests/prompt_checks/`) run in seconds without live LLM credentials or a cluster.
 
 ### Build and/or Verify the Artifacts
 
@@ -115,29 +115,20 @@ Before pushing any changes to the Kubernetes cases or test setup, provision a mi
 
 ### Project Status & Roadmap
 
-- [x] **Core Architecture & `v1` Contracts** — Evidence snapshots, workflow contracts, golden fixtures ([docs/architecture.md](./docs/architecture.md))
-- [x] **Read-Only Collector & Sanitized Bundles** — K8s API adapter, RBAC manifests, credential redaction (`rca/evidence/`)
-- [x] **LangGraph Workflows & MAS Validation** — `base`, `optimal`, `mas`, and claim verification (`rca/workflows/`)
-- [x] **FastAPI Facade & Multi-Arch Container** — OpenAI-compatible API, Docker Compose stack, GHCR releases with SLSA attestations (`rca/api/`, `compose.yaml`)
-- [ ] **Privacy-Safe OpenTelemetry Export** — OTLP traces and metrics via Tempo/Prometheus/Grafana ([Issue #15](https://github.com/jkuzel02/RCAnnon/issues/15))
-- [ ] **16-Scenario Evidence Capture** — Live snapshot capture across all Kind lab scenarios ([Issue #16](https://github.com/jkuzel02/RCAnnon/issues/16))
-- [ ] **Multi-Run Variant Benchmarking & Resilience Drills** — Paired evaluation across `base`, `optimal`, and `mas` ([Issue #17](https://github.com/jkuzel02/RCAnnon/issues/17))
+- [x] **Architecture v2 Blueprint & Diagrams** — FastAPI + FastMCP, Kubernetes Evidence Service, selectable LangGraph workflows, SQLite ([docs/architecture.md](./docs/architecture.md))
+- [x] **16 Minimal Kubernetes Scenarios & Prompt Suite** — `scenarios/01`–`16` (`manifest.yaml` + `rca.json`) and offline prompt checks (`prompts/`, `tests/prompt_checks/`)
+- [ ] **Architecture v2 Application (`src/`)** — Minimal Docker-first FastAPI + FastMCP implementation, read-only Kubernetes Evidence Service, and `base`/`optimal`/`mas` workflows
 
 ### Repository Map & Contributor Documentation
 
 ```text
 RCAnnon/
-├── rca/
-│   ├── api/         # Scoped FastAPI OpenAI facade, SQLite storage, markdown rendering
-│   ├── contracts/   # Shared v1 Pydantic/JSON schemas and workflow contracts
-│   ├── evidence/    # Read-only K8s API collector, secret redaction, bundle hashing
-│   ├── providers/   # Shared OpenAI-compatible Chat Completions adapter
-│   └── workflows/   # base, optimal, parallel mas workflows & MAS evidence validation
+├── src/             # Architecture v2 Python application (FastAPI + FastMCP, evidence, workflows, SQLite)
 ├── prompts/         # Locked versioned system prompts (base.md, optimal.md, mas/*.md)
-├── scenarios/       # 16 reproducible Kubernetes incidents specs (01..16) with manifest.yaml + rca.json
-├── infrastructure/  # Docker Compose packaging & Kind lab cluster
-├── docs/            # Architecture, container image, scenarios, testing, and user guides
-└── tests/           # Pytest suites and live prompt checks
+├── scenarios/       # 16 reproducible Kubernetes incident specs (01..16) with manifest.yaml + rca.json
+├── infrastructure/  # Docker Compose packaging & minimal Kind lab cluster
+├── docs/            # Architecture v2 blueprint, scenarios, testing, and guides
+└── tests/           # Prompt validation tests (tests/prompt_checks/)
 ```
 
 | Document | Purpose |

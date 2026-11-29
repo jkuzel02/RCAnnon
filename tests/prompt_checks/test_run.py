@@ -11,7 +11,7 @@ from urllib.error import URLError
 
 from jsonschema import Draft202012Validator
 
-from rca.contracts.schemas import REPORT_SCHEMAS, validate_observations
+from tests.prompt_checks.schemas import REPORT_SCHEMAS, validate_observations
 from tests.prompt_checks.run import (
     DEFAULT_TIMEOUT_SECONDS,
     ENDPOINT,

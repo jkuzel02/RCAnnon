@@ -14,25 +14,23 @@ from urllib.request import Request, urlopen
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-try:
-    from rca.contracts.schemas import (
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from tests.prompt_checks.schemas import (
         CASE,
         OBSERVATION_FIELDS,
         RCA,
         REPORT_SCHEMAS,
         validate_observations,
     )
-except ModuleNotFoundError:
-    if __package__ in {None, ""}:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-        from tests.prompt_checks.schemas import CASE, RCA, REPORT_SCHEMAS
-    else:
-        from .schemas import CASE, RCA, REPORT_SCHEMAS
-    OBSERVATION_FIELDS = {
-        "events": "significant_events",
-        "logs": "log_findings",
-        "checks": "connectivity_findings",
-    }
+else:
+    from .schemas import (
+        CASE,
+        OBSERVATION_FIELDS,
+        RCA,
+        REPORT_SCHEMAS,
+        validate_observations,
+    )
 
     def validate_observations(report, payload):
         for source, findings in OBSERVATION_FIELDS.items():
