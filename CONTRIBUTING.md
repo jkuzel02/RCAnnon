@@ -38,12 +38,12 @@ Always follow set of these steps, when contributing your work:
 
 7. **Release versions** - Any released version or Git tag MUST Follow [Semantic Versioning](https://semver.org/)
 
-   - **Tag-to-package version alignment (MUST match):** Release versions use SemVer Git tags (`X.Y.Z`, starting at `0.1.0`). The release tag, `[project].version` in `pyproject.toml`, and `"."` in `.release-please-manifest.json` **MUST match**. Both the unit test suite and the GHCR release workflow fail closed on any version mismatch.
+   - **Tag-to-package version alignment (MUST match):** Release versions use SemVer Git tags (`X.Y.Z`, starting at `0.1.0`). Keep `[project].version` in `pyproject.toml` and `"."` in `.release-please-manifest.json` aligned.
    - **Automated changelog:** `CHANGELOG.md` and version bumps are automated via Release Please (`.github/workflows/release-please.yml` and `release-please-config.json`) from [Conventional Commits](https://www.conventionalcommits.org/). Write accurate English Conventional Commit titles because they generate release notes. NEVER NOT manually edit the changelog!
    - **Release triggers:**
       - Documentation-only (`README.md`, `docs/**`, `CONTRIBUTING.md`, `SECURITY.md`,, `**/README.md`), test-only (`tests/**`), and CI-only changes do not trigger new releases.
       - Releases trigger only when the runtime codebase (`src/`), Python/container packaging (`pyproject.toml`, `Dockerfile`, `compose.yaml`), locked system prompts (`prompts/`), or incident scenarios (`scenarios/`) change.
-   - **Release approvals and GHCR publishing:** Release PRs opened by Release Please require human review and human merge just like any other PR (AI agents must NEVER approve, merge, or push release tags). Merging a Release PR creates the matching tag, GitHub Release, and multi-architecture container image (`ghcr.io/jkuzel02/rcannon:<version>`, discussed further in [documentation](docs/container-image.md)).
+   - **Release approvals and GHCR publishing:** Release PRs opened by Release Please require human review and human merge just like any other PR (AI agents must NEVER approve, merge, or push release tags). Merging a Release PR creates the matching tag, GitHub Release, and container image (`ghcr.io/jkuzel02/rcannon:<version>`, discussed further in [documentation](docs/container-image.md)).
 
 8. **Cleanup** - After a PR is merged (or before starting a new, previously unrelated work), switch back to `main`, run `git pull --ff-only`, and delete the merged local branch (`git branch -d <branch>`). This does NOT apply for the work, that is possible to fit into an existing issue (even closed ones, that could actually be reopened for that reason).
 
@@ -113,10 +113,10 @@ RCAnnon/
 
 | Document | Purpose |
 | --- | --- |
-| [docs/architecture.md](./docs/architecture.md) | ADR, trust boundaries, and shared data/API contracts description |
-| [docs/container-image.md](./docs/container-image.md) | Multi-arch GHCR container image usage, runtime posture, env/secret config, and SBOM/SLSA verification |
-| [docs/deploy-compose.md](./docs/deploy-compose.md) | Two-command Docker Compose deployment with optional Kind cluster, OpenAI config, and `curl` examples |
-| [docs/getting-started.md](./docs/getting-started.md) | Offline local Docker Compose demo (`try-rcannon.sh`) with seeded incident and `curl` queries |
+| [docs/architecture.md](./docs/architecture.md) | Architecture v2 blueprint, `/api` + `/mcp` surface, and repository layout |
+| [docs/container-image.md](./docs/container-image.md) | Architecture v2 container image usage and `.env.example` configuration |
+| [docs/deploy-compose.md](./docs/deploy-compose.md) | Single-`compose.yaml` Docker deployment with optional Kind cluster |
+| [docs/getting-started.md](./docs/getting-started.md) | Local setup, offline prompt checks, and Architecture v2 overview |
 | [docs/scenarios.md](./docs/scenarios.md) | 16 reproducible Kubernetes incidents specs (01..16) with manifest.yaml + rca.json description |
 | [docs/testing.md](./docs/testing.md) | Focused `pytest` commands, workflow contract, and MAS claim-validation guarantees |
 | [examples/k8s/README.md](./examples/k8s/README.md) | Kind lab cluster description |

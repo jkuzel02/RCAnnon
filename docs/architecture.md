@@ -8,7 +8,7 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 
 ## Design Goals
 
-- **Zero-friction Docker usage:** Single `Dockerfile` + single `compose.yaml` with minimal configuration (`OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `KUBECONFIG`) and one `SQLite` volume.
+- **Zero-friction Docker usage:** Single `Dockerfile` + single `compose.yaml` with minimal `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL` as in `.env.example`), mounted `kubeconfig`, and one `SQLite` volume.
 - **Single ASGI Server (Port `8000`):**
   - **REST API (`/api`):** Clean HTTP endpoints without OpenAI `/v1/chat/completions` emulation:
     - `POST /api/analyze` — run RCA for a target namespace (supports per-request `workflow`: `base` | `optimal` | `mas`)
