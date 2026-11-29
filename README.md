@@ -24,7 +24,7 @@ Currently three comparable LangGraph workflows (`base`, `optimal`, and parallel 
 | **Ad-hoc debugging leaks cluster secrets** | Enforces strict `get` / `list` read-only RBAC and allowlisted namespaces—**never reads `Secret` values, runs `pod exec`, or mutates resources**, and scrubs bearer tokens before storage or inference. |
 | **Agents invent causes over missing telemetry** | Deterministic claim validation in `mas` cross-checks cited `Kind/name` objects, logs, and metrics against the snapshot; missing signals surface honestly as `qualified` or `insufficient_evidence`. |
 
-> *"So I Can't Run RCAnnon Inside a Kubernetes Cluster?"* - Of course you can, it is packed as container like any other. Just run RCAnnon in a [separate management cluster](docs/container-image.md#in-a-separate-management-kubernetes-cluster) with read-only access to the target cluster. Otherwiese if RCAnnon runs in the target cluster, the same outage could take it down as well.
+> *"So I Can't Run RCAnnon Inside a Kubernetes Cluster?"* - Of course you can, it is packed as container like any other. Just run RCAnnon in a separate management cluster with read-only access to the target cluster. Otherwiese if RCAnnon runs in the target cluster, the same outage could take it down as well.
 
 ## How It Works
 
@@ -34,23 +34,13 @@ Submit an incident through an API call. RCAnnon analyzes Kubernetes evidence col
 
 To dive deeper into the architecture, see the [architecture guide](docs/architecture.md).
 
-## Three Workflows, One Snapshot
-
-Select a model and send an `/rca` prompt to diagnose an incident or compare approaches side by side:
-
-| Model Alias | Strategy | Model Calls | Output Contract | Strength |
-| --- | --- | --- | --- | --- |
-| `rcannon-base` | Single-agent free-form | **1** | Unconstrained Markdown diagnosis | Fast narrative baseline |
-| `rcannon-optimal` | Structured single-agent | **1** | Schema-validated 5-field RCA JSON | Compact, deterministic single-call diagnosis |
-| `rcannon-mas` | 3 parallel specialists -> coordinator | **4** | 5-field RCA + claim cross-checks | Separates config/events, logs/checks, and metrics before synthesis |
-
 ## Documentation
 
 Ready to try or deploy RCAnnon? See [Getting Started](./docs/getting-started.md) for the quick start, live cluster setup, and user documentation.
 
 ## Security
 
-RCAnnon isolates credentials, enforces read-only Kubernetes RBAC, and signs container releases with SLSA provenance; see [Security](./SECURITY.md) for our threat model, container posture, and vulnerability reporting process.
+See [Security](./SECURITY.md) for our threat model, container posture, and vulnerability reporting process.
 
 ## Contributing
 
