@@ -39,10 +39,10 @@ Always follow set of these steps, when contributing your work:
 7. **Release versions** - Any released version or Git tag MUST Follow [Semantic Versioning](https://semver.org/)
 
    - **Tag-to-package version alignment (MUST match):** Release versions use SemVer Git tags (`X.Y.Z`, starting at `0.1.0`). Keep `[project].version` in `pyproject.toml` and `"."` in `.release-please-manifest.json` aligned.
-   - **Automated changelog:** `CHANGELOG.md` and version bumps are automated via Release Please (`.github/workflows/release-please.yml` and `release-please-config.json`) from [Conventional Commits](https://www.conventionalcommits.org/). Write accurate English Conventional Commit titles because they generate release notes. NEVER NOT manually edit the changelog!
+   - **Automated changelog:** `CHANGELOG.md` and version bumps are automated via Release Please (`.github/workflows/release.yml` and `release-please-config.json`) from [Conventional Commits](https://www.conventionalcommits.org/). Write accurate English Conventional Commit titles because they generate release notes. NEVER NOT manually edit the changelog!
    - **Release triggers:**
       - Documentation-only (`README.md`, `docs/**`, `CONTRIBUTING.md`, `SECURITY.md`,, `**/README.md`), test-only (`tests/**`), and CI-only changes do not trigger new releases.
-      - Releases trigger only when the runtime codebase (`src/`), Python/container packaging (`pyproject.toml`, `Dockerfile`, `compose.yaml`), locked system prompts (`prompts/`), or incident scenarios (`scenarios/`) change.
+      - Releases trigger only when the runtime codebase (`src/`, including the prompts in `src/rcannon/prompts/`), Python/container packaging (`pyproject.toml`, `Dockerfile`), or incident scenarios (`scenarios/`) change.
    - **Release approvals and GHCR publishing:** Release PRs opened by Release Please require human review and human merge just like any other PR (AI agents must NEVER approve, merge, or push release tags). Merging a Release PR creates the matching tag, GitHub Release, and container image (`ghcr.io/jkuzel02/rcannon:<version>`, discussed further in [documentation](docs/container-image.md)).
 
 8. **Cleanup** - After a PR is merged (or before starting a new, previously unrelated work), switch back to `main`, run `git pull --ff-only`, and delete the merged local branch (`git branch -d <branch>`). This does NOT apply for the work, that is possible to fit into an existing issue (even closed ones, that could actually be reopened for that reason).
@@ -66,7 +66,7 @@ The repository pins Python version via `.python-version` at the repository root,
 
 - [uv](https://docs.astral.sh/uv/) - required for all Python execution (`3.12` is pinned automatically via `.python-version`)
 - [GitHub CLI](https://github.com/cli/cli) - required for issue and pull request workflows
-- [Docker Engine](https://docs.docker.com/engine) with Compose v2 - required for local container builds and Compose integration checks
+- [Docker Engine](https://docs.docker.com/engine) - required by `kind` for the local Kubernetes lab
 - Kubernetes lab tools ([kind](https://kind.sigs.k8s.io/), [kubectl](https://kubernetes.io/docs/reference/kubectl/), and [helm](https://helm.sh/)) - for provisioning the local 16-scenario testing cluster
 
 ### Setup & Offline Test Loop
@@ -96,15 +96,15 @@ Before pushing any changes to the Kubernetes cases or test setup, provision a mi
 ### Project Status & Roadmap
 
 - [x] **Architecture v2 Blueprint & Diagrams** — FastAPI + FastMCP, Kubernetes Evidence Service, selectable LangGraph workflows, SQLite ([docs/architecture.md](./docs/architecture.md))
-- [x] **16 Minimal Kubernetes Scenarios & Prompt Suite** — `scenarios/01`–`16` (`manifest.yaml` + `rca.json`) and offline prompt checks (`prompts/`, `tests/prompt_checks/`)
+- [x] **16 Minimal Kubernetes Scenarios & Prompt Suite** — `scenarios/01`–`16` (`manifest.yaml` + `rca.json`) and offline prompt checks (`src/rcannon/prompts/`, `tests/prompt_checks/`)
 - [ ] **Architecture v2 Application (`src/`)** — Minimal Docker-first FastAPI + FastMCP implementation, read-only Kubernetes Evidence Service, and `base`/`optimal`/`mas` workflows
 
 ### Repository Map & Contributor Documentation
 
 ```text
 RCAnnon/
-├── src/             # Architecture v2 Python application (FastAPI + FastMCP, evidence, workflows, SQLite; will also house prompts/)
-├── prompts/         # Locked versioned system prompts (base.md, optimal.md, mas/*.md; planned to move under src/)
+├── src/rcannon/     # Architecture v2 Python package (FastAPI + FastMCP, evidence, workflows, SQLite)
+│   └── prompts/     # Locked versioned system prompts (base.md, optimal.md, mas/*.md)
 ├── scenarios/       # 16 reproducible Kubernetes incident specs (01..16) with manifest.yaml + rca.json
 ├── examples/        # Minimal Kind lab cluster (k8s/)
 ├── docs/            # Architecture v2 blueprint, scenarios, testing, and guides
@@ -115,7 +115,7 @@ RCAnnon/
 | --- | --- |
 | [docs/architecture.md](./docs/architecture.md) | Architecture v2 blueprint, `/api` + `/mcp` surface, and repository layout |
 | [docs/container-image.md](./docs/container-image.md) | Architecture v2 container image usage and `.env.example` configuration |
-| [docs/deploy-compose.md](./docs/deploy-compose.md) | Single-`compose.yaml` Docker deployment with optional Kind cluster |
+| [docs/prompts.md](./docs/prompts.md) | Prompt inventory, MAS workflow, design methodology, and RCA output contract |
 | [docs/getting-started.md](./docs/getting-started.md) | Local setup, offline prompt checks, and Architecture v2 overview |
 | [docs/scenarios.md](./docs/scenarios.md) | 16 reproducible Kubernetes incidents specs (01..16) with manifest.yaml + rca.json description |
 | [docs/testing.md](./docs/testing.md) | Focused `pytest` commands, workflow contract, and MAS claim-validation guarantees |

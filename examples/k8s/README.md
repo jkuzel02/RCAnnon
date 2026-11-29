@@ -17,7 +17,9 @@ bash examples/k8s/bootstrap.sh
 The script:
 1. Creates a bare single-node `kind` cluster (`kind/local.yaml`, no Flux CD, Helm, ingress, or monitoring stack).
 2. Applies `metrics-server/kustomization.yaml` so `metrics.k8s.io` is available for pod and node metrics.
-3. Applies read-only RBAC (`rbac/rcannon-readonly.yaml`), mints a scoped `rcannon-collector` token, and writes `infrastructure/compose/kubeconfig/config` plus `compose.override.yaml` so Docker Compose reaches `https://local-control-plane:6443`.
+3. Creates the `rcannon-system` and `demo` namespaces and applies read-only RBAC (`rbac/rcannon-readonly.yaml`).
+
+The cluster is then available through the `kind-local` kubectl context.
 
 ## Example Incident Scenario
 

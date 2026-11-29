@@ -8,7 +8,7 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 
 ## Design Goals
 
-- **Zero-friction Docker usage:** Single `Dockerfile` + single `compose.yaml` with minimal `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL` as in `.env.example`), mounted `kubeconfig`, and one `SQLite` volume.
+- **Zero-friction Docker usage (planned):** Single `Dockerfile` + single `compose.yaml` with minimal `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL` as in `.env.example`), mounted `kubeconfig`, and one `SQLite` volume. Neither file exists until the application is implemented.
 - **Single ASGI Server (Port `8000`):**
   - **REST API (`/api`):** Clean HTTP endpoints without OpenAI `/v1/chat/completions` emulation:
     - `POST /api/analyze` — run RCA for a target namespace (supports per-request `workflow`: `base` | `optimal` | `mas`)
@@ -31,8 +31,8 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 
 ## Repository Layout (`v2` Reset)
 
-- `src/`: New Architecture v2 application code (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows, `SQLite` store), which will also house `prompts/` (e.g. `src/prompts/`) once implemented.
-- `prompts/`: Locked versioned system prompts (`base.md`, `optimal.md`, `mas/*.md`; currently at repo root and planned to move under `src/` alongside the v2 runtime).
+- `src/rcannon/`: Architecture v2 application package (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows, `SQLite` store).
+- `src/rcannon/prompts/`: Locked versioned system prompts (`base.md`, `optimal.md`, `mas/*.md`) loaded by the workflows at runtime and shipped in the image. See [Prompts](prompts.md).
 - `scenarios/`: 16 minimal single-manifest Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
 - `tests/prompt_checks/`: Self-contained offline prompt and schema validation tests.
 - `tests/benchmarks/`: Planned live `pytest` benchmark suite (excluded from default offline CI) that calls the running Docker `/api`, validates the `RCA` JSON schema, and scores against `scenarios/NN/rca.json`.

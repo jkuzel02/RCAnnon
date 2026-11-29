@@ -49,6 +49,7 @@ else:
 
 
 PROJECT = Path(__file__).resolve().parents[2]
+PROMPTS_DIR = PROJECT / "src" / "rcannon" / "prompts"
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 ENDPOINT = f"{DEFAULT_BASE_URL}/chat/completions"
 DEFAULT_MODEL = "gpt-4o-mini"
@@ -69,9 +70,8 @@ def _resolve_endpoint(base_url: str) -> str:
 
 def load_inputs():
     prompts = {
-        path.relative_to(PROJECT / "prompts").as_posix(): path.read_text(encoding="utf-8")
-        for path in (PROJECT / "prompts").rglob("*.md")
-        if path.name.lower() != "readme.md"
+        path.relative_to(PROMPTS_DIR).as_posix(): path.read_text(encoding="utf-8")
+        for path in PROMPTS_DIR.rglob("*.md")
     }
     expected_prompts = {"base.md", "optimal.md", "mas/coordinator.md"}
     expected_prompts.update(f"mas/{name}.md" for name in SPECIALISTS)
