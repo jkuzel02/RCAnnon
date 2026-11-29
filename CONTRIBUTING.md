@@ -47,8 +47,6 @@ Always follow set of these steps, when contributing your work:
 
 8. **Cleanup** - After a PR is merged (or before starting a new, previously unrelated work), switch back to `main`, run `git pull --ff-only`, and delete the merged local branch (`git branch -d <branch>`). This does NOT apply for the work, that is possible to fit into an existing issue (even closed ones, that could actually be reopened for that reason).
 
-9. **Language policy** - All repository content MUST be written in **English**. Pull requests modifying or adding Markdown files are automatically checked in CI (`.github/workflows/english-only-docs.yml`). AI coding agents MUST follow this rule even when the user communicates in another language.
-
 ---
 
 ## Development Rules
@@ -86,15 +84,6 @@ Offline prompt and schema validation tests (`tests/prompt_checks/`) run in secon
 
 > [!NOTE]
 > The Architecture v2 `src/` package and simplified Docker/Compose setup are being rebuilt from scratch. Until `src/` is implemented, run the prompt verification tests (`uv run --no-sync pytest tests -rx`).
-
-Before pushing Markdown edits, verify English-only docs compliance:
-
-```sh
-uv run --no-project --with-requirements .github/scripts/requirements.txt \
-   python3 .github/scripts/check_english_docs.py \
-   docs/*.md \
-   *.md
-```
 
 Before pushing any changes to the Kubernetes cases or test setup, provision a minimal local Kind cluster (`metrics-server` + read-only RBAC) and test with the 16 minimal single-manifest scenarios (`scenarios/01`–`scenarios/16`):
 
