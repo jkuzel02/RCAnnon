@@ -1,16 +1,8 @@
 name: Test
 
 on:
-  # Run pytest (including prompt checks) on PRs touching code (including prompts in src/), scenarios, or deps
+  # Run on every PR so the required `pytest` status check always reports (even on docs-only PRs)
   pull_request:
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'scenarios/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.python-version'
-      - '.github/workflows/test.yml'
 
   # Re-run on main after a PR is merged
   push:
