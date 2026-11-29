@@ -11,7 +11,7 @@ on:
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
-      - '.github/workflows/tests.yml'
+      - '.github/workflows/test.yml'
 
   # Re-run on main after a PR is merged
   push:
@@ -24,7 +24,7 @@ on:
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
-      - '.github/workflows/tests.yml'
+      - '.github/workflows/test.yml'
 
   # Allow manual runs from the GitHub Actions UI
   workflow_dispatch:

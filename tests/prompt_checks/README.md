@@ -1,7 +1,7 @@
 # Prompt Checks (Local Quick Start)
 
 All Python runs in this repository use `uv` with Python `3.12` (`.python-version`).
-GitHub Actions runs these checks through `.github/workflows/tests.yml`.
+GitHub Actions runs these checks through `.github/workflows/test.yml`.
 Run the same checks locally from the repository root.
 
 ## 1. Create `.env` in this directory (gitignored)

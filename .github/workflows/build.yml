@@ -11,7 +11,7 @@ on:
       - 'src/**'
       - 'prompts/**'
       - '!prompts/**/README.md'
-      - '.github/workflows/container.yml'
+      - '.github/workflows/build.yml'
 
   # Publish :main and :sha-<short> images when changes merge into main
   push:
@@ -24,7 +24,7 @@ on:
       - 'src/**'
       - 'prompts/**'
       - '!prompts/**/README.md'
-      - '.github/workflows/container.yml'
+      - '.github/workflows/build.yml'
 
   # Called by release.yml to publish a versioned release tag (e.g. v0.4.0)
   workflow_call:
