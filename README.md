@@ -44,33 +44,6 @@ Select a model and send an `/rca` prompt to diagnose an incident or compare appr
 | `rcannon-optimal` | Structured single-agent | **1** | Schema-validated 5-field RCA JSON | Compact, deterministic single-call diagnosis |
 | `rcannon-mas` | 3 parallel specialists -> coordinator | **4** | 5-field RCA + claim cross-checks | Separates config/events, logs/checks, and metrics before synthesis |
 
-<details>
-<summary><strong>Preview:</strong> Structured 5-heading diagnosis &amp; honest degradation output</summary>
-
-Structured responses (`rcannon-optimal` and `rcannon-mas`) stream safely sanitized Markdown:
-
-```markdown
-## Cause
-Container `checkout` exceeds its `256Mi` memory limit (`OOMKilled`, exit code `137`).
-
-## Causal Chain
-Burst traffic increases in-memory cache allocation -> cgroup hits `limits.memory: 256Mi` -> kubelet terminates container -> Pod enters `CrashLoopBackOff`.
-
-## Supporting Evidence
-- `pod/checkout-api-7f9d4c` terminated with reason `OOMKilled` (exitCode=137)
-- Event `BackOff`: restarting failed container `checkout` in namespace `demo`
-
-## Remediation
-Increase `spec.template.spec.containers[0].resources.limits.memory` and bound cache size under peak load.
-
-## Recovery Check
-Confirm `Pod/checkout-api-*` remains `Ready=True` with zero `OOMKilled` restarts for 10 minutes.
-```
-
-When neither live cluster telemetry nor a registered bundle snapshot provides usable evidence, RCAnnon refuses to guess and returns `insufficient_evidence` listing the exact degraded or unreachable sources (`events`, `logs`, `metrics`, `checks`).
-
-</details>
-
 ## Documentation
 
 Ready to try or deploy RCAnnon? See [Getting Started](./docs/getting-started.md) for the quick start, live cluster setup, and user documentation.
