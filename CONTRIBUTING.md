@@ -32,22 +32,20 @@ Always follow set of these steps, when contributing your work:
 
    - Make sure the change addresses a linked issue.
    - The PR description states **WHAT** has been changed, **WHY** it had to be changed, and most importantly **HOW** it was **TESTED**!.
-   - If `infrastructure/k8s/` directory was touched, assure the Kind lab setup (`bootstrap.sh`) still works correctly.
+   - If `examples/k8s/` directory was touched, assure the Kind lab setup (`bootstrap.sh`) still works correctly.
 
 6. **Merges** - Merge of code to a `main` branch should always be performed by a human, NOT a machine! This rule ensures, the code review will always be performed by a human that can take the responsibility of it.
 
 7. **Release versions** - Any released version or Git tag MUST Follow [Semantic Versioning](https://semver.org/)
 
-   - **Tag-to-package version alignment (MUST match):** Release versions use SemVer Git tags (`X.Y.Z`, starting at `0.1.0`). The release tag, `[project].version` in `pyproject.toml`, and `"."` in `.release-please-manifest.json` **MUST match**. Both the unit test suite and the GHCR release workflow fail closed on any version mismatch.
-   - **Automated changelog:** `CHANGELOG.md` and version bumps are automated via Release Please (`.github/workflows/release-please.yml` and `release-please-config.json`) from [Conventional Commits](https://www.conventionalcommits.org/). Write accurate English Conventional Commit titles because they generate release notes. NEVER NOT manually edit the changelog!
+   - **Tag-to-package version alignment (MUST match):** Release versions use SemVer Git tags (`X.Y.Z`, starting at `0.1.0`). Keep `[project].version` in `pyproject.toml` and `"."` in `.release-please-manifest.json` aligned.
+   - **Automated changelog:** `CHANGELOG.md` and version bumps are automated via Release Please (`.github/workflows/release.yml` and `release-please-config.json`) from [Conventional Commits](https://www.conventionalcommits.org/). Write accurate English Conventional Commit titles because they generate release notes. NEVER NOT manually edit the changelog!
    - **Release triggers:**
       - Documentation-only (`README.md`, `docs/**`, `CONTRIBUTING.md`, `SECURITY.md`,, `**/README.md`), test-only (`tests/**`), and CI-only changes do not trigger new releases.
-      - Releases trigger only when the runtime codebase (`rca/`), Python/container packaging (`pyproject.toml`, `Dockerfile`, `compose.yaml`, runtime `infrastructure/` assets), locked system prompts (`prompts/`), or incident scenarios (`scenarios/`) change.
-   - **Release approvals and GHCR publishing:** Release PRs opened by Release Please require human review and human merge just like any other PR (AI agents must NEVER approve, merge, or push release tags). Merging a Release PR creates the matching tag, GitHub Release, and multi-architecture container image (`ghcr.io/jkuzel02/rcannon:<version>`, discussed further in [documentation](docs/container-image.md)).
+      - Releases trigger only when the runtime codebase (`src/`, including the prompts in `src/rcannon/prompts/`), Python/container packaging (`pyproject.toml`, `Dockerfile`), or incident scenarios (`scenarios/`) change.
+   - **Release approvals and GHCR publishing:** Release PRs opened by Release Please require human review and human merge just like any other PR (AI agents must NEVER approve, merge, or push release tags). Merging a Release PR creates the matching tag, GitHub Release, and container image (`ghcr.io/jkuzel02/rcannon:<version>`, discussed further in [documentation](docs/container-image.md)).
 
 8. **Cleanup** - After a PR is merged (or before starting a new, previously unrelated work), switch back to `main`, run `git pull --ff-only`, and delete the merged local branch (`git branch -d <branch>`). This does NOT apply for the work, that is possible to fit into an existing issue (even closed ones, that could actually be reopened for that reason).
-
-9. **Language policy** - All repository content MUST be written in **English**. Pull requests modifying or adding Markdown files are automatically checked in CI (`.github/workflows/english-only-docs.yml`). AI coding agents MUST follow this rule even when the user communicates in another language.
 
 ---
 
@@ -68,7 +66,7 @@ The repository pins Python version via `.python-version` at the repository root,
 
 - [uv](https://docs.astral.sh/uv/) - required for all Python execution (`3.12` is pinned automatically via `.python-version`)
 - [GitHub CLI](https://github.com/cli/cli) - required for issue and pull request workflows
-- [Docker Engine](https://docs.docker.com/engine) with Compose v2 - required for local container builds and Compose integration checks
+- [Docker Engine](https://docs.docker.com/engine) - required by `kind` for the local Kubernetes lab
 - Kubernetes lab tools ([kind](https://kind.sigs.k8s.io/), [kubectl](https://kubernetes.io/docs/reference/kubectl/), and [helm](https://helm.sh/)) - for provisioning the local 16-scenario testing cluster
 
 ### Setup & Offline Test Loop
@@ -80,75 +78,48 @@ uv sync
 uv run --no-sync pytest tests -rx
 ```
 
-All `120+` offline unit, contract, evidence, API, and Compose tests run in seconds without live LLM credentials or a cluster.
+Offline prompt and schema validation tests (`tests/prompt_checks/`) run in seconds without live LLM credentials or a cluster.
 
 ### Build and/or Verify the Artifacts
 
-Before pushing anything that the docker image touches, build and verify the Compose stack from local source:
-
-```sh
-docker compose config --quiet
-docker compose \
-   -f compose.yaml \
-   -f infrastructure/compose/compose.build.yaml \
-   up -d --build --force-recreate --wait
-```
-
-Before pushing Markdown edits, verify English-only docs compliance:
-
-```sh
-uv run --no-project --with-requirements .github/scripts/requirements.txt \
-   python3 .github/scripts/check_english_docs.py \
-   docs/*.md \
-   *.md \
-   infrastructure/compose/*.md \
-   infrastructure/compose/secrets/*.md
-```
+> [!NOTE]
+> The Architecture v2 `src/` package and simplified Docker/Compose setup are being rebuilt from scratch. Until `src/` is implemented, run the prompt verification tests (`uv run --no-sync pytest tests -rx`).
 
 Before pushing any changes to the Kubernetes cases or test setup, provision a minimal local Kind cluster (`metrics-server` + read-only RBAC) and test with the 16 minimal single-manifest scenarios (`scenarios/01`–`scenarios/16`):
 
 ```sh
-./infrastructure/k8s/bootstrap.sh
+./examples/k8s/bootstrap.sh
 ```
 
-> Clean up anytime with `kind delete cluster --name local`. See [infrastructure/k8s/README.md](./infrastructure/k8s/README.md) and [docs/scenarios.md](./docs/scenarios.md) for lab details, fault-injection rules, and `rca.json` format.
+> Clean up anytime with `kind delete cluster --name local`. See [examples/k8s/README.md](./examples/k8s/README.md) and [docs/scenarios.md](./docs/scenarios.md) for lab details, fault-injection rules, and `rca.json` format.
 
 ### Project Status & Roadmap
 
-- [x] **Core Architecture & `v1` Contracts** — Evidence snapshots, workflow contracts, golden fixtures ([docs/architecture.md](./docs/architecture.md))
-- [x] **Read-Only Collector & Sanitized Bundles** — K8s API adapter, RBAC manifests, credential redaction (`rca/evidence/`)
-- [x] **LangGraph Workflows & MAS Validation** — `base`, `optimal`, `mas`, and claim verification (`rca/workflows/`)
-- [x] **FastAPI Facade & Multi-Arch Container** — OpenAI-compatible API, Docker Compose stack, GHCR releases with SLSA attestations (`rca/api/`, `compose.yaml`)
-- [ ] **Privacy-Safe OpenTelemetry Export** — OTLP traces and metrics via Tempo/Prometheus/Grafana ([Issue #15](https://github.com/jkuzel02/RCAnnon/issues/15))
-- [ ] **16-Scenario Evidence Capture** — Live snapshot capture across all Kind lab scenarios ([Issue #16](https://github.com/jkuzel02/RCAnnon/issues/16))
-- [ ] **Multi-Run Variant Benchmarking & Resilience Drills** — Paired evaluation across `base`, `optimal`, and `mas` ([Issue #17](https://github.com/jkuzel02/RCAnnon/issues/17))
+- [x] **Architecture v2 Blueprint & Diagrams** — FastAPI + FastMCP, Kubernetes Evidence Service, selectable LangGraph workflows ([docs/architecture.md](./docs/architecture.md))
+- [x] **16 Minimal Kubernetes Scenarios & Prompt Suite** — `scenarios/01`–`16` (`manifest.yaml` + `rca.json`) and offline prompt checks (`src/rcannon/prompts/`, `tests/prompt_checks/`)
+- [ ] **Architecture v2 Application (`src/`)** — Minimal Docker-first FastAPI + FastMCP implementation, read-only Kubernetes Evidence Service, and `base`/`optimal`/`mas` workflows
 
 ### Repository Map & Contributor Documentation
 
 ```text
 RCAnnon/
-├── rca/
-│   ├── api/         # Scoped FastAPI OpenAI facade, SQLite storage, markdown rendering
-│   ├── contracts/   # Shared v1 Pydantic/JSON schemas and workflow contracts
-│   ├── evidence/    # Read-only K8s API collector, secret redaction, bundle hashing
-│   ├── providers/   # Shared OpenAI-compatible Chat Completions adapter
-│   └── workflows/   # base, optimal, parallel mas workflows & MAS evidence validation
-├── prompts/         # Locked versioned system prompts (base.md, optimal.md, mas/*.md)
-├── scenarios/       # 16 reproducible Kubernetes incidents specs (01..16) with manifest.yaml + rca.json
-├── infrastructure/  # Docker Compose packaging & Kind lab cluster
-├── docs/            # Architecture, container image, scenarios, testing, and user guides
-└── tests/           # Pytest suites and live prompt checks
+├── src/rcannon/     # Architecture v2 Python package (FastAPI + FastMCP, evidence, workflows)
+│   └── prompts/     # Locked versioned system prompts (base.md, optimal.md, mas/*.md)
+├── scenarios/       # 16 reproducible Kubernetes incident specs (01..16) with manifest.yaml + rca.json
+├── examples/        # Minimal Kind lab cluster (k8s/)
+├── docs/            # Architecture v2 blueprint, scenarios, testing, and guides
+└── tests/           # Prompt validation tests (tests/prompt_checks/)
 ```
 
 | Document | Purpose |
 | --- | --- |
-| [docs/architecture.md](./docs/architecture.md) | ADR, trust boundaries, and shared data/API contracts description |
-| [docs/container-image.md](./docs/container-image.md) | Multi-arch GHCR container image usage, runtime posture, env/secret config, and SBOM/SLSA verification |
-| [docs/deploy-compose.md](./docs/deploy-compose.md) | Two-command Docker Compose deployment with optional Kind cluster, OpenAI config, and `curl` examples |
-| [docs/getting-started.md](./docs/getting-started.md) | Offline local Docker Compose demo (`try-rcannon.sh`) with seeded incident and `curl` queries |
+| [docs/architecture.md](./docs/architecture.md) | Architecture v2 blueprint, `/api` + `/mcp` surface, and repository layout |
+| [docs/container-image.md](./docs/container-image.md) | Architecture v2 container image usage and `.env.example` configuration |
+| [docs/prompts.md](./docs/prompts.md) | Prompt inventory, MAS workflow, design methodology, and RCA output contract |
+| [docs/getting-started.md](./docs/getting-started.md) | Local setup, offline prompt checks, and Architecture v2 overview |
 | [docs/scenarios.md](./docs/scenarios.md) | 16 reproducible Kubernetes incidents specs (01..16) with manifest.yaml + rca.json description |
 | [docs/testing.md](./docs/testing.md) | Focused `pytest` commands, workflow contract, and MAS claim-validation guarantees |
-| [infrastructure/k8s/README.md](./infrastructure/k8s/README.md) | Kind lab cluster description |
+| [examples/k8s/README.md](./examples/k8s/README.md) | Kind lab cluster description |
 | [tests/prompt_checks/README.md](./tests/prompt_checks/README.md) | Local live LLM prompt smoke checks against any OpenAI API-compatible Model Provider descriptions |
 | [SECURITY.md](./SECURITY.md) | Isolation model, container posture verification, and vulnerability reporting |
 | [CHANGELOG.md](./CHANGELOG.md) | Automated Conventional Commits release history |
