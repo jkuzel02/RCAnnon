@@ -160,7 +160,7 @@
       "A redacted Secret key inventory confirms api-token is absent while another key exists.",
       "Pod events identify the missing Secret key; application logs are unavailable because this container attempt never started."
     ],
-    "remediation": "Restore the api-token key with the disposable test value from manifest.yaml, then restart the test Deployment.",
+    "remediation": "Update Secret/credentials in manifest.yaml to add the api-token key, re-apply manifest.yaml, and restart Deployment/api.",
     "recovery_check": "Container creation succeeds, api becomes ready, and no missing-key events recur."
   }
 }

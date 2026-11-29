@@ -142,7 +142,7 @@
       "The web memory limit is 64Mi and the configured bounded allocation is 128 MiB.",
       "Previous allocation logs and memory samples show growth toward the limit; node conditions exclude node memory pressure."
     ],
-    "remediation": "Restore the 256Mi web container memory limit by applying manifest.yaml.",
+    "remediation": "Update Deployment/api in manifest.yaml to raise the web container memory limit (for example to 256Mi) and re-apply manifest.yaml.",
     "recovery_check": "The worker logs working_set_ready with retained_mib 128 and remains running without new OOM terminations for at least two minutes."
   }
 }

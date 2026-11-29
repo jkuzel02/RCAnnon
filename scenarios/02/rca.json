@@ -218,7 +218,7 @@
       "Compare equal baseline/incident load windows: increased latency and CPU throttling periods or time, where exported.",
       "No new container restarts; node utilization and available capacity do not indicate node-wide CPU exhaustion."
     ],
-    "remediation": "Restore the 1000m CPU limit using manifest.yaml while keeping the load rate unchanged.",
+    "remediation": "Update Deployment/api in manifest.yaml to raise the web container CPU limit (for example to 1000m) and re-apply manifest.yaml.",
     "recovery_check": "Latency returns near its healthy baseline at the same offered load and throttling decreases without new restarts."
   }
 }
