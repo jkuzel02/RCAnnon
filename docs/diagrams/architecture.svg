@@ -15,15 +15,30 @@
 
     <!-- Clients -->
     <g>
-      <rect x="14" y="82" width="196" height="67" rx="13" fill="#ffffff" stroke="#a9b9cb" stroke-width="1.5" />
-      <text x="122" y="112" font-size="15" fill="#172941" text-anchor="middle" font-weight="700">cURL / HTTP client</text>
-      <text x="118" y="133" font-size="12" fill="#435972" text-anchor="middle">REST API (/api)</text>
+      <rect x="14" y="82" width="206" height="67" rx="13" fill="#ffffff" stroke="#a9b9cb" stroke-width="1.5" />
+      <text x="127" y="112" font-size="15" fill="#172941" text-anchor="middle" font-weight="700">cURL / HTTP client</text>
+      <text x="123" y="133" font-size="12" fill="#435972" text-anchor="middle">REST API (/api)</text>
       <image id="icon-curl" x="22" y="99" width="19" height="19" xlink:href="data:image/png;base64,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" />
     </g>
     <g>
-      <rect x="14" y="188" width="196" height="67" rx="13" fill="#ffffff" stroke="#a9b9cb" stroke-width="1.5" />
-      <text x="112" y="218" font-size="15" fill="#172941" text-anchor="middle" font-weight="700">AI Coding Assistant</text>
-      <text x="112" y="239" font-size="12" fill="#435972" text-anchor="middle">Antigravity, Codex, Claude</text>
+      <rect x="14" y="188" width="206" height="67" rx="13" fill="#ffffff" stroke="#a9b9cb" stroke-width="1.5" />
+      <!-- Antigravity sparkle -->
+      <path d="M 30 202 L 32.1 207.4 L 37.5 209.5 L 32.1 211.6 L 30 217 L 27.9 211.6 L 22.5 209.5 L 27.9 207.4 Z" fill="#2563eb" />
+      <!-- Codex terminal / code mark -->
+      <g transform="translate(40,203)" fill="none" stroke="#172941" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="0" y="0" width="13" height="12" rx="2.5" />
+        <path d="M 3.2 4.2 L 5.6 6 L 3.2 7.8 M 7 8 L 9.8 8" />
+      </g>
+      <!-- Claude sunburst -->
+      <g transform="translate(38,229)" stroke="#d97757" stroke-width="1.8" stroke-linecap="round">
+        <line x1="0" y1="-6.5" x2="0" y2="6.5" />
+        <line x1="-6.5" y1="0" x2="6.5" y2="0" />
+        <line x1="-4.6" y1="-4.6" x2="4.6" y2="4.6" />
+        <line x1="-4.6" y1="4.6" x2="4.6" y2="-4.6" />
+        <circle cx="0" cy="0" r="1.8" fill="#d97757" stroke="none" />
+      </g>
+      <text x="133" y="218" font-size="15" fill="#172941" text-anchor="middle" font-weight="700">AI Coding Assistant</text>
+      <text x="133" y="239" font-size="12" fill="#435972" text-anchor="middle">Antigravity, Codex, Claude</text>
     </g>
 
     <!-- Core Service Boxes -->
@@ -66,11 +81,11 @@
     </g>
 
     <!-- Edges -->
-    <polyline points="210,104 360,104" fill="none" stroke="#536b85" stroke-width="2" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)" />
-    <text x="272.5" y="94" font-size="11" fill="#435972" text-anchor="middle">HTTP · /api</text>
+    <polyline points="220,104 360,104" fill="none" stroke="#536b85" stroke-width="2" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+    <text x="277.5" y="94" font-size="11" fill="#435972" text-anchor="middle">HTTP · /api</text>
 
-    <polyline points="210,221.5 315,221.5 315,130 360,130" fill="none" stroke="#536b85" stroke-width="2" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)" />
-    <text x="262.5" y="211" font-size="11" fill="#435972" text-anchor="middle">MCP (FastMCP)</text>
+    <polyline points="220,221.5 315,221.5 315,130 360,130" fill="none" stroke="#536b85" stroke-width="2" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+    <text x="267.5" y="211" font-size="11" fill="#435972" text-anchor="middle">MCP (FastMCP)</text>
 
     <polyline points="590,115.5 635,115.5" fill="none" stroke="#536b85" stroke-width="2" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)" />
     <polyline points="562.5,149 562.5,188" fill="none" stroke="#536b85" stroke-width="2" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)" />
