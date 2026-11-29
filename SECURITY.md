@@ -31,6 +31,6 @@ RCAnnon is built to inspect failing Kubernetes clusters without exposing credent
 
 - **Read-Only Evidence Collection & Redaction:** The Kubernetes Evidence Service restricts cluster access to read-only `get`/`list` operations (never reading `Secret` values, executing into pods, or mutating resources) and scrubs sensitive values before `SQLite` storage or LLM inference.
 - **Minimal Network & Cluster Isolation:** Bind the `/api` and `/mcp` server to loopback (`127.0.0.1:8000`) on local workstations, or place it behind an independently managed TLS reverse proxy for remote access.
-- **Deployment Hardening:** Deploy RCAnnon outside the target cluster's failure domain (Docker host or separate management cluster) and grant only the minimum read-only namespace RBAC needed (`examples/k8s/rbac/rcannon-readonly.yaml`).
+- **Deployment Hardening:** Deploy RCAnnon outside the target cluster's failure domain (Docker host or separate management cluster) and grant only the minimum read-only namespace RBAC needed (`examples/k8s/rbac/manifest.yaml`).
 
 For deeper contract details, see [docs/architecture.md](./docs/architecture.md) and [docs/container-image.md](./docs/container-image.md).
