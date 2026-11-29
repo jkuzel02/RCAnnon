@@ -15,7 +15,7 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 ## Runtime Flow
 
 > [!NOTE]
-> A dedicated runtime flow diagram will be added once the `src/` service and LangGraph workflow execution paths are implemented.
+> A `detailed-architecture.svg` diagram will be added once the `src/` service and LangGraph workflow execution paths are implemented.
 
 1. **Request (`cURL` or `MCP`):** A caller selects a workflow (`base`, `optimal`, or `mas`) and targets a cluster/namespace.
 2. **Orchestration & Evidence:** `FastAPI` / `FastMCP` dispatches the selected `LangGraph` workflow, which uses the Kubernetes Evidence Service (read-only manifests, events, logs, metrics) and persists snapshots/runs in `SQLite`.
