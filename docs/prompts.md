@@ -1,43 +1,53 @@
 # Kubernetes RCA Prompts
 
-The system prompts live in [`src/rcannon/prompts/`](../src/rcannon/prompts/) because the LangGraph workflows load them at runtime and the container image ships them. They are used to run and benchmark single-agent and multi-agent Root Cause Analysis (RCA) on the incident scenarios in [`scenarios/`](scenarios.md).
-
-## Overview
+The system prompts live in [`src/rcannon/prompts/`](../src/rcannon/prompts/).
 
 | Path | Approach | Description |
 | --- | --- | --- |
-| [`base.md`](../src/rcannon/prompts/base.md) | **Single-Agent (Baseline)** | Minimal 1-sentence prompt asking for incident RCA from `context` without structured prompt engineering techniques. |
-| [`optimal.md`](../src/rcannon/prompts/optimal.md) | **Single-Agent (Optimized)** | Structured single-agent prompt applying all 6 prompt engineering components (`Persona/Role`, `Context/State`, `Instructions/Tasks`, `Constraints`, `Few-shot Examples`, `Expected Format of Output`). |
-| [`mas/`](../src/rcannon/prompts/mas/) | **Multi-Agent System (MAS)** | Coordinator + 3 domain specialist prompts (`k8s-config-events`, `logs-connectivity`, `metrics-telemetry`) for distributed RCA. |
+| [`base.txt`](../src/rcannon/prompts/base.txt) | **Single Baseline Agent** | A one-sentence prompt vaguely asking for an RCA from the incident context. |
+| [`optimal.md`](../src/rcannon/prompts/optimal.md) | **Single Optimized Agent** | A structured prompt with use of prompt engineering techniques. |
+| [`mas/`](../src/rcannon/prompts/mas/) | **Multi-Agent System (MAS)** | A workflow using four parallel specialist agents, followed by a report synthesizing agent.<br/>Prompt engineering techniques were used for all four agents. |
+
+Base and Optimal can be exercised directly against a model using [pytest](testing.md#prompt-tests).
+
+The MAS prompts define the roles and report formats for the planned LangGraph workflow.
+
+## Optimal Prompt
+
+Optimal takes one JSON payload with a `context` object containing `incident`, `time_window`, `resources`, `events`, `logs`, `metrics`, and `checks`. It asks the model to audit Kubernetes configuration, correlate the observed signals, and identify the underlying fault. If key evidence is missing, the model should say the cause could not be determined.
+
+The prompt demonstrates three cases: image pull failure, Service selector mismatch, and a CPU request that exceeds node capacity. It returns one raw JSON object in the [final RCA format](#final-rca-format).
 
 ## Multi-Agent System (MAS)
 
-Three specialists analyze the incident in parallel. The coordinator uses their reports and the incident context to produce the final root cause analysis.
+In the planned workflow, the Configuration, Networking, Events, and Telemetry specialists analyze evidence from the same incident snapshot in parallel. The Report Synthesizer checks their findings against the full incident context and produces the final RCA.
 
-![Three parallel specialists analyze one incident snapshot. The coordinator combines their reports and returns a validated RCA.](diagrams/mas-workflow.svg)
+![One incident snapshot feeds Configuration, Networking, Events, and Telemetry in parallel. The Report Synthesizer uses their reports and the full incident context to produce the final RCA.](diagrams/mas-workflow.svg)
 
-[Editable Draw.io source](diagrams/mas-workflow.drawio)
-
-| File | Agent Role | Focus Domain & Specialization |
+| Agent | Input fields | Responsibility |
 | --- | --- | --- |
-| [`coordinator.md`](../src/rcannon/prompts/mas/coordinator.md) | **Lead Incident Commander & Synthesizer** | Orchestrates the investigation, correlates domain findings, resolves conflicting symptoms (e.g., distinguishing symptoms like `CrashLoopBackOff` from root causes), and outputs the final `root-cause` JSON. |
-| [`k8s-config-events.md`](../src/rcannon/prompts/mas/k8s-config-events.md) | **K8s Configuration & Events Specialist** | Audits workload manifests, resource requests/limits, probe paths/budgets, Service selectors, target ports, RBAC verbs, NetworkPolicy rules, and cluster events (`OOMKilling`, `FailedScheduling`, `Unhealthy`). |
-| [`logs-connectivity.md`](../src/rcannon/prompts/mas/logs-connectivity.md) | **Logs & Connectivity Specialist** | Analyzes stdout/stderr logs (current and pre-crash), memory allocation progression, startup phases, dependency errors, DNS resolution, and TCP/probe checks. |
-| [`metrics-telemetry.md`](../src/rcannon/prompts/mas/metrics-telemetry.md) | **Metrics & Telemetry Specialist** | Evaluates Prometheus time series, container memory cgroup saturation, CPU throttling periods, node capacity limits, and timestamp alignment across observation windows. |
+| [**Configuration Specialist**](../src/rcannon/prompts/mas/01-configuration.md) | `resources` | Audit workload manifests, probes, RBAC, and storage configuration, including PVCs, PVs, StorageClasses, and CSI driver references. |
+| [**Networking Specialist**](../src/rcannon/prompts/mas/02-networking.md) | `resources`, `checks`, `flow_logs` | Trace traffic through Services, EndpointSlices, Ingress, Gateway API, CNI, and service meshes. Evaluate NetworkPolicy and use protocol evidence to distinguish resolution, transport, handshake, and application failures. |
+| [**Events Specialist**](../src/rcannon/prompts/mas/03-events.md) | `logs`, `events` | Correlate container logs and Kubernetes events to reconstruct startup, restart, scheduling, and volume failures. |
+| [**Telemetry Specialist**](../src/rcannon/prompts/mas/04-telemetry.md) | `metrics`, `time_window`, `resource_limits` | Assess CPU throttling, memory usage, scheduling capacity, and storage I/O or capacity when measured. |
+| [**Report Synthesizer**](../src/rcannon/prompts/mas/zz-report-synthesizer.md) | `context`, `agent_reports` | Verify claims against raw evidence, reconcile conflicting findings, and produce the final RCA. Identify gaps when the cause cannot be determined. |
+
+Each specialist returns one JSON report with an `agent` identifier. In table order, those identifiers are `configuration`, `networking`, `events`, and `telemetry`. The Report Synthesizer accepts the available reports and the full incident context, which can include optional `flow_logs`. It can reach a diagnosis when some reports are missing if the raw evidence supports it.
 
 ## Prompt Design Methodology
 
-All prompts follow the **6-component prompt architecture**:
-1. **Persona/Role:** Defines the specific diagnostic domain, authority, and perspective.
-2. **Context/State:** Delineates input boundaries, strictly enforcing that empty lists (`[]`) represent uncollected observations rather than measured zeroes.
-3. **Instructions/Tasks:** Step-by-step diagnostic procedures mapped directly to Kubernetes operational failure modes.
-4. **Constraints:** Eliminates hallucinations, prohibits superficial status-level diagnoses, and enforces strict JSON output contracts.
-5. **Few-shot Examples:** Illustrates domain-specific inputs and expected reasoning.
-6. **Expected Format of Output:** Machine-parseable JSON schemas ensuring seamless inter-agent communication and benchmark validation.
+The optimized prompt and MAS prompts use six components.
 
-## Benchmark Evaluation & Ground Truth Contract
+1. **Persona** defines the diagnostic role and its scope.
+2. **Context** describes the inputs. An empty evidence list (`[]`) indicates that the source was uncollected.
+3. **Task** describes what the model should examine and report.
+4. **Constraints** require evidence-based findings, protect secret values, and specify raw JSON output.
+5. **Few-shot examples** give three input/output pairs per prompt.
+6. **Output format** lists the fields used by downstream consumers and benchmark checks.
 
-The final output produced by `coordinator.md` mirrors the evaluator-only `root-cause` schema defined across the cases in `scenarios/*/rca.json`:
+## Final RCA Format
+
+Optimal and the Report Synthesizer return the same five fields used in the `root-cause` records in `examples/scenarios/*/rca.json`. Those records serve as benchmark ground truth.
 
 ```json
 {
@@ -45,7 +55,7 @@ The final output produced by `coordinator.md` mirrors the evaluator-only `root-c
   "causal_chain": "How the fault produces the observed problem",
   "supporting_evidence": [
     "Observable fact 1",
-    "Negative proof / excluded alternative 2"
+    "Evidence ruling out an alternative, when available"
   ],
   "remediation": "Recommended correction",
   "recovery_check": "Observable condition confirming recovery"

@@ -43,7 +43,7 @@ Always follow set of these steps, when contributing your work:
    - **Release triggers:**
       - Documentation-only (`README.md`, `docs/**`, `CONTRIBUTING.md`, `SECURITY.md`,, `**/README.md`), test-only (`tests/**`), and CI-only changes do not trigger new releases.
       - Releases trigger only when the runtime codebase (`src/`, including the prompts in `src/rcannon/prompts/`), Python/container packaging (`pyproject.toml`, `Dockerfile`), or incident scenarios (`scenarios/`) change.
-   - **Release approvals and GHCR publishing:** Release PRs opened by Release Please require human review and human merge just like any other PR (AI agents must NEVER approve, merge, or push release tags). Merging a Release PR creates the matching tag, GitHub Release, and container image (`ghcr.io/jkuzel02/rcannon:<version>`, discussed further in [documentation](docs/container-image.md)).
+   - **Release approvals:** Release PRs opened by Release Please require human review and human merge just like any other PR (AI agents must NEVER approve, merge, or push release tags). Merging a Release PR creates the matching tag and GitHub Release.
 
 8. **Cleanup** - After a PR is merged (or before starting a new, previously unrelated work), switch back to `main`, run `git pull --ff-only`, and delete the merged local branch (`git branch -d <branch>`). This does NOT apply for the work, that is possible to fit into an existing issue (even closed ones, that could actually be reopened for that reason).
 
@@ -59,33 +59,39 @@ The repository pins Python version via `.python-version` at the repository root,
 
 ### Python Code Convensions
 
-- Follow [PEP 8 – Style Guide for Python Code](https://peps.python.org/pep-0008/) when writhing any Python code.
+- Follow [PEP 8 – Style Guide for Python Code](https://peps.python.org/pep-0008/) when writing Python code.
+
+  Run the style check from the repository root.
+
+  ```sh
+  uv run --locked pycodestyle src tests
+  ```
+
+  > [`setup.cfg`](./setup.cfg) sets a 79-character limit for code lines and a 72-character limit for comments and docstrings.
+
 - Make sure the code has appropriate comments so the code is thoroughly described
 
 ### Developer Prerequisites
 
-- [uv](https://docs.astral.sh/uv/) - required for all Python execution (`3.12` is pinned automatically via `.python-version`)
+- [uv](https://docs.astral.sh/uv/) - required for all Python execution (`3.14` is pinned automatically via `.python-version`)
 - [GitHub CLI](https://github.com/cli/cli) - required for issue and pull request workflows
 - [Docker Engine](https://docs.docker.com/engine) - required by `kind` for the local Kubernetes lab
 - Kubernetes lab tools ([kind](https://kind.sigs.k8s.io/), [kubectl](https://kubernetes.io/docs/reference/kubectl/), and [helm](https://helm.sh/)) - for provisioning the local 16-scenario testing cluster
 
-### Setup & Offline Test Loop
+### Setup
 
 ```sh
 git clone https://github.com/jkuzel02/RCAnnon.git
 cd RCAnnon
 uv sync
-uv run --no-sync pytest tests -rx
 ```
-
-Offline prompt and schema validation tests (`tests/prompt_checks/`) run in seconds without live LLM credentials or a cluster.
 
 ### Build and/or Verify the Artifacts
 
 > [!NOTE]
-> The Architecture v2 `src/` package and simplified Docker/Compose setup are being rebuilt from scratch. Until `src/` is implemented, run the prompt verification tests (`uv run --no-sync pytest tests -rx`).
+> The Architecture v2 `src/` package and simplified Docker/Compose setup are being rebuilt from scratch.
 
-Before pushing any changes to the Kubernetes cases or test setup, provision a minimal local Kind cluster (`metrics-server` + read-only RBAC) and test with the 16 minimal single-manifest scenarios (`scenarios/01`–`scenarios/16`):
+Before pushing any changes to the Kubernetes cases or test setup, provision a minimal local Kind cluster (`metrics-server` + read-only RBAC) and test with the 16 minimal scenarios (`scenarios/01`–`scenarios/16`):
 
 ```sh
 ./examples/k8s/bootstrap.sh
@@ -96,7 +102,7 @@ Before pushing any changes to the Kubernetes cases or test setup, provision a mi
 ### Project Status & Roadmap
 
 - [x] **Architecture v2 Blueprint & Diagrams** — FastAPI + FastMCP, Kubernetes Evidence Service, selectable LangGraph workflows ([docs/architecture.md](./docs/architecture.md))
-- [x] **16 Minimal Kubernetes Scenarios & Prompt Suite** — `scenarios/01`–`16` (`manifest.yaml` + `rca.json`) and offline prompt checks (`src/rcannon/prompts/`, `tests/prompt_checks/`)
+- [x] **16 Minimal Kubernetes Scenarios & Prompt Suite** — `examples/scenarios/` (`manifest/` + `rca.json`) and [Base, Optimal, and MAS prompts](./docs/prompts.md)
 - [ ] **Architecture v2 Application (`src/`)** — Minimal Docker-first FastAPI + FastMCP implementation, read-only Kubernetes Evidence Service, and `base`/`optimal`/`mas` workflows
 
 ### Repository Map & Contributor Documentation
@@ -104,11 +110,9 @@ Before pushing any changes to the Kubernetes cases or test setup, provision a mi
 ```text
 RCAnnon/
 ├── src/rcannon/     # Architecture v2 Python package (FastAPI + FastMCP, evidence, workflows)
-│   └── prompts/     # Locked versioned system prompts (base.md, optimal.md, mas/*.md)
-├── scenarios/       # 16 reproducible Kubernetes incident specs (01..16) with manifest.yaml + rca.json
-├── examples/        # Minimal Kind lab cluster (k8s/)
-├── docs/            # Architecture v2 blueprint, scenarios, testing, and guides
-└── tests/           # Prompt validation tests (tests/prompt_checks/)
+│   └── prompts/     # System prompts (base.txt, optimal.md, mas/*.md)
+├── examples/        # Minimal Kind lab (k8s/) and 16 RCA incident cases (scenarios/)
+└── docs/            # Architecture v2 blueprint, scenarios, testing, and guides
 ```
 
 | Document | Purpose |
@@ -116,11 +120,10 @@ RCAnnon/
 | [docs/architecture.md](./docs/architecture.md) | Architecture v2 blueprint, `/api` + `/mcp` surface, and repository layout |
 | [docs/container-image.md](./docs/container-image.md) | Architecture v2 container image usage and `.env.example` configuration |
 | [docs/prompts.md](./docs/prompts.md) | Prompt inventory, MAS workflow, design methodology, and RCA output contract |
-| [docs/getting-started.md](./docs/getting-started.md) | Local setup, offline prompt checks, and Architecture v2 overview |
-| [docs/scenarios.md](./docs/scenarios.md) | 16 reproducible Kubernetes incidents specs (01..16) with manifest.yaml + rca.json description |
-| [docs/testing.md](./docs/testing.md) | Focused `pytest` commands, workflow contract, and MAS claim-validation guarantees |
+| [docs/getting-started.md](./docs/getting-started.md) | Local setup, model-backed prompt tests, and Architecture v2 overview |
+| [docs/scenarios.md](./docs/scenarios.md) | 16 reproducible Kubernetes incidents specs (01..16) with manifest/ + rca.json description |
+| [docs/testing.md](./docs/testing.md) | Kind integration tests, live prompt tests, and planned benchmarks |
 | [examples/k8s/README.md](./examples/k8s/README.md) | Kind lab cluster description |
-| [tests/prompt_checks/README.md](./tests/prompt_checks/README.md) | Local live LLM prompt smoke checks against any OpenAI API-compatible Model Provider descriptions |
 | [SECURITY.md](./SECURITY.md) | Isolation model, container posture verification, and vulnerability reporting |
 | [CHANGELOG.md](./CHANGELOG.md) | Automated Conventional Commits release history |
 | [GitHub Issues](https://github.com/jkuzel02/RCAnnon/issues) | Open tasks and bug reports |
@@ -144,7 +147,7 @@ Do not submit an approving review, invoke a merge through the CLI or API, enable
 ## NEVER
 
 - Write non-English content in repository files, commit messages, issues, or pull requests.
-- Use bare `python` or `pip` instead of `uv` with the pinned `.python-version` (`3.12`).
+- Use bare `python` or `pip` instead of `uv` with the pinned `.python-version` (`3.14`).
 - Push to `main`, directly or by force.
 - Force-push or rewrite history on shared branches.
 - Commit secrets, tokens, or kubeconfig files.

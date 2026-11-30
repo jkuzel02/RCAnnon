@@ -27,6 +27,7 @@ rules:
       - persistentvolumeclaims
       - serviceaccounts
     verbs: ["get", "list"]
+
   - apiGroups: ["apps"]
     resources:
       - deployments
@@ -34,33 +35,41 @@ rules:
       - daemonsets
       - statefulsets
     verbs: ["get", "list"]
+
   - apiGroups: ["discovery.k8s.io"]
     resources:
       - endpointslices
     verbs: ["get", "list"]
+
   - apiGroups: ["networking.k8s.io"]
     resources:
       - networkpolicies
       - ingresses
     verbs: ["get", "list"]
+
   - apiGroups: ["gateway.networking.k8s.io"]
     resources:
       - gateways
       - httproutes
     verbs: ["get", "list"]
+
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources:
       - roles
       - rolebindings
     verbs: ["get", "list"]
+
   - apiGroups: ["events.k8s.io"]
     resources:
       - events
     verbs: ["get", "list"]
+
+
   - apiGroups: ["metrics.k8s.io"]
     resources:
       - pods
     verbs: ["get", "list"]
+
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -75,6 +84,7 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: rcannon-readonly-namespace
+
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -85,12 +95,14 @@ rules:
     resources:
       - persistentvolumes
     verbs: ["get", "list"]
+
   - apiGroups: ["storage.k8s.io"]
     resources:
       - storageclasses
       - csidrivers
       - csinodes
     verbs: ["get", "list"]
+
   # Optional opt-in rules (uncomment only if cluster-scoped Node/RBAC inspection is enabled):
   # - apiGroups: [""]
   #   resources: ["nodes"]
@@ -98,6 +110,7 @@ rules:
   # - apiGroups: ["rbac.authorization.k8s.io"]
   #   resources: ["clusterroles", "clusterrolebindings"]
   #   verbs: ["get", "list"]
+  
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

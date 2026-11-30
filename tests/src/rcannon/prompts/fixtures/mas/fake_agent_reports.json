@@ -1,0 +1,68 @@
+[
+  {
+    "agent": "configuration",
+    "anomalies": [
+      {
+        "resource": "Pod/billing/invoice-worker",
+        "field": "spec.volumes[0].configMap.items[0].key",
+        "issue": "The volume requires invoice-layout, which is missing from invoice-settings.",
+        "severity": "high"
+      }
+    ],
+    "suspicious_resources": [
+      "Pod/billing/invoice-worker",
+      "ConfigMap/billing/invoice-settings"
+    ],
+    "preliminary_assessment": "The worker volume references a missing ConfigMap key."
+  },
+  {
+    "agent": "networking",
+    "network_findings": [
+      {
+        "target": "Service/billing/invoice-api:80",
+        "protocol": "HTTP",
+        "status": "failed",
+        "details": "The Service routes to target port 9090, while the API Pod listens on 8080.",
+        "evidence": [
+          "Direct access to Pod/billing/invoice-api:8080 returned HTTP 200.",
+          "The connection through Service/billing/invoice-api:80 was refused."
+        ]
+      }
+    ],
+    "preliminary_assessment": "The API Service forwards traffic to the wrong port."
+  },
+  {
+    "agent": "events",
+    "log_findings": [
+      {
+        "source": "Pod/billing/invoice-exporter",
+        "level": "error",
+        "summary": "Startup failed on unrecognized flag --legacy-export."
+      }
+    ],
+    "significant_events": [
+      {
+        "reason": "BackOff",
+        "involved_object": "Pod/billing/invoice-exporter",
+        "message": "Back-off restarting failed container exporter."
+      }
+    ],
+    "runtime_failure_mode": "Exporter startup failure followed by restart backoff",
+    "preliminary_assessment": "The exporter exited after rejecting an unknown flag."
+  },
+  {
+    "agent": "telemetry",
+    "resource_findings": [
+      {
+        "metric_name": "invoice-api CPU usage",
+        "observed_value": "300m",
+        "limit_value": "300m",
+        "status": "throttled",
+        "analysis": "The api container reached its CPU limit and 35% of periods were throttled."
+      }
+    ],
+    "throttling_detected": true,
+    "saturation_identified": "The api container reached its 300m CPU limit.",
+    "preliminary_assessment": "CPU throttling was measured for invoice-api."
+  }
+]

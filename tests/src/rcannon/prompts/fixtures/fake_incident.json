@@ -1,0 +1,14 @@
+{
+    "incident": "The checkout Pod is stuck during startup.",
+    "time_window": null,
+    "resources": [],
+    "events": [
+        {
+            "reason": "Failed",
+            "message": "Error: configmap 'checkout-settings' not found"
+        }
+    ],
+    "logs": [],
+    "metrics": [],
+    "checks": []
+}
