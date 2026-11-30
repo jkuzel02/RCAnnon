@@ -1,0 +1,1 @@
+Analyze the provided Kubernetes incident and determine the root cause.

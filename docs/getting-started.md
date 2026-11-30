@@ -4,15 +4,14 @@ RCAnnon is currently transitioning to **Architecture v2** (`src/`): a minimal Do
 
 ## What Works Today
 
-- **Prompt & scenario validation (offline):**
-  ```sh
-  uv sync
-  uv run --no-sync pytest tests/prompt_checks -rx
-  ```
-- **Minimal Kind lab (16 scenarios in `scenarios/01`–`scenarios/16`):**
+- **Minimal Kind lab** with 16 cases in `examples/scenarios/`.
+
   ```sh
   bash examples/k8s/bootstrap.sh
-  kubectl --context kind-local apply -f scenarios/01/manifest.yaml
+  kubectl --context kind-local apply -f examples/scenarios/01/manifest/rca01-namespace.yaml
+  kubectl --context kind-local apply -f examples/scenarios/01/manifest/
   ```
 
-For the v2 design blueprint, see [Architecture v2](architecture.md).
+- **Prompt tests** for Base and Optimal call an OpenAI-compatible API directly. See [Testing](testing.md#prompt-tests) for setup and commands.
+
+The [prompts guide](prompts.md) documents the Optimal prompt and the four MAS specialists and Report Synthesizer. See [Architecture v2](architecture.md) for the planned application workflows.

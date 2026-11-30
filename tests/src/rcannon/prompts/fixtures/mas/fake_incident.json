@@ -1,0 +1,173 @@
+{
+  "incident": "Invoices are queued in the billing namespace and no new invoices are being generated.",
+  "time_window": {
+    "start": "2026-01-15T10:00:00Z",
+    "end": "2026-01-15T10:05:00Z"
+  },
+  "resources": [
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "invoice-settings",
+        "namespace": "billing"
+      },
+      "data": {
+        "output_format": "csv"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "invoice-worker",
+        "namespace": "billing"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "worker",
+            "image": "busybox:1.36",
+            "volumeMounts": [
+              {
+                "name": "settings",
+                "mountPath": "/settings"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "settings",
+            "configMap": {
+              "name": "invoice-settings",
+              "items": [
+                {
+                  "key": "invoice-layout",
+                  "path": "layout.txt"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "invoice-api",
+        "namespace": "billing",
+        "labels": {
+          "app": "invoice-api"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "api",
+            "image": "registry.example.com/billing/invoice-api:1.0",
+            "ports": [
+              {
+                "containerPort": 8080
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "100m"
+              },
+              "limits": {
+                "cpu": "300m"
+              }
+            }
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "podIP": "10.244.1.23"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "invoice-api",
+        "namespace": "billing"
+      },
+      "spec": {
+        "selector": {
+          "app": "invoice-api"
+        },
+        "ports": [
+          {
+            "port": 80,
+            "targetPort": 9090
+          }
+        ]
+      }
+    }
+  ],
+  "logs": [
+    {
+      "source": "Pod/billing/invoice-exporter",
+      "container": "exporter",
+      "previous": true,
+      "timestamp": "2026-01-15T10:01:10Z",
+      "message": "Fatal startup error: unknown flag --legacy-export. Exiting with status 2."
+    }
+  ],
+  "events": [
+    {
+      "reason": "BackOff",
+      "involved_object": "Pod/billing/invoice-exporter",
+      "timestamp": "2026-01-15T10:01:20Z",
+      "message": "Back-off restarting failed container exporter."
+    }
+  ],
+  "checks": [
+    {
+      "source": "Pod/billing/diagnostics",
+      "target": "Pod/billing/invoice-api:8080",
+      "protocol": "HTTP",
+      "result": "GET http://10.244.1.23:8080/health returned HTTP 200."
+    },
+    {
+      "source": "Pod/billing/diagnostics",
+      "target": "Service/billing/invoice-api:80",
+      "protocol": "HTTP",
+      "result": "GET http://invoice-api.billing.svc:80/health failed during TCP connect: connection refused."
+    }
+  ],
+  "flow_logs": [
+    {
+      "source": "Pod/billing/diagnostics",
+      "destination": "Pod/billing/invoice-api",
+      "protocol": "TCP",
+      "port": 9090,
+      "verdict": "forwarded",
+      "result": "The destination Pod returned a TCP reset."
+    }
+  ],
+  "metrics": [
+    {
+      "pod": "Pod/billing/invoice-api",
+      "container": "api",
+      "timestamp": "2026-01-15T10:02:00Z",
+      "cpu_usage": "300m",
+      "throttled_periods": "35%"
+    }
+  ],
+  "resource_limits": [
+    {
+      "pod": "Pod/billing/invoice-api",
+      "container": "api",
+      "requests": {
+        "cpu": "100m"
+      },
+      "limits": {
+        "cpu": "300m"
+      }
+    }
+  ]
+}

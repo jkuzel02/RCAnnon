@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: rca-15
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: web
+          image: python:3.12-alpine
+          command: ["python3", "-c", "import urllib.request, time; time.sleep(2); urllib.request.urlopen('http://backend', timeout=2)"]

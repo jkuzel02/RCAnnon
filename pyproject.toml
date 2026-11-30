@@ -2,15 +2,23 @@
 name = "rcannon"
 version = "0.4.0"
 description = "Kubernetes root cause analysis workflows and benchmark harness."
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.14"
 dependencies = [
-    "jsonschema>=4.23,<5",
+    "autopep8>=2.3.2",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=8.4,<10",
+    "jsonschema>=4.26.0",
+    "openai>=3.60.0",
+    "pycodestyle>=2.15.0",
+    "pytest>=9.2.0",
+    "pytest-env>=1.8.8",
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/prompt_checks"]
+addopts = "-ra -s"
+
+[tool.pytest_env]
+env_files = [".env"]
+env_files_skip_if_set = true

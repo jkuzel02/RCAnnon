@@ -1,47 +1,28 @@
-name: Test
+name: Prompt tests
 
 on:
-  # Run on every PR so the required `pytest` status check always reports (even on docs-only PRs)
-  pull_request:
-
-  # Re-run on main after a PR is merged
   push:
-    branches: [main]
+    branches: ['**']
     paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'scenarios/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.python-version'
-      - '.github/workflows/test.yml'
+      - 'src/rcannon/prompts/**'
+      - 'tests/src/rcannon/prompts/**'
 
-  # Allow manual runs from the GitHub Actions UI
-  workflow_dispatch:
-
-# Least-privilege token: only read repository contents
 permissions:
   contents: read
 
 jobs:
-  pytest:
+  prompts:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
-      # Fetch the repository without persisting git credentials
-      - name: Check out repository
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      # Install uv and Python 3.12 (pinned in .python-version) with cached dependencies
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v6
-        with:
-          python-version-file: .python-version
-          enable-cache: true
-
-      # Run the test suite (-rx shows extra summary info for skipped/xfailed tests)
-      # Covers tests/prompt_checks/ now and any future unit/integration tests once src/ is added
-      - name: Run pytest
-        run: uv run pytest tests -rx
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - name: Run prompt tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+        run: |
+          : "${OPENAI_API_KEY:?Set the OPENAI_API_KEY repository secret}"
+          export OPENAI_BASE_URL="${OPENAI_BASE_URL:-https://api.openai.com/v1}"
+          export OPENAI_MODEL="${OPENAI_MODEL:-gpt-4o-mini}"
+          uv run --locked pytest tests/src/rcannon/prompts

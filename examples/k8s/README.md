@@ -15,6 +15,7 @@ bash examples/k8s/bootstrap.sh
 ```
 
 The script:
+
 1. Creates a bare single-node `kind` cluster (`kind/local.yaml`, no Flux CD, Helm, ingress, or monitoring stack).
 2. Applies `metrics-server/kustomization.yaml` so `metrics.k8s.io` is available for pod and node metrics.
 3. Creates the `rcannon-system` and `demo` namespaces and applies read-only RBAC (`rbac/manifest.yaml`).

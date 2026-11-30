@@ -1,6 +1,6 @@
 # RCAnnon Architecture v2
 
-RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) service being built under `src/`. It exposes both a REST HTTP API (`FastAPI` at `/api`) and an MCP server (`FastMCP` at `/mcp`) on a single port (`8000`) so users, `pytest` benchmarks, and AI coding assistants (Antigravity, Codex, Claude Code, OpenCode, Vibe, and similar tools) can run and compare the three LangGraph workflows (`base`, `optimal`, `mas`) against a target Kubernetes cluster with minimal setup.
+RCAnnon v2 is a Docker-first Kubernetes root cause analysis (RCA) service being built under `src/`. The design calls for a REST API (FastAPI at `/api`) and an MCP server (FastMCP at `/mcp`) on port `8000`, with three selectable LangGraph workflows (`base`, `optimal`, and `mas`). The prompt files are available now, and Base and Optimal can be exercised directly with [pytest](testing.md#prompt-tests).
 
 ![RCAnnon v2 Architecture](diagrams/architecture.svg)
 
@@ -29,11 +29,13 @@ RCAnnon v2 is a minimal, Docker-first Kubernetes Root Cause Analysis (RCA) servi
 2. **Collect Evidence:** The Kubernetes Evidence Service gathers manifests, events, logs, metrics (`metrics.k8s.io`), and diagnostic checks read-only and redacts secrets in memory.
 3. **Run Workflow:** `LangGraph` executes the selected workflow against the OpenAI-compatible model provider and returns the structured `RCA` result directly.
 
+In the planned execution paths, Optimal sends the incident context to one model call. MAS sends relevant evidence to the Configuration, Networking, Events, and Telemetry specialists in parallel. The Report Synthesizer then combines the available reports with the full incident snapshot. See the [prompt inputs and RCA format](prompts.md).
+
 ## Repository Layout (`v2` Reset)
 
 - `src/rcannon/`: Architecture v2 application package (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows, `OpenTelemetry` + `logger` observability).
-- `src/rcannon/prompts/`: Locked versioned system prompts (`base.md`, `optimal.md`, `mas/*.md`) loaded by the workflows at runtime and shipped in the image. See [Prompts](prompts.md).
-- `scenarios/`: 16 minimal single-manifest Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
-- `tests/prompt_checks/`: Self-contained offline prompt and schema validation tests.
-- `tests/benchmarks/`: Planned live `pytest` benchmark suite (excluded from default offline CI) that calls the running Docker `/api`, validates the `RCA` JSON schema, and scores against `scenarios/NN/rca.json`.
+- `src/rcannon/prompts/`: System prompts for Base (`base.txt`), Optimal (`optimal.md`), and MAS (`mas/*.md`).
+- `examples/scenarios/`: 16 minimal Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
+- `tests/src/rcannon/prompts/`: Direct, model-backed tests for Base and Optimal.
+- `tests/benchmarks/`: Planned suite that calls the Docker `/api`, validates the RCA JSON schema, and scores against `examples/scenarios/NN/rca.json`.
 - `examples/k8s/`: Minimal `kind` lab (`metrics-server` + read-only RBAC).

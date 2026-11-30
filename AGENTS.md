@@ -27,7 +27,7 @@ Include the matching `Co-authored-by:` trailer on its own line in the commit foo
 
 ## Hard Rules (NEVER)
 
-- **NEVER** invoke bare `python`, `python3`, or `pip`—always use `uv` (`uv run ...`) with the repository's pinned Python version in `.python-version` (`3.12`).
+- **NEVER** invoke bare `python`, `python3`, or `pip`—always use `uv` (`uv run ...`) with the repository's pinned Python version in `.python-version` (`3.14`).
 - **NEVER** approve or merge a pull request—a human must review and merge via their own GitHub session.
 - **NEVER** push directly to `main` or force-push / rewrite history on shared branches.
 - **NEVER** edit `README.md`.
