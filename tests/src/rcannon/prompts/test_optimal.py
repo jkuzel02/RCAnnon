@@ -18,16 +18,16 @@ def test_optimal_returns_expected_rca(
     )
     report = json.loads(response)
 
-    print("\n=== Optimal Prompt Test Results ===\n")
+    print("\n===== Optimal Prompt Test Results =====\n")
 
-    # Validate the report before treating the evidence as a string list.
     validate(report, RCA_SCHEMA)
+
     print("✅ The response is a single valid JSON object.")
 
     # Search all evidence entries together. Accept "Config Map" and
     # typographic hyphens in resource and key names.
     supporting_evidence_text = (
-        "\n".join(report["supporting_evidence"]).casefold()
+        "\n".join(report['supporting_evidence']).casefold()
         .replace("config map", "configmap")
         .replace("\u2010", "-")
         .replace("\u2011", "-")
@@ -41,16 +41,16 @@ def test_optimal_returns_expected_rca(
         "output_format",
     )
 
-    for expected_term in expected_terms:
-        assert expected_term in supporting_evidence_text, (
-            f"Missing expected term in supporting_evidence: {expected_term}"
+    for term in expected_terms:
+        assert term in supporting_evidence_text, (
+            f"Missing expected term in supporting_evidence section: {term}"
         )
 
-        expected_term = f"'{expected_term}'"
-
-    print(f"""✅ Found all expected terms in 'supporting_evidence'
+    print(f"""✅ Found all expected terms in supporting_evidence
    section of the JSON object:
      - {"\n     - ".join(expected_terms)}""")
 
     print("""
-=======================================================================""")
+
+===============================================================================
+""")

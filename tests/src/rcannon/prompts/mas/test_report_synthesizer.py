@@ -11,7 +11,7 @@ def test_report_synthesizer_analyzes_reported_incident(
     incident_context: dict[str, object],
     mas_agent_reports: list[dict[str, object]],
 ) -> None:
-    """Check the RCA for the reported worker startup failure."""
+    """Check the Synthesizer schema and supporting evidence terms."""
     response = complete_prompt(
         prompt_file="mas/report-synthesizer.md",
         incident_snapshot={
@@ -22,24 +22,39 @@ def test_report_synthesizer_analyzes_reported_incident(
     )
     report = json.loads(response)
 
-    print()
-    print("=== Test Results ===")
+    print("\n===== Report Synthesizer Agent Prompt Test Results =====\n")
 
-    # Check the response format before reading the RCA fields.
     validate(report, RCA_SCHEMA)
 
-    print()
-    print("✅ JSON schema is valid.")
+    print("✅ The response is a single valid JSON object.")
 
-    # The worker's key reference and the ConfigMap data can be cited
-    # in separate entries.
-    evidence_text = (
-        "\n".join(report["supporting_evidence"]).casefold()
+    # Search all evidence entries together. Accept "Config Map" and
+    # typographic hyphens in resource and key names.
+    supporting_evidence_text = (
+        "\n".join(report['supporting_evidence']).casefold()
+        .replace("config map", "configmap")
         .replace("\u2010", "-")
         .replace("\u2011", "-")
     )
-    expected_terms = ("invoice-worker", "invoice-settings", "invoice-layout")
-    for expected_term in expected_terms:
-        assert expected_term in evidence_text, f"Missing {expected_term}"
 
-    print(f"✅ Found all expected evidence terms: {', '.join(expected_terms)}.")
+    expected_terms = (
+        "configmap",
+        "invoice-settings",
+        "invoice-worker",
+        "invoice-layout",
+        "output_format",
+    )
+
+    for term in expected_terms:
+        assert term in supporting_evidence_text, (
+            f"Missing expected term in supporting_evidence section: {term}"
+        )
+
+    print(f"""✅ Found all expected terms in supporting_evidence
+   section of the JSON object:
+     - {"\n     - ".join(expected_terms)}""")
+
+    print("""
+
+===============================================================================
+""")

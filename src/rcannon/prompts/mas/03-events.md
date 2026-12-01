@@ -160,7 +160,7 @@ Example output:
   "log_findings": [
     {
       "source": "string",
-      "level": "info | warning | error",
+      "level": "string",
       "summary": "string"
     }
   ],

@@ -11,7 +11,7 @@ def test_baseline_mentions_configmap_and_key(
         incident_snapshot={"context": incident_context},
     ).strip()
 
-    print("\n=== Baseline Prompt Test Results ===\n")
+    print("\n===== Baseline Prompt Test Results =====\n")
 
     # It would be suspicious if the LLM responded with a single JSON
     # without being prompted to do so.
@@ -36,4 +36,6 @@ def test_baseline_mentions_configmap_and_key(
      - {"\n     - ".join(expected_terms)}""")
 
     print("""
-=======================================================================""")
+
+===============================================================================
+""")

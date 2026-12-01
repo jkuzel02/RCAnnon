@@ -26,10 +26,12 @@ def complete_prompt() -> Iterator:
     model = os.getenv("OPENAI_MODEL", "").strip() or "gpt-4o-mini"
 
     print(f"""
-=== LLM Inference Settings ===
+===============================================================================
 
-Inference base URL: {base_url}
-Inference model: {model}
+===== LLM Inference Settings =====
+
+OpenAI API base URL: {base_url}
+OpenAI API model: {model}
 """)
 
     with OpenAI(
@@ -51,12 +53,12 @@ Inference model: {model}
             user_message = json.dumps(incident_snapshot, indent=2)
 
             print(f"""
-=== Prompt (Passed in System Message) ===
+===== Prompt (Passed in System Message) =====
 
 {system_message.rstrip()}
 
 
-=== Prompt Context (Passed in User Message) ===
+===== Prompt Context (Passed in User Message) =====
 
 {user_message}
 """)
@@ -84,7 +86,7 @@ Inference model: {model}
             assert content and content.strip(), "The model returned no text."
 
             print(f"""
-=== Content of LLM Response ===
+===== Content of LLM Response =====
 
 {content}
 """)

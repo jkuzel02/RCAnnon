@@ -4,6 +4,7 @@ on:
   push:
     branches: ['**']
     paths:
+      - .github/workflows/test.yml
       - 'src/rcannon/prompts/**'
       - 'tests/src/rcannon/prompts/**'
 
@@ -12,24 +13,42 @@ permissions:
 
 jobs:
   run_tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    env:
+      OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+      OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
-      - name: Run prompt tests
+      - name: Check the OpenAI API key env var configuration
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          PROMPT_TESTS_DIR: tests/src/rcannon/prompts
-        run: |
-          : "${OPENAI_API_KEY:?Set the OPENAI_API_KEY repository secret}"
-          export OPENAI_BASE_URL="${OPENAI_BASE_URL:-https://api.openai.com/v1}"
-          export OPENAI_MODEL="${OPENAI_MODEL:-gpt-4o-mini}"
-
-          for test_file in \
-            "${PROMPT_TESTS_DIR}/test_baseline.py" \
-            "${PROMPT_TESTS_DIR}/test_optimal.py";
-          do
-            uv run --locked pytest "$test_file"
-          done
+        run: ': "${OPENAI_API_KEY:?Set the OPENAI_API_KEY repository secret}"'
+      - name: Run baseline prompt tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/test_baseline.py
+      - name: Run optimal prompt tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run:  uv run --locked pytest tests/src/rcannon/prompts/test_optimal.py
+      - name: Run configuration agent prompt tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_01_config.py
+      - name: Run networking agent prompt tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_02_network.py
+      - name: Run events agent prompt tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_03_events.py
+      - name: Run telemetry agent prompt tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_04_telemetry.py
+      - name: Run report synthesizer agent prompt tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_report_synthesizer.py
