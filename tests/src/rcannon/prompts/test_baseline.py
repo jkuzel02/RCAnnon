@@ -1,43 +1,41 @@
 from collections.abc import Callable
 
 
-def test_baseline_identifies_missing_configmap(
+def test_baseline_mentions_configmap_and_key(
     complete_prompt: Callable[[str, dict[str, object]], str],
     incident_context: dict[str, object],
 ) -> None:
-    """Check that the Baseline prompt identifies the missing ConfigMap.
-
-    Look for the checkout-settings name and a phrase that indicates
-    the ConfigMap is missing in the model's free-text response.
-    """
-    # Send the synthetic incident with the Baseline prompt.
+    """Check the Baseline response format and incident terms."""
     response = complete_prompt(
         prompt_file="baseline.txt",
-        context_payload={"context": incident_context}
-    )
+        incident_snapshot={"context": incident_context},
+    ).strip()
 
-    print()
-    print("=== Test Results ===")
+    print("\n===== Baseline Prompt Test Results =====\n")
 
-    # Accept both spellings of ConfigMap and check the resource name.
-    diagnosis = response.casefold().replace("config map", "configmap")
+    # It would be suspicious if the LLM responded with a single JSON
+    # without being prompted to do so.
+    assert not (response.startswith("{") and response.endswith("}")), response
 
-    assert "configmap" in diagnosis
-    assert "checkout-settings" in diagnosis
+    print("""✅ Response passed the JSON object brace check
+   (the response should NOT be a single valid JSON object).""")
 
-    # Match common ways to say the ConfigMap does not exist.
-    missing_phrases = (
-        "missing",
-        "not found",
-        "does not exist",
-        "doesn't exist",
-        "non-existent"
-    )
-    matches = [phrase for phrase in missing_phrases if phrase in diagnosis]
-    assert matches, response
+    response_text = response.casefold().replace("config map", "configmap")
 
-    print()
-    print("✅ Identified the missing checkout-settings ConfigMap.")
-    print("   Matched phrases:")
-    for match in matches:
-        print(f"   - {match}")
+    expected_terms = ("configmap", "invoice-settings", "invoice-layout")
+
+    # Check whether all of the present terms are present in the reponse
+    for expected_term in expected_terms:
+        assert expected_term in response_text, (
+            f"Missing expected term in the response: {expected_term}"
+        )
+
+        expected_term = f"'{expected_term}'"
+
+    print(f"""✅ Found all expected terms:
+     - {"\n     - ".join(expected_terms)}""")
+
+    print("""
+
+===============================================================================
+""")

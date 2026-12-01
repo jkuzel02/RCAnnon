@@ -20,7 +20,9 @@ Empty arrays (`[]`) or `null` mean uncollected/unavailable data. These values do
 
 Try to efficiently accomplish this goal:
 
-1. **Audit Manifests & Config** - Check the following:
+1. **Focus on the Reported Incident:** Treat `context.incident` as the scope of the RCA. Use the rest of `context` to explain the symptoms described there. Include a finding only when the evidence shows how it contributes to those symptoms or helps rule out a cause.
+
+2. **Audit Manifests & Config** - Check the following:
 
     - image tags
     - env vars
@@ -35,9 +37,9 @@ Try to efficiently accomplish this goal:
 
     NEVER expose secret values!
 
-2. **Correlate Signals:** Separate symptoms (`CrashLoopBackOff`, `Pending`, `Unhealthy`, HTTP `502`) from the underlying misconfiguration or resource limit. Distinguish memory cgroup `OOMKilled` from probe kills, CPU throttling from node pressure, and downstream dependency failures from frontend errors.
+3. **Correlate Signals:** Separate symptoms (`CrashLoopBackOff`, `Pending`, `Unhealthy`, HTTP `502`) from the underlying misconfiguration or resource limit. Distinguish memory cgroup `OOMKilled` from probe kills, CPU throttling from node pressure, and downstream dependency failures from frontend errors.
 
-3. **Synthesize Diagnosis:** Pinpoint the single underlying fault and affected resource/field, trace the causal chain, cite concrete evidence (including negative proofs), and give exact remediation + a runtime recovery check.
+4. **Synthesize Diagnosis:** Pinpoint the single underlying fault and affected resource/field, trace the causal chain, cite concrete evidence (including negative proofs), and give exact remediation + a runtime recovery check.
 
 ## Constraints (Restrictions)
 
@@ -219,3 +221,7 @@ The output has to follow a predefined schema JSON:
   "recovery_check": "string"
 }
 ```
+
+**IMPORTANT:** In the response, emit just the JSON object itself ONLY!
+Start with `{` and end with `}`.
+The example fences illustrate the format and must be omitted from the response.

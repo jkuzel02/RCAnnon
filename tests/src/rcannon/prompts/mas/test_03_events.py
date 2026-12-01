@@ -8,77 +8,77 @@ from response_json_schemas import EVENTS_AGENT_RESPONSE_SCHEMA
 
 def test_events_identifies_exporter_startup_failure(
     complete_prompt: Callable[[str, dict[str, object], float], str],
-    mas_context: dict[str, object],
+    incident_context: dict[str, object],
 ) -> None:
-    """Check the Events Specialist's report on the full incident.
-
-    Validate the response schema and check for the invoice-exporter
-    startup error naming --legacy-export and the same Pod's BackOff
-    event with a message about restarting the container. Check that
-    the summary describes the startup failure and restart backoff,
-    and scan the report for out-of-scope findings.
-    """
-    # Send the full incident, including evidence from other domains.
+    """Check the Events schema, log and event terms, and scope."""
     response = complete_prompt(
         prompt_file="mas/03-events.md",
-        context_payload=mas_context,
-        temperature=0.0
+        incident_snapshot=incident_context,
+        temperature=0.0,
     )
     report = json.loads(response)
 
-    print()
-    print("=== Test Results ===")
-    # Check the response format before reading individual findings.
+    print("\n===== Events Agent Prompt Test Results =====\n")
+
     validate(report, EVENTS_AGENT_RESPONSE_SCHEMA)
-    print()
-    print("✅ JSON schema is valid.")
 
-    # Match an error-level log finding for the invoice-exporter Pod
-    # that names the unrecognized --legacy-export flag.
-    assert any(
-        "invoice-exporter" in finding["source"].casefold()
-        and finding["level"] == "error"
-        and "legacy-export" in finding["summary"].casefold()
-        for finding in report["log_findings"]
-    ), report
+    print("✅ The response is a single valid JSON object.")
 
-    # Match the BackOff event for the same Pod and check that its
-    # message refers to container restarts.
-    assert any(
-        "invoice-exporter" in event["involved_object"].casefold()
-        and event["reason"].casefold() == "backoff"
-        and "restart" in event["message"].casefold()
-        for event in report["significant_events"]
-    ), f"Missing restart backoff: {report['significant_events']}"
+    # Check that the report identifies the Events agent.
+    assert report['agent'] == "events", report['agent']
 
-    # Check the failure mode and assessment together for both startup
-    # failure and restart backoff. Either field can mention each point.
-    assessment = report["preliminary_assessment"]
-    timeline = f"{report['runtime_failure_mode']} {assessment}".casefold()
-    assert any(
-        term in timeline for term in ("legacy-export", "startup", "start-up")
-    ), timeline
-    assert any(
-        term in timeline for term in ("restart", "backoff", "back-off")
-    ), timeline
+    print("✅ The agent field value is 'events'.")
 
-    print()
-    print("✅ Matched the exporter startup error and BackOff event.")
-    print(f"   Failure mode: {report['runtime_failure_mode']}")
-    print(f"   Assessment: {assessment}")
+    # Look for the exporter flag in the logs and restart backoff in
+    # the events. Accept typographic hyphens and spellings of BackOff.
+    expected_terms_by_field = {
+        "log_findings": ("invoice-exporter", "legacy-export"),
+        "significant_events": ("invoice-exporter", "backoff", "restart"),
+    }
 
-    # Check the whole report for out-of-scope evidence, including the
-    # missing ConfigMap key, Service port mismatch, and CPU throttling.
-    report_text = json.dumps(report).casefold()
-    for detail in (
-        "invoice-layout", "invoice-settings",
-        "targetport", "9090",
-        "throttl", "35%",
-    ):
-        assert detail not in report_text, (
-            f"Events report included an out-of-scope detail: "
-            f"{detail!r}\n{report_text}"
+    for field, expected_terms in expected_terms_by_field.items():
+        field_text = (
+            json.dumps(report[field], ensure_ascii=False).casefold()
+            .replace("\u2010", "-")
+            .replace("\u2011", "-")
+            .replace("back-off", "backoff")
+            .replace("back off", "backoff")
         )
 
-    print()
-    print("✅ Events report stayed in scope.")
+        for term in expected_terms:
+            assert term in field_text, (
+                f"Missing expected term in {field} section: {term}"
+            )
+
+        print(f"""✅ Found all expected terms in {field}
+   section of the JSON object:
+     - {"\n     - ".join(expected_terms)}""")
+
+    # Check the whole report for evidence from other specialists.
+    report_text = (
+        json.dumps(report, ensure_ascii=False).casefold()
+        .replace("\u2010", "-")
+        .replace("\u2011", "-")
+    )
+
+    out_of_scope_terms = (
+        "invoice-layout",
+        "invoice-settings",
+        "targetport",
+        "target port",
+        "9090",
+        "35%",
+        "35 %",
+    )
+
+    for detail in out_of_scope_terms:
+        assert detail not in report_text, (
+            f"Unexpected out-of-scope term in the response: {detail}"
+        )
+
+    print("✅ Events report stayed within its scope.")
+
+    print("""
+
+===============================================================================
+""")

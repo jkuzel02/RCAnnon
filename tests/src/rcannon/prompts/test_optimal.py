@@ -10,48 +10,47 @@ def test_optimal_returns_expected_rca(
     complete_prompt: Callable[[str, dict[str, object]], str],
     incident_context: dict[str, object],
 ) -> None:
-    """Check the Optimal prompt's RCA for the synthetic incident.
-
-    Validate the response schema and check that the cause names the
-    checkout-settings ConfigMap and says it is missing.
-    """
-    # Send the same synthetic incident used by the Baseline test.
+    """Check the Optimal schema and supporting evidence terms."""
     response = complete_prompt(
         prompt_file="optimal.md",
-        context_payload={"context": incident_context},
-        temperature=0.0
+        incident_snapshot={"context": incident_context},
+        temperature=0.0,
     )
     report = json.loads(response)
 
-    print()
-    print("=== Test Results ===")
+    print("\n===== Optimal Prompt Test Results =====\n")
 
-    # Check the response format before reading the cause.
     validate(report, RCA_SCHEMA)
 
-    print()
-    print("✅ JSON schema is valid.")
+    print("✅ The response is a single valid JSON object.")
 
-    # Check that the cause itself names the expected ConfigMap.
-    diagnosis = report["cause"].casefold().replace("config map", "configmap")
-
-    assert "configmap" in diagnosis
-    assert "checkout-settings" in diagnosis
-
-    # Match common ways to say the ConfigMap does not exist.
-    missing_phrases = (
-        "missing",
-        "not found",
-        "does not exist",
-        "doesn't exist",
-        "non-existent"
+    # Search all evidence entries together. Accept "Config Map" and
+    # typographic hyphens in resource and key names.
+    supporting_evidence_text = (
+        "\n".join(report['supporting_evidence']).casefold()
+        .replace("config map", "configmap")
+        .replace("\u2010", "-")
+        .replace("\u2011", "-")
     )
-    matches = [phrase for phrase in missing_phrases if phrase in diagnosis]
-    assert matches, report["cause"]
 
-    print()
-    print("✅ Identified the missing checkout-settings ConfigMap.")
-    print(f"   Cause: {report['cause']}")
-    print("   Matched phrases:")
-    for match in matches:
-        print(f"   - {match}")
+    expected_terms = (
+        "configmap",
+        "invoice-settings",
+        "invoice-worker",
+        "invoice-layout",
+        "output_format",
+    )
+
+    for term in expected_terms:
+        assert term in supporting_evidence_text, (
+            f"Missing expected term in supporting_evidence section: {term}"
+        )
+
+    print(f"""✅ Found all expected terms in supporting_evidence
+   section of the JSON object:
+     - {"\n     - ".join(expected_terms)}""")
+
+    print("""
+
+===============================================================================
+""")

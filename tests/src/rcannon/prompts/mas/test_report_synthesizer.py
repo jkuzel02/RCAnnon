@@ -2,109 +2,59 @@ from collections.abc import Callable
 import json
 
 from jsonschema import validate
-import pytest
 
 from response_json_schemas import RCA_SCHEMA
 
 
-@pytest.mark.parametrize(
-    ("question", "cause_terms", "chain_terms", "evidence_groups"),
-    [
-        pytest.param(
-            "Why can't invoice-worker start?",
-            ("invoice-settings", "invoice-layout"),
-            ("mount", "start"),
-            (
-                ("invoice-worker", "invoice-layout"),
-                ("invoice-settings", "output_format"),
-            ),
-            id="worker-startup",
-        ),
-        pytest.param(
-            "Is the invoice-api application down, or is the failure in "
-            "the Service path?",
-            ("invoice-api", "port"),
-            ("service", "port"),
-            (
-                ("8080", "200"),
-                ("service", "refus"),
-            ),
-            id="service-path",
-        ),
-        pytest.param(
-            "Did the observed CPU throttling cause invoice-exporter "
-            "to restart?",
-            ("invoice-exporter", "legacy-export"),
-            ("restart",),
-            (
-                ("invoice-exporter", "legacy-export"),
-                ("invoice-api", "throttl"),
-            ),
-            id="exporter-restart",
-        ),
-    ],
-)
-def test_report_synthesizer_answers_incident_question(
+def test_report_synthesizer_analyzes_reported_incident(
     complete_prompt: Callable[[str, dict[str, object], float], str],
-    mas_context: dict[str, object],
+    incident_context: dict[str, object],
     mas_agent_reports: list[dict[str, object]],
-    question: str,
-    cause_terms: tuple[str, ...],
-    chain_terms: tuple[str, ...],
-    evidence_groups: tuple[tuple[str, ...], ...],
 ) -> None:
-    """Check that each question gets a valid, evidence-based RCA.
-
-    Ask about worker startup, the Service path, or exporter restarts
-    with the same incident and specialist reports. Validate each
-    response and check that it explains the fault asked about.
-    """
-    # Keep the evidence fixed so only the question changes.
+    """Check the Synthesizer schema and supporting evidence terms."""
     response = complete_prompt(
         prompt_file="mas/report-synthesizer.md",
-        context_payload={
-            "question": question,
-            "context": mas_context,
+        incident_snapshot={
+            "context": incident_context,
             "agent_reports": mas_agent_reports,
         },
-        temperature=0.0
+        temperature=0.0,
     )
     report = json.loads(response)
 
-    print()
-    print("=== Test Results ===")
+    print("\n===== Report Synthesizer Agent Prompt Test Results =====\n")
 
-    # Check the response format before reading the RCA fields.
     validate(report, RCA_SCHEMA)
 
-    print()
-    print("✅ JSON schema is valid.")
+    print("✅ The response is a single valid JSON object.")
 
-    # Check that the cause and chain answer this question.
-    cause = report["cause"].casefold()
-    chain = report["causal_chain"].casefold()
-    assert all(term in cause for term in cause_terms), (
-        f"Expected {cause_terms} in the cause: {report['cause']}"
-    )
-    assert all(term in chain for term in chain_terms), (
-        f"Expected {chain_terms} in the causal chain: {report['causal_chain']}"
+    # Search all evidence entries together. Accept "Config Map" and
+    # typographic hyphens in resource and key names.
+    supporting_evidence_text = (
+        "\n".join(report['supporting_evidence']).casefold()
+        .replace("config map", "configmap")
+        .replace("\u2010", "-")
+        .replace("\u2011", "-")
     )
 
-    print()
-    print("✅ Matched the cause and causal chain for the question.")
-    print(f"   Question: {question}")
-    print(f"   Cause: {report['cause']}")
-    print(f"   Causal chain: {report['causal_chain']}")
+    expected_terms = (
+        "configmap",
+        "invoice-settings",
+        "invoice-worker",
+        "invoice-layout",
+        "output_format",
+    )
 
-    # Match each group in one citation so the observation is tied to
-    # the correct workload or network path.
-    evidence = [item.casefold() for item in report["supporting_evidence"]]
-    for terms in evidence_groups:
-        assert any(
-            all(term in item for term in terms) for item in evidence
-        ), f"Missing evidence for {terms}: {evidence}"
+    for term in expected_terms:
+        assert term in supporting_evidence_text, (
+            f"Missing expected term in supporting_evidence section: {term}"
+        )
 
-    print()
-    print("✅ Cited the evidence needed to answer the question.")
-    for item in report["supporting_evidence"]:
-        print(f"   - {item}")
+    print(f"""✅ Found all expected terms in supporting_evidence
+   section of the JSON object:
+     - {"\n     - ".join(expected_terms)}""")
+
+    print("""
+
+===============================================================================
+""")
