@@ -211,3 +211,7 @@ The output has to follow a predefined schema JSON:
   "preliminary_assessment": "string"
 }
 ```
+
+**IMPORTANT:** In the response, emit just the JSON object itself ONLY!
+Start with `{` and end with `}`.
+The example fences illustrate the format and must be omitted from the response.

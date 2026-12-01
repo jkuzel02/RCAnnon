@@ -12,8 +12,8 @@ def test_optimal_returns_expected_rca(
 ) -> None:
     """Check the Optimal prompt's RCA for the synthetic incident.
 
-    Validate the response schema and check that the cause names the
-    checkout-settings ConfigMap and says it is missing.
+    Validate the response schema and check that the cause identifies
+    the missing invoice-layout key in the invoice-settings ConfigMap.
     """
     # Send the same synthetic incident used by the Baseline test.
     response = complete_prompt(
@@ -32,25 +32,31 @@ def test_optimal_returns_expected_rca(
     print()
     print("✅ JSON schema is valid.")
 
-    # Check that the cause itself names the expected ConfigMap.
+    # Check that the cause itself names the expected ConfigMap and key.
     diagnosis = report["cause"].casefold().replace("config map", "configmap")
 
     assert "configmap" in diagnosis
-    assert "checkout-settings" in diagnosis
+    assert "invoice-settings" in diagnosis
+    assert "invoice-layout" in diagnosis
 
-    # Match common ways to say the ConfigMap does not exist.
+    # Match common ways to say the key is missing.
     missing_phrases = (
         "missing",
         "not found",
         "does not exist",
         "doesn't exist",
-        "non-existent"
+        "non-existent",
+        "absent",
+        "lacks",
+        "does not contain",
+        "does not define",
+        "not present",
     )
     matches = [phrase for phrase in missing_phrases if phrase in diagnosis]
     assert matches, report["cause"]
 
     print()
-    print("✅ Identified the missing checkout-settings ConfigMap.")
+    print("✅ Identified the missing invoice-layout key in invoice-settings.")
     print(f"   Cause: {report['cause']}")
     print("   Matched phrases:")
     for match in matches:

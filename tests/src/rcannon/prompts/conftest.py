@@ -86,23 +86,14 @@ def complete_prompt() -> Iterator:
 
 @pytest.fixture
 def incident_context() -> dict:
-    """Load the synthetic incident context for the prompt tests."""
+    """Load the shared synthetic incident for all prompt tests."""
     path = Path(__file__).with_name("fixtures") / "fake_incident.json"
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-@pytest.fixture
-def mas_context() -> dict:
-    """
-    Load the synthetic configuration context for the MAS prompt tests.
-    """
-    path = Path(__file__).with_name("fixtures") / "mas" / "fake_incident.json"
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 @pytest.fixture
 def mas_agent_reports() -> list[dict[str, object]]:
     """Load hand-written specialist reports for the synthesizer test."""
-    directory = Path(__file__).with_name("fixtures") / "mas"
+    directory = Path(__file__).with_name("fixtures")
     path = directory / "fake_agent_reports.json"
     return json.loads(path.read_text(encoding="utf-8"))

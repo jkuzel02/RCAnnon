@@ -261,3 +261,7 @@ Example output:
   "recovery_check": "string"
 }
 ```
+
+**IMPORTANT:** In the response, emit just the JSON object itself ONLY!
+Start with `{` and end with `}`.
+The example fences illustrate the format and must be omitted from the response.

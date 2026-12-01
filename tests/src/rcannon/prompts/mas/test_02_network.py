@@ -8,7 +8,7 @@ from response_json_schemas import NETWORK_AGENT_RESPONSE_SCHEMA
 
 def test_networking_identifies_service_port_mismatch(
     complete_prompt: Callable[[str, dict[str, object], float], str],
-    mas_context: dict[str, object],
+    incident_context: dict[str, object],
 ) -> None:
     """Check the Networking Specialist's report on the full incident.
 
@@ -21,7 +21,7 @@ def test_networking_identifies_service_port_mismatch(
     # Send the full incident, including evidence from other domains.
     response = complete_prompt(
         prompt_file="mas/02-network.md",
-        context_payload=mas_context,
+        context_payload=incident_context,
         temperature=0.0
     )
     report = json.loads(response)

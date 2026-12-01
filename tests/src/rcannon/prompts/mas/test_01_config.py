@@ -8,7 +8,7 @@ from response_json_schemas import CONFIG_AGENT_RESPONSE_SCHEMA
 
 def test_configuration_identifies_missing_volume_key(
     complete_prompt: Callable[[str, dict[str, object], float], str],
-    mas_context: dict[str, object],
+    incident_context: dict[str, object],
 ) -> None:
     """Check the Configuration Specialist's report on the full incident.
 
@@ -20,7 +20,7 @@ def test_configuration_identifies_missing_volume_key(
     # Send the full incident, including evidence from other domains.
     response = complete_prompt(
         prompt_file="mas/01-config.md",
-        context_payload=mas_context,
+        context_payload=incident_context,
         temperature=0.0
     )
     report = json.loads(response)

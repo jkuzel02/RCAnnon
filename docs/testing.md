@@ -58,19 +58,19 @@ Pytest loads `.env` from the repository root, and exported variables take preced
 
 The rendered prompt, incident payload, and model response appear in the test output by default.
 
-The Base and Optimal tests send a synthetic incident where a Pod cannot start because its `checkout-settings` ConfigMap is missing.
+Baseline, Optimal, and MAS share one synthetic incident. The `invoice-worker` Pod cannot start because the `invoice-settings` ConfigMap lacks the `invoice-layout` key. The snapshot also includes separate networking, event, and telemetry evidence for the MAS tests.
 
-### Base Prompt
+### Baseline Prompt
 
-Checks that the response at least identifies the missing ConfigMap.
+Checks that the free-text response identifies the missing key and its ConfigMap.
 
 ```sh
-uv run pytest tests/src/rcannon/prompts/test_base.py
+uv run pytest tests/src/rcannon/prompts/test_baseline.py
 ```
 
 ### Optimal Prompt
 
-Sends `temperature=0.0` with the API request. Parses the response as JSON, validates it against the RCA schema, and checks that `cause` identifies the missing `checkout-settings` ConfigMap.
+Sends `temperature=0.0` with the API request. Parses the response as JSON, validates it against the RCA schema, and checks that `cause` identifies the missing `invoice-layout` key in `invoice-settings`.
 
 ```sh
 uv run pytest tests/src/rcannon/prompts/test_optimal.py
@@ -78,12 +78,15 @@ uv run pytest tests/src/rcannon/prompts/test_optimal.py
 
 ### MAS Prompts
 
-The Configuration Specialist test sends a Pod and a ConfigMap. It checks
-that the report identifies the volume field that references a missing key.
+Each specialist receives the full snapshot. Its test checks that the
+response matches the schema, identifies the expected finding, and stays in
+scope. The Report Synthesizer receives the same snapshot with hand-written
+specialist reports and answers three questions, each validated against the
+RCA schema.
 
 ```sh
-uv run pytest tests/src/rcannon/prompts/test_mas/test_configuration.py
+uv run pytest tests/src/rcannon/prompts/mas
 ```
 
-The remaining specialist tests, Report Synthesizer test, and end-to-end MAS
-tests are planned. See the [MAS prompt guide](prompts.md#multi-agent-system-mas).
+An end-to-end test chaining live specialist responses is planned. See the
+[MAS prompt guide](prompts.md#multi-agent-system-mas).
