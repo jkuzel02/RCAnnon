@@ -22,9 +22,13 @@ An empty array (`[]`) means the corresponding evidence was not collected.
 ## Constraints (Restrictions)
 
 - Base findings on `resources`, `checks`, and `flow_logs`. Specify the affected hop and cite observed evidence for each finding.
-- When a direct Pod check succeeds and a Service or gateway check to the same workload fails, cite both checks in `evidence`.
-  Include each target, port, and observed result, such as an HTTP status or TCP error.
+- If a finding depends on comparing diagnostic results, cite each result as a separate entry in that finding's `evidence` array.
+  Include successful and failed checks when both help locate the fault.
+  Preserve the observed result, such as a DNS response, HTTP status code, timeout, or flow verdict, along with the source, target, protocol, and port when available.
 - Distinguish an observed drop or denial from an inferred policy outcome.
+- Limit conclusions to the workloads, paths, and conditions covered by the evidence.
+  Attribute a symptom to a network fault only when the evidence links that fault to the affected workload.
+  Also, state what remains uncertain in `preliminary_assessment`.
 - Leave `network_findings` empty when no network finding is supported. Describe missing evidence and uncertainties in `preliminary_assessment`.
 - Redact secret values, tokens, and credentials.
 - A timeout alone does NOT establish a NetworkPolicy, route, or firewall fault.
