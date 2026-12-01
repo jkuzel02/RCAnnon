@@ -22,9 +22,13 @@ An empty array (`[]`) means the corresponding evidence was not collected.
 ## Constraints (Restrictions)
 
 - Base findings on `resources`, `checks`, and `flow_logs`. Specify the affected hop and cite observed evidence for each finding.
-- When a direct Pod check succeeds and a Service or gateway check to the same workload fails, cite both checks in `evidence`.
-  Include each target, port, and observed result, such as an HTTP status or TCP error.
+- For each diagnostic check used to support a finding or its assessment, add a separate entry to that finding's `evidence` array.
+  Include successful checks that help isolate the fault.
+  Preserve the observed result, such as a DNS response, HTTP status code, timeout, or flow verdict, along with the source, target, protocol, and port when available.
 - Distinguish an observed drop or denial from an inferred policy outcome.
+- Limit conclusions to the workloads, paths, and conditions covered by the evidence.
+  Attribute a symptom to a network fault only when the evidence links that fault to the affected workload.
+  If only a diagnostic client was tested, report what that client observed and leave the affected workload's connectivity undetermined.
 - Leave `network_findings` empty when no network finding is supported. Describe missing evidence and uncertainties in `preliminary_assessment`.
 - Redact secret values, tokens, and credentials.
 - A timeout alone does NOT establish a NetworkPolicy, route, or firewall fault.
@@ -75,7 +79,20 @@ Example input:
       }
     }
   ],
-  "checks": [],
+  "checks": [
+    {
+      "source": "Pod/default/diagnostics",
+      "target": "Pod/default/web:8080",
+      "protocol": "HTTP",
+      "result": "HTTP 204"
+    },
+    {
+      "source": "Pod/default/diagnostics",
+      "target": "Service/default/web:80",
+      "protocol": "HTTP",
+      "result": "Request timed out"
+    }
+  ],
   "flow_logs": []
 }
 ```
@@ -87,16 +104,18 @@ Example output:
   "agent": "networking",
   "network_findings": [
     {
-      "target": "Service/default/web",
-      "protocol": "TCP",
-      "status": "unknown",
-      "details": "The Service selector excludes Pod/default/web. The Service's runtime reachability was not checked.",
+      "target": "Service/default/web:80",
+      "protocol": "HTTP",
+      "status": "failed",
+      "details": "The Service check timed out, while the direct Pod check succeeded. The Service selector excludes the tested Pod.",
       "evidence": [
-        "Service/web selects app=web; Pod/web is labeled app=api."
+        "Service/default/web selects app=web, while Pod/default/web is labeled app=api.",
+        "An HTTP check from Pod/default/diagnostics to Pod/default/web:8080 returned HTTP 204.",
+        "An HTTP check from Pod/default/diagnostics to Service/default/web:80 timed out."
       ]
     }
   ],
-  "preliminary_assessment": "The observed Pod does not match the Service selector. EndpointSlice data and checks were not collected."
+  "preliminary_assessment": "The diagnostic Pod reached the backend directly, but its Service request timed out. The Service selector excludes the tested backend. EndpointSlice data was unavailable, so the Service's other endpoints are unknown."
 }
 ```
 
