@@ -21,7 +21,7 @@ def test_networking_identifies_service_port_mismatch(
     # Send the full incident, including evidence from other domains.
     response = complete_prompt(
         prompt_file="mas/02-network.md",
-        context_payload=incident_context,
+        incident_snapshot=incident_context,
         temperature=0.0
     )
     report = json.loads(response)
@@ -38,12 +38,12 @@ def test_networking_identifies_service_port_mismatch(
     # Match a failed invoice-api Service finding with target port 9090
     # and Pod port 8080. Look in the target, details, and evidence.
     matches = []
-    for finding in report["network_findings"]:
+    for finding in report['network_findings']:
         evidence = " ".join(
-            [finding["target"], finding["details"], *finding["evidence"]]
+            [finding['target'], finding['details'], *finding['evidence']]
         ).casefold()
         if (
-            finding["status"] == "failed"
+            finding['status'] == "failed"
             and "invoice-api" in evidence
             and "9090" in evidence
             and "8080" in evidence
@@ -64,8 +64,8 @@ def test_networking_identifies_service_port_mismatch(
     # a refused connection through the Service.
     cited_checks = [
         item.casefold()
-        for finding in report["network_findings"]
-        for item in finding["evidence"]
+        for finding in report['network_findings']
+        for item in finding['evidence']
     ]
     assert any(
         "8080" in item

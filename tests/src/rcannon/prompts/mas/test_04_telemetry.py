@@ -21,7 +21,7 @@ def test_telemetry_identifies_cpu_throttling(
     # Send the full incident, including evidence from other domains.
     response = complete_prompt(
         prompt_file="mas/04-telemetry.md",
-        context_payload=incident_context,
+        incident_snapshot=incident_context,
         temperature=0.0
     )
     report = json.loads(response)
@@ -40,20 +40,20 @@ def test_telemetry_identifies_cpu_throttling(
     cpu_values = {"300m", "300mcpu", "300millicores", "0.3cpu", "0.3cores"}
     matches = [
         finding
-        for finding in report["resource_findings"]
-        if finding["status"] == "throttled"
-        and "cpu" in finding["metric_name"].casefold()
+        for finding in report['resource_findings']
+        if finding['status'] == "throttled"
+        and "cpu" in finding['metric_name'].casefold()
         and "api" in (
             f"{finding['metric_name']} {finding['analysis']}".casefold()
         )
-        and finding["observed_value"].casefold().replace(" ", "") in cpu_values
-        and finding["limit_value"] is not None
-        and finding["limit_value"].casefold().replace(" ", "") in cpu_values
+        and finding['observed_value'].casefold().replace(" ", "") in cpu_values
+        and finding['limit_value'] is not None
+        and finding['limit_value'].casefold().replace(" ", "") in cpu_values
     ]
     assert matches, report
 
     # Check that the sampled throttling rate supports the diagnosis.
-    assert report["throttling_detected"] is True, report
+    assert report['throttling_detected'] is True, report
     report_text = json.dumps(report).casefold()
     assert re.search(r"(?<![\d.])35(?:\.0+)?\s*%", report_text), (
         f"Missing measured throttling rate: {report}"

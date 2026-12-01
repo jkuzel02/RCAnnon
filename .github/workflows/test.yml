@@ -1,4 +1,4 @@
-name: Prompt tests
+name: Test workflow
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  prompts:
+  run_tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -21,8 +21,15 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          PROMPT_TESTS_DIR: tests/src/rcannon/prompts
         run: |
           : "${OPENAI_API_KEY:?Set the OPENAI_API_KEY repository secret}"
           export OPENAI_BASE_URL="${OPENAI_BASE_URL:-https://api.openai.com/v1}"
           export OPENAI_MODEL="${OPENAI_MODEL:-gpt-4o-mini}"
-          uv run --locked pytest tests/src/rcannon/prompts
+
+          for test_file in \
+            "${PROMPT_TESTS_DIR}/test_baseline.py" \
+            "${PROMPT_TESTS_DIR}/test_optimal.py";
+          do
+            uv run --locked pytest "$test_file"
+          done

@@ -62,7 +62,8 @@ Baseline, Optimal, and MAS share one synthetic incident. The `invoice-worker` Po
 
 ### Baseline Prompt
 
-Checks that the free-text response identifies the missing key and its ConfigMap.
+Rejects a response that starts with `{` and ends with `}` after trimming whitespace.
+Requires `configmap`, `invoice-settings`, and `invoice-layout` in the response. The keyword check ignores case and accepts `Config Map`.
 
 ```sh
 uv run pytest tests/src/rcannon/prompts/test_baseline.py
@@ -70,7 +71,8 @@ uv run pytest tests/src/rcannon/prompts/test_baseline.py
 
 ### Optimal Prompt
 
-Sends `temperature=0.0` with the API request. Parses the response as JSON, validates it against the RCA schema, and checks that `cause` identifies the missing `invoice-layout` key in `invoice-settings`.
+Sends `temperature=0.0`, parses the response as JSON, and validates it against the RCA schema. It checks for `configmap`, `invoice-settings`, `invoice-worker`, `invoice-layout`, and `output_format` across the `supporting_evidence` entries.
+The keyword check ignores case and accepts `Config Map` and typographic hyphens.
 
 ```sh
 uv run pytest tests/src/rcannon/prompts/test_optimal.py
@@ -78,11 +80,7 @@ uv run pytest tests/src/rcannon/prompts/test_optimal.py
 
 ### MAS Prompts
 
-Each specialist receives the full snapshot. Its test checks that the
-response matches the schema, identifies the expected finding, and stays in
-scope. The Report Synthesizer receives the same snapshot with hand-written
-specialist reports and answers three questions, each validated against the
-RCA schema.
+Each specialist receives the full snapshot. Its test checks that the response matches the schema, identifies the expected finding, and stays in scope. The Report Synthesizer receives the same snapshot with hand-written specialist reports and produces one report for the shared incident, which is validated against the RCA schema.
 
 ```sh
 uv run pytest tests/src/rcannon/prompts/mas

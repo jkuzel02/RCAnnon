@@ -9,6 +9,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[4]
 PROMPTS_DIR = REPO / "src/rcannon/prompts"
+FIXTURES_DIR = REPO / "tests/src/rcannon/prompts/fixtures"
 
 
 @pytest.fixture(scope="session")
@@ -24,40 +25,48 @@ def complete_prompt() -> Iterator:
     )
     model = os.getenv("OPENAI_MODEL", "").strip() or "gpt-4o-mini"
 
-    print("=== Inference Settings ===")
-    print("Inference base URL:", base_url)
-    print("Inference model:", model)
+    print(f"""
+=== LLM Inference Settings ===
+
+Inference base URL: {base_url}
+Inference model: {model}
+""")
 
     with OpenAI(
         api_key=api_key,
         base_url=base_url,
         timeout=90.0,
         max_retries=0,
-    ) as client:
+    ) as openai_api_client:
         def complete(
             prompt_file: str,
-            context_payload: dict,
+            incident_snapshot: dict,
             temperature: float | None = None
         ) -> str:
             system_message = (
                 PROMPTS_DIR / prompt_file
             ).read_text(encoding="utf-8")
 
-            user_message = json.dumps(context_payload, indent=2)
+            # Keep each prompt's expected JSON structure.
+            user_message = json.dumps(incident_snapshot, indent=2)
 
-            print()
-            print("=== Prompt ===")
-            print()
-            print(system_message.rstrip())
-            print()
-            print(user_message)
+            print(f"""
+=== Prompt (Passed in System Message) ===
+
+{system_message.rstrip()}
+
+
+=== Prompt Context (Passed in User Message) ===
+
+{user_message}
+""")
 
             options = (
                 {} if temperature is None
                 else {"temperature": temperature}
             )
 
-            response = client.chat.completions.create(
+            response = openai_api_client.chat.completions.create(
                 model=model,
                 messages=[
                     {"role": "system", "content": system_message},
@@ -74,10 +83,11 @@ def complete_prompt() -> Iterator:
 
             assert content and content.strip(), "The model returned no text."
 
-            print()
-            print("=== Content of LLM Response ===")
-            print()
-            print(content)
+            print(f"""
+=== Content of LLM Response ===
+
+{content}
+""")
 
             return content
 
@@ -86,14 +96,19 @@ def complete_prompt() -> Iterator:
 
 @pytest.fixture
 def incident_context() -> dict:
-    """Load the shared synthetic incident for all prompt tests."""
-    path = Path(__file__).with_name("fixtures") / "fake_incident.json"
+    """
+    Load the shared synthetic incident
+    for all prompt tests.
+    """
+    path = FIXTURES_DIR / "fake_incident.json"
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 @pytest.fixture
 def mas_agent_reports() -> list[dict[str, object]]:
-    """Load hand-written specialist reports for the synthesizer test."""
-    directory = Path(__file__).with_name("fixtures")
-    path = directory / "fake_agent_reports.json"
+    """
+    Load synthetic specialist reports
+    for the synthesizer test.
+    """
+    path = FIXTURES_DIR / "fake_agent_reports.json"
     return json.loads(path.read_text(encoding="utf-8"))

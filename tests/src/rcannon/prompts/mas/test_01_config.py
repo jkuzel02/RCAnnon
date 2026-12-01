@@ -20,7 +20,7 @@ def test_configuration_identifies_missing_volume_key(
     # Send the full incident, including evidence from other domains.
     response = complete_prompt(
         prompt_file="mas/01-config.md",
-        context_payload=incident_context,
+        incident_snapshot=incident_context,
         temperature=0.0
     )
     report = json.loads(response)
@@ -38,14 +38,14 @@ def test_configuration_identifies_missing_volume_key(
     # references in the invoice-settings ConfigMap.
     matches = [
         finding
-        for finding in report["anomalies"]
-        if "invoice-worker" in finding["resource"]
+        for finding in report['anomalies']
+        if "invoice-worker" in finding['resource']
         and all(
-            part in finding["field"].casefold()
+            part in finding['field'].casefold()
             for part in ("volumes", "configmap", "items", "key")
         )
-        and "invoice-settings" in finding["issue"]
-        and "invoice-layout" in finding["issue"]
+        and "invoice-settings" in finding['issue']
+        and "invoice-layout" in finding['issue']
     ]
     assert matches, report
 
@@ -71,7 +71,7 @@ def test_configuration_identifies_missing_volume_key(
 
     # Check for high severity because the missing key prevents the
     # required volume from mounting and blocks Pod startup.
-    severities = [finding["severity"] for finding in matches]
+    severities = [finding['severity'] for finding in matches]
     assert all(severity == "high" for severity in severities), (
         f"Expected `high` severity for the missing ConfigMap key, "
         f"got {severities}"

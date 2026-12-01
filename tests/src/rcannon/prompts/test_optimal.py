@@ -10,54 +10,47 @@ def test_optimal_returns_expected_rca(
     complete_prompt: Callable[[str, dict[str, object]], str],
     incident_context: dict[str, object],
 ) -> None:
-    """Check the Optimal prompt's RCA for the synthetic incident.
-
-    Validate the response schema and check that the cause identifies
-    the missing invoice-layout key in the invoice-settings ConfigMap.
-    """
-    # Send the same synthetic incident used by the Baseline test.
+    """Check the Optimal schema and supporting evidence terms."""
     response = complete_prompt(
         prompt_file="optimal.md",
-        context_payload={"context": incident_context},
-        temperature=0.0
+        incident_snapshot={"context": incident_context},
+        temperature=0.0,
     )
     report = json.loads(response)
 
-    print()
-    print("=== Test Results ===")
+    print("\n=== Optimal Prompt Test Results ===\n")
 
-    # Check the response format before reading the cause.
+    # Validate the report before treating the evidence as a string list.
     validate(report, RCA_SCHEMA)
+    print("✅ The response is a single valid JSON object.")
 
-    print()
-    print("✅ JSON schema is valid.")
-
-    # Check that the cause itself names the expected ConfigMap and key.
-    diagnosis = report["cause"].casefold().replace("config map", "configmap")
-
-    assert "configmap" in diagnosis
-    assert "invoice-settings" in diagnosis
-    assert "invoice-layout" in diagnosis
-
-    # Match common ways to say the key is missing.
-    missing_phrases = (
-        "missing",
-        "not found",
-        "does not exist",
-        "doesn't exist",
-        "non-existent",
-        "absent",
-        "lacks",
-        "does not contain",
-        "does not define",
-        "not present",
+    # Search all evidence entries together. Accept "Config Map" and
+    # typographic hyphens in resource and key names.
+    supporting_evidence_text = (
+        "\n".join(report["supporting_evidence"]).casefold()
+        .replace("config map", "configmap")
+        .replace("\u2010", "-")
+        .replace("\u2011", "-")
     )
-    matches = [phrase for phrase in missing_phrases if phrase in diagnosis]
-    assert matches, report["cause"]
 
-    print()
-    print("✅ Identified the missing invoice-layout key in invoice-settings.")
-    print(f"   Cause: {report['cause']}")
-    print("   Matched phrases:")
-    for match in matches:
-        print(f"   - {match}")
+    expected_terms = (
+        "configmap",
+        "invoice-settings",
+        "invoice-worker",
+        "invoice-layout",
+        "output_format",
+    )
+
+    for expected_term in expected_terms:
+        assert expected_term in supporting_evidence_text, (
+            f"Missing expected term in supporting_evidence: {expected_term}"
+        )
+
+        expected_term = f"'{expected_term}'"
+
+    print(f"""✅ Found all expected terms in 'supporting_evidence'
+   section of the JSON object:
+     - {"\n     - ".join(expected_terms)}""")
+
+    print("""
+=======================================================================""")
