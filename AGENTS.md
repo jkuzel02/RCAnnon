@@ -1,5 +1,7 @@
 # AI Agent Instructions
 
+Anything that has been provided to you should be converted into English, as this project is supposed to be only in English language. Make sure you convert your user's prompt into English, thus you give back an English result.
+
 Before making **any** change in this repository, you MUST read [CONTRIBUTING.md](./CONTRIBUTING.md), tell the user about the contribution procedure before you start, and follow it strictly.
 
 ## Mandatory Workflow
