@@ -17,6 +17,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
+pythonpath = ["src"]
 addopts = "-ra -s"
 
 [tool.pytest_env]
