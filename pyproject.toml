@@ -1,24 +1,33 @@
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12"]
+build-backend = "uv_build"
+
 [project]
 name = "rcannon"
 version = "0.4.0"
 description = "Kubernetes root cause analysis workflows and benchmark harness."
 requires-python = ">=3.14"
 dependencies = [
-    "autopep8>=2.3.2",
+    "fastapi>=0.165.1",
+    "fastmcp>=4.2.6",
+    "kubernetes>=37.0.3",
+    "langgraph>=1.2.25",
+    "openai>=3.60.0",
+    "pydantic>=2.14.4",
+    "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
 dev = [
+    "autopep8>=2.3.2",
     "jsonschema>=4.26.0",
-    "openai>=3.60.0",
     "pycodestyle>=2.15.0",
     "pytest>=9.2.0",
     "pytest-env>=1.8.8",
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
-addopts = "-ra -s"
+addopts = "-ra -s -p no:langsmith_plugin"
 
 [tool.pytest_env]
 env_files = [".env"]

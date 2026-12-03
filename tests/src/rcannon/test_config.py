@@ -1,0 +1,84 @@
+from pathlib import Path
+
+import pytest
+
+from rcannon.config import Settings
+from rcannon.contracts import Workflow
+
+
+def test_settings_defaults_leave_credentials_and_kubeconfig_unset() -> None:
+    settings = Settings.from_env({})
+
+    assert settings.openai_base_url == "https://api.openai.com/v1"
+    assert settings.openai_model == "gpt-4o-mini"
+    assert settings.openai_api_key is None
+    assert settings.api_token is None
+    assert settings.kubeconfig is None
+    assert settings.allowed_namespaces == ()
+    assert settings.default_workflow is Workflow.OPTIMAL
+
+
+def test_settings_load_overrides_and_hide_credentials_in_repr() -> None:
+    settings = Settings.from_env({
+        "OPENAI_BASE_URL": " https://llm.example.org/v1 ",
+        "OPENAI_MODEL": " operator-model ",
+        "OPENAI_API_KEY": "provider-secret",
+        "RCANNON_API_TOKEN": "api-secret",
+        "KUBECONFIG": " /etc/rcannon/kubeconfig ",
+        "RCANNON_ALLOWED_NAMESPACES": " demo,rca-01, demo ",
+        "RCANNON_DEFAULT_WORKFLOW": "mas",
+    })
+
+    assert settings.openai_base_url == "https://llm.example.org/v1"
+    assert settings.openai_model == "operator-model"
+    assert settings.openai_api_key == "provider-secret"
+    assert settings.api_token == "api-secret"
+    assert settings.kubeconfig == Path("/etc/rcannon/kubeconfig")
+    assert settings.allowed_namespaces == ("demo", "rca-01")
+    assert settings.default_workflow is Workflow.MAS
+    assert "secret" not in repr(settings)
+
+
+def test_settings_reads_real_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENAI_BASE_URL", " ")
+    monkeypatch.setenv("OPENAI_MODEL", " ")
+    monkeypatch.setenv("OPENAI_API_KEY", " ")
+    monkeypatch.setenv("RCANNON_API_TOKEN", " ")
+    monkeypatch.setenv("KUBECONFIG", " ")
+    monkeypatch.setenv("RCANNON_ALLOWED_NAMESPACES", " demo ")
+    monkeypatch.setenv("RCANNON_DEFAULT_WORKFLOW", "base")
+
+    settings = Settings.from_env()
+
+    assert settings.openai_api_key is None
+    assert settings.api_token is None
+    assert settings.kubeconfig is None
+    assert settings.openai_base_url == "https://api.openai.com/v1"
+    assert settings.openai_model == "gpt-4o-mini"
+    assert settings.allowed_namespaces == ("demo",)
+    assert settings.default_workflow is Workflow.BASE
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("OPENAI_BASE_URL", "file:///tmp/provider"),
+        ("OPENAI_BASE_URL", "https://user:canary-key@example.org/v1"),
+        ("OPENAI_BASE_URL", "https://example.org:invalid/v1"),
+        ("OPENAI_BASE_URL", "https://example.org/v1?token=canary-key"),
+        ("RCANNON_API_TOKEN", "invalid bearer canary-key"),
+        ("RCANNON_ALLOWED_NAMESPACES", "demo,*"),
+        ("RCANNON_ALLOWED_NAMESPACES", "demo,,qa"),
+        ("RCANNON_ALLOWED_NAMESPACES", "../demo"),
+        ("RCANNON_DEFAULT_WORKFLOW", "legacy"),
+    ],
+)
+def test_settings_reject_invalid_configuration_without_echoing_values(
+    name: str, value: str
+) -> None:
+    with pytest.raises(ValueError, match=name) as error:
+        Settings.from_env({name: value})
+
+    assert "canary-key" not in str(error.value)
