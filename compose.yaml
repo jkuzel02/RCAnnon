@@ -2,7 +2,7 @@
 # Pair with compose.build.yaml to build locally, or compose.local-mcp.yaml for local Kind + MCP.
 services:
   rcannon:
-    image: ghcr.io/jkuzel02/rcannon:${RCANNON_IMAGE_TAG:-0.6.0}
+    image: ghcr.io/jkuzel02/rcannon:${RCANNON_IMAGE_TAG:-0.7.0}
     ports:
       - "127.0.0.1:8000:8000"
     environment:

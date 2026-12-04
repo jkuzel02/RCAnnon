@@ -1,12 +1,12 @@
 # RCAnnon Architecture v2
 
-RCAnnon v2 is a Kubernetes root cause analysis (RCA) service under `src/`. It provides a single ASGI application (`rcannon.server:create_app`) on port `8000` with a bearer-authenticated FastAPI REST API (`/api`) and an opt-in local-only FastMCP server (`/mcp`), backed by three selectable LangGraph workflows (`base`, `optimal`, and `mas`). The Kubernetes evidence collector, `AnalysisService`, shared `RCAnnonService`, REST API, and local-only MCP server are implemented; Compose deployment, browser UI, and telemetry are planned.
+RCAnnon v2 is a Kubernetes root cause analysis (RCA) service under `src/`. It provides a single ASGI application (`rcannon.server:create_app`) on port `8000` with a bearer-authenticated FastAPI REST API (`/api`) and an opt-in local-only FastMCP server (`/mcp`), backed by three selectable LangGraph workflows (`base`, `optimal`, and `mas`). Release `0.7.0` ships the backend service and Compose deployment; the browser UI and OpenTelemetry export are planned. See [REST API and Local MCP Reference](api.md) for endpoint details.
 
 ![RCAnnon v2 Architecture](diagrams/architecture.svg)
 
 ## Design Goals
 
-- **Zero-friction Docker usage (planned):** Single `Dockerfile` + single `compose.yaml` with minimal `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL` as in `.env.example`) and mounted `kubeconfig`. Compose deployment, browser UI, and telemetry are pending.
+- **Docker Compose usage (`0.7.0`):** `Dockerfile` + `compose.yaml` (and `compose.local-mcp.yaml` for Linux host-network `/mcp`) with `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`, `RCANNON_API_TOKEN`, `RCANNON_ALLOWED_NAMESPACES`) and mounted read-only `KUBECONFIG_FILE`. Browser UI and telemetry are planned.
 - **Single ASGI Server (Port `8000`):**
   - **REST API (`/api`):** Clean HTTP endpoints without OpenAI `/v1/chat/completions` emulation:
     - `POST /api/analyze` — run RCA for a target namespace (supports per-request `workflow`: `base` | `optimal` | `mas`)

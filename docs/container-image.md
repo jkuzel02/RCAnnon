@@ -25,15 +25,22 @@ files, and test fixtures never enter the build context.
 
 ## Default Deployment (`compose.yaml`)
 
-- Pulls the published GHCR image (`ghcr.io/jkuzel02/rcannon`, override tag via `RCANNON_IMAGE_TAG`).
-- Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers`.
+- Pulls the published GHCR image (`ghcr.io/jkuzel02/rcannon`; stock `compose.yaml` now defaults to `0.7.0` when `RCANNON_IMAGE_TAG` is unset, as the `0.7.0` manifest is verified while `latest` is left untouched).
+- If `.env` sets `RCANNON_IMAGE_TAG=latest`, that overrides the Compose default, so change or remove that setting and confirm the resolved image before starting:
+
+  ```sh
+  RCANNON_IMAGE_TAG=0.7.0 docker compose config --images
+  ```
+
+  `docker compose config --images` does not print secrets, but Compose still requires your interpolation settings in `.env` (or the shell) to validate the configuration. If a container starts a legacy Python 3.12 `/app/rca` image asking for a UI token, it is the wrong image—do not set a legacy UI token.
+- Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers` (backend only; no browser UI in `0.7.0`).
 - Hard-disables `/mcp` (`RCANNON_ENABLE_LOCAL_MCP=false`). Remote deployments must
   use defaults and never expose `/mcp` on public ingress.
-- Mounts `${KUBECONFIG_FILE}` read-only at `/etc/rcannon/kubeconfig` with
+- Mounts `${KUBECONFIG_FILE}` (absolute path) read-only at `/etc/rcannon/kubeconfig` with
   `create_host_path: false`.
 
 ```sh
-docker compose -f compose.yaml up
+RCANNON_IMAGE_TAG=0.7.0 docker compose up -d --pull always
 ```
 
 ## Local Build Overlay (`compose.build.yaml`)
@@ -50,9 +57,9 @@ For local Linux Docker with a Kind cluster listening on `127.0.0.1`, use the
 host-network overlay:
 
 ```sh
-docker compose -f compose.yaml -f compose.local-mcp.yaml up
+RCANNON_IMAGE_TAG=0.7.0 docker compose -f compose.yaml -f compose.local-mcp.yaml up -d --pull always
 ```
 
 - Uses `network_mode: host` and `ports: !reset []`.
 - Binds Uvicorn to `127.0.0.1:8000` with `--no-proxy-headers`.
-- Enables `/mcp` only in this local loopback overlay.
+- Enables `/mcp` only in this local loopback overlay (`http://127.0.0.1:8000/mcp`, Streamable HTTP).
