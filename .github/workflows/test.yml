@@ -1,54 +1,72 @@
-name: Test workflow
+name: Test
 
 on:
+  pull_request:
   push:
-    branches: ['**']
-    paths:
-      - .github/workflows/test.yml
-      - 'src/rcannon/prompts/**'
-      - 'tests/src/rcannon/prompts/**'
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  run_tests:
+  offline-tests:
+    name: Offline tests
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - name: Run configuration tests
+        run: uv run --locked pytest tests/src/rcannon/test_config.py
+      - name: Run shared contract tests
+        run: uv run --locked pytest tests/src/rcannon/test_contracts.py
+      - name: Run evidence collector tests
+        run: uv run --locked pytest tests/src/rcannon/evidence
+      - name: Check Python style
+        run: uv run --locked pycodestyle src tests
+
+  live-inference:
+    name: Live inference prompt tests
     runs-on: ubuntu-26.04
     env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
       OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
-      - name: Check the OpenAI API key env var configuration
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: ': "${OPENAI_API_KEY:?Set the OPENAI_API_KEY repository secret}"'
-      - name: Run baseline prompt tests
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - name: Report skipped live inference tests when no API key is configured
+        if: ${{ env.OPENAI_API_KEY == '' }}
+        run: echo 'Skipped live inference tests because OPENAI_API_KEY is not configured.'
+      - name: Run baseline prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
         run: uv run --locked pytest tests/src/rcannon/prompts/test_baseline.py
-      - name: Run optimal prompt tests
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run:  uv run --locked pytest tests/src/rcannon/prompts/test_optimal.py
-      - name: Run configuration agent prompt tests
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - name: Run optimal prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/test_optimal.py
+      - name: Run Configuration agent prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
         run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_01_config.py
-      - name: Run networking agent prompt tests
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - name: Run Networking agent prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
         run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_02_network.py
-      - name: Run events agent prompt tests
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - name: Run Events agent prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
         run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_03_events.py
-      - name: Run telemetry agent prompt tests
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - name: Run Telemetry agent prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
         run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_04_telemetry.py
-      - name: Run report synthesizer agent prompt tests
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - name: Run Report Synthesizer prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
         run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_report_synthesizer.py
+
+  kind-integration:
+    name: Kind integration tests
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - uses: helm/kind-action@v1
+      - name: Provision shared lab cluster
+        run: bash examples/k8s/bootstrap.sh
+      - name: Run temporary-cluster Kubernetes tests
+        run: uv run --locked pytest tests/examples/k8s tests/examples/scenarios
