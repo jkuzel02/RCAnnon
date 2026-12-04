@@ -3,6 +3,12 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Published stable SemVer release tag to backfill (e.g. 0.7.0)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -10,6 +16,7 @@ permissions:
 jobs:
   release-please:
     name: Create or update release PR
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -27,16 +34,82 @@ jobs:
   publish-image:
     name: Build and push GHCR image
     needs: release-please
-    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    if: >-
+      ${{
+        always() && (
+          (github.event_name == 'push' &&
+           needs.release-please.result == 'success' &&
+           needs.release-please.outputs.release_created == 'true') ||
+          (github.event_name == 'workflow_dispatch' &&
+           github.ref == 'refs/heads/main')
+        )
+      }}
     runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: write
     steps:
+      - name: Validate manual backfill release
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+          API_URL: ${{ github.api_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if ! [[ $RELEASE_TAG =~ $pattern ]]; then
+            echo "Invalid release_tag: expected strict stable SemVer (MAJOR.MINOR.PATCH)." >&2
+            exit 1
+          fi
+          release_json=$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "${API_URL}/repos/${REPO}/releases/tags/${RELEASE_TAG}")
+          if ! printf '%s' "$release_json" | jq -e --arg tag "$RELEASE_TAG" \
+            '.draft == false and .prerelease == false and .tag_name == $tag' >/dev/null; then
+            echo "Release '$RELEASE_TAG' is missing, a draft, or a prerelease." >&2
+            exit 1
+          fi
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_TAG: ${{ needs.release-please.outputs.tag_name }}
+          DISPATCH_TAG: ${{ inputs.release_tag }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$DISPATCH_TAG"
+            tags="ghcr.io/${OWNER}/rcannon:${tag}"
+          else
+            tag="$PUSH_TAG"
+            tags=$(printf 'ghcr.io/%s/rcannon:%s\nghcr.io/%s/rcannon:latest' "$OWNER" "$tag" "$OWNER")
+          fi
+          {
+            echo "tag=$tag"
+            echo "tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Check out released tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
+          ref: refs/tags/${{ steps.meta.outputs.tag }}
+
+      - name: Verify package version matches release tag
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          pkg_version=$(awk -F'"' '/^version = "/ {print $2; exit}' pyproject.toml)
+          if [ "$pkg_version" != "$RELEASE_TAG" ]; then
+            echo "pyproject.toml version ('$pkg_version') does not match release_tag ('$RELEASE_TAG')." >&2
+            exit 1
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -54,8 +127,6 @@ jobs:
           context: .
           file: Dockerfile
           push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/rcannon:${{ needs.release-please.outputs.tag_name }}
-            ghcr.io/${{ github.repository_owner }}/rcannon:latest
+          tags: ${{ steps.meta.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
