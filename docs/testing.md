@@ -41,8 +41,7 @@ An end-to-end test chaining live specialist responses is planned. See the
 
 ## Same-Snapshot Scenario Benchmark (Opt-In)
 
-To compare `base`, `optimal`, and `mas` on one manually deployed scenario
-(`01`..`16`) using a single collected `IncidentContext` snapshot:
+Deploy one scenario (`01`–`16`) manually at a time in Kind, then compare `base`, `optimal`, and `mas` using a single collected `IncidentContext` snapshot:
 
 ```sh
 uv run --env-file .env --locked python -m tests.benchmarks.runner --scenario 01 --mode all --output /tmp/bench-01.json

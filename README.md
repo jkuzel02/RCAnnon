@@ -36,7 +36,13 @@ To dive deeper into the architecture, see the [architecture guide](docs/architec
 
 ## Documentation
 
-Ready to try or deploy RCAnnon? See [Getting Started](./docs/getting-started.md) for the quick start, live cluster setup, and user documentation.
+Ready to try or deploy RCAnnon? Release `0.7.0` ships the backend REST API (`/api`) and opt-in local MCP server (`/mcp`); the browser UI is not included yet.
+
+- [Getting Started](./docs/getting-started.md) — pinned `0.7.0` GHCR Compose quick start, `.env` and kubeconfig setup, and authenticated REST `curl` examples.
+- [Container Image and Compose Deployment](./docs/container-image.md) — `compose.yaml`, `compose.build.yaml`, `compose.local-mcp.yaml`, and image verification.
+- [REST API and Local MCP Reference](./docs/api.md) — endpoints, methods, output modes, error codes, and `/mcp` tools.
+- [Architecture](./docs/architecture.md) — `src/` service design, LangGraph workflows, and runtime flow.
+- [Testing](./docs/testing.md) — prompt tests and opt-in same-snapshot scenario benchmarks.
 
 ## Security
 
