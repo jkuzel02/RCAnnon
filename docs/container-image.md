@@ -7,40 +7,45 @@ files, and test fixtures never enter the build context.
 
 ## Standalone Read-Only Kubeconfig
 
-- Mount a single standalone kubeconfig file via `KUBECONFIG_FILE` (for example,
-  with embedded certificate-authority/client-certificate data and a read-only
-  ServiceAccount or user scoped only to `RCANNON_ALLOWED_NAMESPACES`). Do not
-  mount `~/.kube` and do not use the Kind admin kubeconfig.
+- Mount a single standalone kubeconfig file via `RCA_KUBECONFIG_FILE` (legacy
+  `KUBECONFIG_FILE` is supported during transition; for example, with embedded
+  certificate-authority/client-certificate data and a read-only ServiceAccount
+  or user scoped only to `RCANNON_ALLOWED_NAMESPACES`). Do not mount `~/.kube`
+  and do not use the Kind admin kubeconfig or open file permissions.
 - Kind bootstrap grants the demo namespace only; for scenario namespaces
   (`rca-NN`), grant the same read-only `Role` and `RoleBinding` in the
   selected `rca-NN` namespace to the dedicated collector `ServiceAccount`
   and include that namespace in `RCANNON_ALLOWED_NAMESPACES`.
 
-- The container runs as non-root (`UID=10001`, `GID=10001` by default,
-  configurable at build time via `RCANNON_UID` / `RCANNON_GID`).
-- Ensure the kubeconfig file is readable by the container UID (for example,
-  match host/build UID ownership or use a restricted group with `chmod 0440`).
+- The container runs as non-root (`UID=10001`, `GID=10001` by default). On
+  Linux, you can map the container to your host non-root numeric user with
+  optional `RCANNON_UID` / `RCANNON_GID` so a `chmod 0600` host-owned
+  kubeconfig remains readable without opening permissions:
+
+  ```sh
+  RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose up -d
+  ```
 - The cluster API server must be reachable from the container's bridge network
   in default `compose.yaml`.
 
 ## Default Deployment (`compose.yaml`)
 
-- Pulls the published GHCR image (`ghcr.io/jkuzel02/rcannon`; stock `compose.yaml` now defaults to `0.7.0` when `RCANNON_IMAGE_TAG` is unset, as the `0.7.0` manifest is verified while `latest` is left untouched).
-- If `.env` sets `RCANNON_IMAGE_TAG=latest`, that overrides the Compose default, so change or remove that setting and confirm the resolved image before starting:
+- Pulls the published GHCR image (`ghcr.io/jkuzel02/rcannon`; stock `compose.yaml` defaults to `latest` via `RCANNON_IMAGE_TAG` and pulls on startup). At check time, verified `latest` is `0.7.1`; you can optionally pin a known version without a `v` prefix (for example `RCANNON_IMAGE_TAG=0.7.1`).
+- Confirm the resolved image before starting:
 
   ```sh
-  RCANNON_IMAGE_TAG=0.7.0 docker compose config --images
+  docker compose config --images
   ```
 
-  `docker compose config --images` does not print secrets, but Compose still requires your interpolation settings in `.env` (or the shell) to validate the configuration. If a container starts a legacy Python 3.12 `/app/rca` image asking for a UI token, it is the wrong image—do not set a legacy UI token.
+  `docker compose config --images` does not print secrets, but Compose still requires your interpolation settings in `.env` (or the shell) to validate the configuration. If a container starts a legacy Python 3.12 `/app/rca` image asking for a UI token, it is the wrong image—do not set a legacy UI token; pull `:latest` or pin `RCANNON_IMAGE_TAG=0.7.1`.
 - Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers` (backend only; no browser UI in `0.7.1`).
 - Hard-disables `/mcp` (`RCANNON_ENABLE_LOCAL_MCP=false`). Remote deployments must
   use defaults and never expose `/mcp` on public ingress.
-- Mounts `${KUBECONFIG_FILE}` (absolute path) read-only at `/etc/rcannon/kubeconfig` with
-  `create_host_path: false`.
+- Mounts `${RCA_KUBECONFIG_FILE}` (or legacy `${KUBECONFIG_FILE}`, absolute path) read-only at `/etc/rcannon/kubeconfig` with
+  `create_host_path: false`. Release `0.7.1` still reads `KUBECONFIG_FILE` internally, while Compose bridges `RCA_KUBECONFIG_FILE` and `KUBECONFIG_FILE` to the container mount.
 
 ```sh
-RCANNON_IMAGE_TAG=0.7.0 docker compose up -d --pull always
+docker compose up -d
 ```
 
 ## Local Build Overlay (`compose.build.yaml`)
@@ -48,7 +53,8 @@ RCANNON_IMAGE_TAG=0.7.0 docker compose up -d --pull always
 To build the image locally from `Dockerfile` instead of pulling from GHCR:
 
 ```sh
-docker compose -f compose.yaml -f compose.build.yaml up --build
+docker compose -f compose.yaml -f compose.build.yaml build
+docker compose -f compose.yaml -f compose.build.yaml up --no-build -d
 ```
 
 ## Local Kind & MCP Overlay (`compose.local-mcp.yaml`, Linux)
@@ -57,7 +63,7 @@ For local Linux Docker with a Kind cluster listening on `127.0.0.1`, use the
 host-network overlay:
 
 ```sh
-RCANNON_IMAGE_TAG=0.7.0 docker compose -f compose.yaml -f compose.local-mcp.yaml up -d --pull always
+docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
 ```
 
 - Uses `network_mode: host` and `ports: !reset []`.

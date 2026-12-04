@@ -44,15 +44,15 @@ class UpstreamError(RuntimeError):
 
 
 def _default_k8s_factory(
-    kubeconfig_file: Path | None,
+    rca_kubeconfig_file: Path | None,
 ) -> tuple[Any, Any, Any]:
     """Load one configured kubeconfig and build read-only clients."""
-    if kubeconfig_file is None:
-        raise ConfigurationError("KUBECONFIG_FILE is not configured.")
+    if rca_kubeconfig_file is None:
+        raise ConfigurationError("RCA_KUBECONFIG_FILE is not configured.")
     try:
         configuration = k8s_client.Configuration()
         k8s_config.load_kube_config(
-            config_file=str(kubeconfig_file),
+            config_file=str(rca_kubeconfig_file),
             client_configuration=configuration,
             persist_config=False,
         )
@@ -144,7 +144,7 @@ class RCAnnonService:
 
         def _collect_once() -> dict[str, list[Record]]:
             core_api, custom_api, api_client = self._k8s_factory(
-                self._settings.kubeconfig_file
+                self._settings.rca_kubeconfig_file
             )
             try:
                 return self._collector(
