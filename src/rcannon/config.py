@@ -24,6 +24,7 @@ class Settings:
     allowed_namespaces: tuple[str, ...] = ()
     rcannon_api_token: str | None = field(default=None, repr=False)
     default_workflow: Workflow = Workflow.OPTIMAL
+    enable_local_mcp: bool = False
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -79,6 +80,16 @@ class Settings:
                 "RCANNON_DEFAULT_WORKFLOW must be base, optimal, or mas."
             ) from None
 
+        raw_mcp = read("RCANNON_ENABLE_LOCAL_MCP").lower()
+        if raw_mcp in ("", "false", "0", "no", "off"):
+            enable_local_mcp = False
+        elif raw_mcp in ("true", "1", "yes", "on"):
+            enable_local_mcp = True
+        else:
+            raise ValueError(
+                "RCANNON_ENABLE_LOCAL_MCP must be a boolean."
+            )
+
         return cls(
             openai_api_key=read("OPENAI_API_KEY") or None,
             openai_base_url=base_url,
@@ -89,4 +100,5 @@ class Settings:
             allowed_namespaces=namespaces,
             rcannon_api_token=rcannon_api_token or None,
             default_workflow=default_workflow,
+            enable_local_mcp=enable_local_mcp,
         )

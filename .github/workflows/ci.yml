@@ -38,5 +38,9 @@ jobs:
         run: uv run --locked pytest tests/src/rcannon/workflows/test_openai_client.py
       - name: Run workflow analysis service tests
         run: uv run --locked pytest tests/src/rcannon/workflows/test_analysis_service.py
+      - name: Run server and service tests
+        run: uv run --locked pytest tests/src/rcannon/test_server.py
+      - name: Run local MCP tests
+        run: uv run --locked pytest tests/src/rcannon/test_mcp.py
       - name: Check Python style
         run: uv run --locked pycodestyle src tests

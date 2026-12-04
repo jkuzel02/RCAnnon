@@ -1,18 +1,18 @@
 # RCAnnon Architecture v2
 
-RCAnnon v2 is a Docker-first Kubernetes root cause analysis (RCA) service being built under `src/`. The design calls for a REST API (FastAPI at `/api`) and an MCP server (FastMCP at `/mcp`) on port `8000`, with three selectable LangGraph workflows (`base`, `optimal`, and `mas`). The Kubernetes evidence collector and the three in-memory LangGraph workflows (`AnalysisService`) are implemented, while the REST API, MCP server, and Compose deployment are planned.
+RCAnnon v2 is a Kubernetes root cause analysis (RCA) service under `src/`. It provides a single ASGI application (`rcannon.server:create_app`) on port `8000` with a bearer-authenticated FastAPI REST API (`/api`) and an opt-in local-only FastMCP server (`/mcp`), backed by three selectable LangGraph workflows (`base`, `optimal`, and `mas`). The Kubernetes evidence collector, `AnalysisService`, shared `RCAnnonService`, REST API, and local-only MCP server are implemented; Compose deployment, browser UI, and telemetry are planned.
 
 ![RCAnnon v2 Architecture](diagrams/architecture.svg)
 
 ## Design Goals
 
-- **Zero-friction Docker usage (planned):** Single `Dockerfile` + single `compose.yaml` with minimal `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL` as in `.env.example`) and mounted `kubeconfig`. Neither file exists until the application is implemented.
+- **Zero-friction Docker usage (planned):** Single `Dockerfile` + single `compose.yaml` with minimal `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL` as in `.env.example`) and mounted `kubeconfig`. Compose deployment, browser UI, and telemetry are pending.
 - **Single ASGI Server (Port `8000`):**
   - **REST API (`/api`):** Clean HTTP endpoints without OpenAI `/v1/chat/completions` emulation:
     - `POST /api/analyze` — run RCA for a target namespace (supports per-request `workflow`: `base` | `optimal` | `mas`)
     - `GET /api/workflows` — list available workflows
-    - `GET` / `PUT /api/workflows/default` — inspect or switch the default workflow (useful before running `pytest` benchmarks)
-    - `GET /api/health` — liveness/readiness check
+    - `GET` / `PUT /api/workflows/default` — inspect or switch the default workflow (useful before running planned `pytest` benchmarks)
+    - `GET /api/health` — liveness check
   - **MCP Server (`/mcp`, Streamable HTTP):** Exposes 3 core tools for AI coding assistants:
     - `analyze_incident`, `list_workflows`, and `collect_evidence`
 - **Stateless Evidence + Selectable Workflows:** The Kubernetes Evidence Service collects a read-only, secret-redacted namespace snapshot per criteria (`manifests`, `events`, `logs`, `metrics`, `checks`) in memory and routes evidence to the selected `LangGraph` workflow (`base`, `optimal`, or `mas`) backed by an OpenAI-compatible model provider.
@@ -33,7 +33,7 @@ In the implemented workflows, Optimal sends the incident context to one model ca
 
 ## Repository Layout (`v2` Reset)
 
-- `src/rcannon/`: Architecture v2 application package (implemented Kubernetes Evidence Service and `LangGraph` workflows; planned `FastAPI`, `FastMCP`, and `OpenTelemetry` + `logger` observability).
+- `src/rcannon/`: Architecture v2 application package (implemented Kubernetes Evidence Service, `LangGraph` workflows, `RCAnnonService`, `FastAPI` REST API, and local-only `FastMCP` server; planned `OpenTelemetry` + `logger` observability).
 - `src/rcannon/prompts/`: System prompts for Baseline (`baseline.txt`), Optimal (`optimal.md`), and MAS (`mas/*.md`).
 - `examples/scenarios/`: 16 minimal Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
 - `tests/src/rcannon/prompts/`: Direct, model-backed tests for Baseline, Optimal, and MAS.
