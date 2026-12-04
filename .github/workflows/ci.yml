@@ -95,7 +95,7 @@ jobs:
         run: docker compose down --remove-orphans
       - name: Smoke local overlay Compose service and MCP
         run: |
-          docker compose -f compose.yaml -f compose.local.yaml up -d --no-build
+          docker compose -f compose.yaml -f compose.build.yaml -f compose.local-mcp.yaml up -d --no-build
           for _ in $(seq 1 30); do
             if curl --fail --silent --show-error --max-time 2 \
               -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
@@ -119,5 +119,5 @@ jobs:
       - name: Clean up Compose and dummy kubeconfig
         if: always()
         run: |
-          docker compose -f compose.yaml -f compose.local.yaml down --remove-orphans || true
+          docker compose -f compose.yaml -f compose.build.yaml -f compose.local-mcp.yaml down --remove-orphans || true
           rm -f "${KUBECONFIG_FILE}"
