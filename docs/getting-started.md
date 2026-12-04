@@ -1,6 +1,6 @@
 # Getting Started
 
-Release `0.7.0` ships the **backend service only** (`src/`, `rcannon.server:create_app` on port `8000`): a bearer-authenticated **FastAPI** REST API at `/api` and an opt-in local **FastMCP** server at `/mcp` (Streamable HTTP) with selectable `LangGraph` workflows (`base`, `optimal`, `mas`). There is no browser UI yet in `0.7.0`.
+Release `0.7.1` ships the **backend service only** (`src/`, `rcannon.server:create_app` on port `8000`): a bearer-authenticated **FastAPI** REST API at `/api` and an opt-in local **FastMCP** server at `/mcp` (Streamable HTTP) with selectable `LangGraph` workflows (`base`, `optimal`, `mas`). There is no browser UI yet in `0.7.1`.
 
 ## Quick Start (Pinned GHCR `0.7.0`)
 

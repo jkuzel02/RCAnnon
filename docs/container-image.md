@@ -33,7 +33,7 @@ files, and test fixtures never enter the build context.
   ```
 
   `docker compose config --images` does not print secrets, but Compose still requires your interpolation settings in `.env` (or the shell) to validate the configuration. If a container starts a legacy Python 3.12 `/app/rca` image asking for a UI token, it is the wrong image—do not set a legacy UI token.
-- Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers` (backend only; no browser UI in `0.7.0`).
+- Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers` (backend only; no browser UI in `0.7.1`).
 - Hard-disables `/mcp` (`RCANNON_ENABLE_LOCAL_MCP=false`). Remote deployments must
   use defaults and never expose `/mcp` on public ingress.
 - Mounts `${KUBECONFIG_FILE}` (absolute path) read-only at `/etc/rcannon/kubeconfig` with

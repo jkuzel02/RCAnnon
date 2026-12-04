@@ -24,7 +24,7 @@ The cluster is then available through the `kind-local` kubectl context.
 
 ## Example Incident Scenario
 
-Apply or inspect the minimal CNI outage example in [scenarios/16/](../../scenarios/16/README.md).
+Apply or inspect the minimal CNI outage example in [scenarios/16/](../scenarios/16/README.md).
 
 ## Cleanup
 

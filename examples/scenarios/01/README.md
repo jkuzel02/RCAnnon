@@ -7,11 +7,11 @@
 ## Reproduce in Kind
 
 ```sh
-kubectl --context kind-local apply -f scenarios/01/manifest/
+kubectl --context kind-local apply -f examples/scenarios/01/manifest/
 ```
 
 ## Clean Up
 
 ```sh
-kubectl --context kind-local delete -f scenarios/01/manifest/
+kubectl --context kind-local delete -f examples/scenarios/01/manifest/
 ```
