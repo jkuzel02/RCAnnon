@@ -1,0 +1,15 @@
+services:
+  rcannon:
+    network_mode: host
+    ports: !reset []
+    environment:
+      RCANNON_ENABLE_LOCAL_MCP: "true"
+    command:
+      - uvicorn
+      - rcannon.server:create_app
+      - --factory
+      - --host
+      - 127.0.0.1
+      - --port
+      - "8000"
+      - --no-proxy-headers

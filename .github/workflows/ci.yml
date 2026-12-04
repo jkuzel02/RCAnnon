@@ -38,9 +38,86 @@ jobs:
         run: uv run --locked pytest tests/src/rcannon/workflows/test_openai_client.py
       - name: Run workflow analysis service tests
         run: uv run --locked pytest tests/src/rcannon/workflows/test_analysis_service.py
+      - name: Run workflow analysis metrics tests
+        run: uv run --locked pytest tests/src/rcannon/workflows/test_analysis_metrics.py
+      - name: Run offline benchmark runner tests
+        run: uv run --locked pytest tests/benchmarks/test_benchmark_offline.py
       - name: Run server and service tests
         run: uv run --locked pytest tests/src/rcannon/test_server.py
       - name: Run local MCP tests
         run: uv run --locked pytest tests/src/rcannon/test_mcp.py
+      - name: Run compose wiring tests
+        run: uv run --locked pytest tests/src/rcannon/test_compose_wiring.py
       - name: Check Python style
         run: uv run --locked pycodestyle src tests
+
+  compose-smoke:
+    name: Docker Compose smoke
+    runs-on: ubuntu-26.04
+    env:
+      OPENAI_API_KEY: sk-dummy-ci-smoke
+      RCANNON_API_TOKEN: rcannon-ci-smoke-token
+      RCANNON_ALLOWED_NAMESPACES: default
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - name: Create temporary dummy kubeconfig
+        run: |
+          kubeconfig_path="$(mktemp /tmp/rcannon-ci-kubeconfig.XXXXXX)"
+          cat <<'EOF' > "${kubeconfig_path}"
+          apiVersion: v1
+          kind: Config
+          clusters: []
+          contexts: []
+          users: []
+          EOF
+          chmod 644 "${kubeconfig_path}"
+          echo "KUBECONFIG_FILE=${kubeconfig_path}" >> "${GITHUB_ENV}"
+      - name: Build default Compose image
+        run: docker compose build
+      - name: Smoke default Compose service
+        run: |
+          docker compose up -d
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 2 \
+              -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
+              http://127.0.0.1:8000/api/health; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent --show-error --max-time 2 \
+            -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
+            http://127.0.0.1:8000/api/health
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 2 http://127.0.0.1:8000/mcp)"
+          test "${status}" = "404"
+      - name: Tear down default Compose service
+        run: docker compose down --remove-orphans
+      - name: Smoke local overlay Compose service and MCP
+        run: |
+          docker compose -f compose.yaml -f compose.local.yaml up -d --no-build
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 2 \
+              -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
+              http://127.0.0.1:8000/api/health; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent --show-error --max-time 2 \
+            -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
+            http://127.0.0.1:8000/api/health
+          uv run --locked python -c "
+          import asyncio
+          from fastmcp import Client
+          async def main():
+              async with Client('http://127.0.0.1:8000/mcp') as client:
+                  res = await client.call_tool('list_workflows', {})
+                  assert res is not None
+          asyncio.run(main())
+          "
+      - name: Clean up Compose and dummy kubeconfig
+        if: always()
+        run: |
+          docker compose -f compose.yaml -f compose.local.yaml down --remove-orphans || true
+          rm -f "${KUBECONFIG_FILE}"

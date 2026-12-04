@@ -36,3 +36,11 @@ RCAnnon is currently transitioning to **Architecture v2** (`src/`): a minimal Do
 - **Prompt tests** for Base, Optimal, and MAS call an OpenAI-compatible API directly. See [Testing](testing.md#prompt-tests) for setup and commands.
 
 The [prompts guide](prompts.md) documents the Optimal prompt and the four MAS specialists and Report Synthesizer. See [Architecture v2](architecture.md) for the implemented application workflows.
+
+## Container Deployment and Benchmarks
+
+- See [Container Image and Compose Deployment](container-image.md) for
+  `compose.yaml` (default REST-only) and `compose.local.yaml` (Linux host-network
+  local Kind + `/mcp` overlay).
+- See [Testing Guide](testing.md) for the opt-in same-snapshot scenario
+  benchmark (`tests/benchmarks/runner.py`).

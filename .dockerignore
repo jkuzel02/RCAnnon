@@ -1,0 +1,9 @@
+# Allowlist build context: exclude everything by default, then allow only
+# what is required to build and run the application image.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!.python-version
+!src/
+!src/**
