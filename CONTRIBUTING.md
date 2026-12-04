@@ -1,32 +1,35 @@
 # Contributing to RCAnnon
 
-Codex implements and verifies changes. Antigravity alone executes Git and
-GitHub operations for the agents, including read-only operations. Codex
-delegates these through Antigravity's non-interactive CLI. The human owner
-sets direction, reviews and merges pull requests, and decides when to close
-issues. See [AGENTS.md](AGENTS.md) for the handoff sequence, product
-requirements, definition of done, and agent attribution.
+Codex owns request understanding, planning, Git and GitHub operations, CI
+status checks, and post-human-merge cleanup. For documentation, Codex also
+drafts and owns the final wording of user-facing prose. Antigravity performs
+coding and implementation work under Codex's direction, delegated through
+Antigravity's non-interactive CLI, and applies agreed documentation edits to
+repository files. The human owner sets direction, reviews and merges pull
+requests, and decides when to close issues. See [AGENTS.md](AGENTS.md) for
+the handoff sequence, product requirements, definition of done, and agent
+attribution.
 
 ## Start the work
 
 1. Codex reads this guide and tells the user which contribution steps apply
    before editing. Use English for project files, commits, issues, and pull
    requests.
-2. Antigravity checks that the GitHub CLI is available and runs
-   `gh issue list` first. Pick the issue that covers the work and post
-   progress or findings on it. Create an issue if none covers the work.
-   Issue closure requires the human owner's approval.
-3. Antigravity runs `git fetch origin` and branches from current
-   `origin/main` as `<type>/<issue-number>-<short-slug>`, for example
+2. Codex checks that the GitHub CLI is available and runs `gh issue list`
+   first. Pick the issue that covers the work and post progress or findings
+   on it. Create an issue if none covers the work. Issue closure requires
+   the human owner's approval.
+3. Codex runs `git fetch origin` and branches from current `origin/main` as
+   `<type>/<issue-number>-<short-slug>`, for example
    `docs/119-delivery-requirements`. Use the type prefixes listed below.
    Continue on the existing issue branch when updating its open PR. Preserve
    all uncommitted changes when switching branches.
-4. Codex follows the test-first process and verifies the result. Keep the
-   change limited to the agreed issue.
+4. Antigravity follows the test-first process under Codex's direction and
+   verifies the result. Keep the change limited to the agreed issue.
 
 ## Develop and verify
 
-Codex uses `uv` for Python execution and dependencies. The repository pins
+Antigravity uses `uv` for Python execution and dependencies. The repository pins
 Python 3.14 in [`.python-version`](.python-version). Use `uv sync --locked` to
 install from the lockfile. Docker, Kind, kubectl, and Helm are required for
 the local Kubernetes lab.
@@ -52,25 +55,45 @@ verify the affected [scenarios](docs/scenarios.md) one at a time. Record
 which checks ran and which still require credentials, hardware, or human
 client verification.
 
+## Documentation
+
+- **Prose and repository edits:** Codex owns documentation scope, editorial
+  voice, and drafting and final wording of user-facing prose, reviews claims
+  against implementation and actual test results, and publishes via
+  Git/GitHub. Antigravity keeps ownership of repository file edits, applies
+  prose agreed with Codex, supplies implementation details and test evidence,
+  and handles visual evidence when relevant.
+- **Visual evidence and media handoff:** Skip visual handoff for text-only
+  work. For scans, photos, and screenshots, extract visible text and labels;
+  for recordings, provide timestamped steps; flag uncertainty and confirm
+  exact commands, paths, and labels against source code, actual output, or
+  original media. For headless media handoff, verify media access or use key
+  frames and a transcript.
+- **Diagrams and illustrations:** Use real screenshots and recordings for
+  walkthroughs and editable diagrams for architecture. Generated illustrations
+  and mockups may be used where useful and must be identified as such when
+  readers could mistake them for real UI.
+
 ## Submit for review
 
-Antigravity reviews the pending changes and sends any findings to Codex.
-After Codex resolves the findings and authorizes publication, Antigravity
-stages only the intended changes and commits using [Conventional
+Antigravity reports the implementation summary, affected files, and actual
+test results to Codex. Codex reviews the pending changes and requests any
+fixes from Antigravity. Once findings are resolved, Codex stages only the
+intended changes and commits using [Conventional
 Commits](https://www.conventionalcommits.org/) with `feat`, `fix`, `docs`,
 `chore`, `refactor`, or `test`. Include `Refs #N` or `Closes #N` and the
 actual implementation contributors' trailers from [AGENTS.md](AGENTS.md).
 
-Antigravity pushes and opens or updates the PR when the changes are complete.
-Link the issue, explain the change and its purpose, and include the actual
-test results provided by Codex. Antigravity reports the PR URL and any CI
-status checked to Codex. The human owner reviews and merges through GitHub.
-Agents must never approve or merge a PR, enable auto-merge, bypass branch
-protections, push directly to `main`, or rewrite shared history.
+Codex pushes, opens or updates the PR when the changes are complete, and
+checks CI status. Link the issue, explain the change and its purpose, and
+include the actual test results provided by Antigravity. Codex presents the PR
+URL to the human owner, who reviews and merges through GitHub. Agents must
+never approve or merge a PR, enable auto-merge, bypass branch protections,
+push directly to `main`, or rewrite shared history.
 
-After a human merges the PR, Antigravity returns to `main`, runs
+After a human merges the PR, Codex returns to `main`, runs
 `git pull --ff-only`, and removes the merged local branch. Before starting
-unrelated work, Antigravity returns to an up-to-date `main` and preserves any
+unrelated work, Codex returns to an up-to-date `main` and preserves any
 branch or worktree that still contains unfinished work.
 
 ## GitHub Actions and releases
