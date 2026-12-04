@@ -74,10 +74,10 @@ jobs:
           chmod 644 "${kubeconfig_path}"
           echo "KUBECONFIG_FILE=${kubeconfig_path}" >> "${GITHUB_ENV}"
       - name: Build default Compose image
-        run: docker compose build
+        run: docker compose -f compose.yaml -f compose.build.yaml build
       - name: Smoke default Compose service
         run: |
-          docker compose up -d
+          docker compose -f compose.yaml -f compose.build.yaml up -d --no-build
           for _ in $(seq 1 30); do
             if curl --fail --silent --show-error --max-time 2 \
               -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
@@ -92,7 +92,7 @@ jobs:
           status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 2 http://127.0.0.1:8000/mcp)"
           test "${status}" = "404"
       - name: Tear down default Compose service
-        run: docker compose down --remove-orphans
+        run: docker compose -f compose.yaml -f compose.build.yaml down --remove-orphans
       - name: Smoke local overlay Compose service and MCP
         run: |
           docker compose -f compose.yaml -f compose.build.yaml -f compose.local-mcp.yaml up -d --no-build
