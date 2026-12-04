@@ -203,7 +203,7 @@ async def test_run_benchmark_integration_wiring_and_canary(
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake")
     monkeypatch.setenv("RCANNON_API_TOKEN", "tok-fake")
     monkeypatch.setenv("RCANNON_ALLOWED_NAMESPACES", "rca-01")
-    monkeypatch.setenv("KUBECONFIG_FILE", "/tmp/fake-kubeconfig")
+    monkeypatch.setenv("RCA_KUBECONFIG_FILE", "/tmp/fake-kubeconfig")
 
     canary_cause = "CANARY_SECRET_ROOT_CAUSE_DO_NOT_SEND"
     fixture = ScenarioFixture(

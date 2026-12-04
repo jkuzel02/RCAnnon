@@ -30,7 +30,7 @@ def _settings(
 ) -> Settings:
     return Settings(
         openai_api_key=api_key,
-        kubeconfig_file=kubeconfig,
+        rca_kubeconfig_file=kubeconfig,
         allowed_namespaces=namespaces,
         rcannon_api_token=token,
         enable_local_mcp=enable_local_mcp,
@@ -113,7 +113,7 @@ def _fake_k8s_factory(
     *,
     error: Exception | None = None,
 ):
-    def _factory(kubeconfig_file: Path | None) -> tuple[Any, Any, Any]:
+    def _factory(rca_kubeconfig_file: Path | None) -> tuple[Any, Any, Any]:
         if error is not None:
             raise error
         return object(), object(), None

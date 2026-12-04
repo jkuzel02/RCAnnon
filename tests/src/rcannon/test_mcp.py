@@ -19,7 +19,7 @@ from rcannon.service import RCAnnonService
 def _settings(*, enable_local_mcp: bool) -> Settings:
     return Settings(
         openai_api_key="test-openai-key",
-        kubeconfig_file=Path("/tmp/fake-kubeconfig"),
+        rca_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
         allowed_namespaces=("demo",),
         rcannon_api_token="test-secret-token",
         enable_local_mcp=enable_local_mcp,
@@ -54,7 +54,9 @@ def _fake_collector(
     }
 
 
-def _fake_k8s_factory(kubeconfig_file: Path | None) -> tuple[Any, Any, Any]:
+def _fake_k8s_factory(
+    rca_kubeconfig_file: Path | None,
+) -> tuple[Any, Any, Any]:
     return object(), object(), None
 
 

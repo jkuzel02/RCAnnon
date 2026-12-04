@@ -13,7 +13,7 @@ def test_settings_defaults_leave_credentials_and_kubeconfig_unset() -> None:
     assert settings.openai_model == "gpt-4o-mini"
     assert settings.openai_api_key is None
     assert settings.rcannon_api_token is None
-    assert settings.kubeconfig_file is None
+    assert settings.rca_kubeconfig_file is None
     assert settings.allowed_namespaces == ()
     assert settings.default_workflow is Workflow.OPTIMAL
 
@@ -24,7 +24,7 @@ def test_settings_load_overrides_and_hide_credentials_in_repr() -> None:
         "OPENAI_MODEL": " operator-model ",
         "OPENAI_API_KEY": "provider-secret",
         "RCANNON_API_TOKEN": "api-secret",
-        "KUBECONFIG_FILE": " /etc/rcannon/kubeconfig ",
+        "RCA_KUBECONFIG_FILE": " /etc/rcannon/kubeconfig ",
         "RCANNON_ALLOWED_NAMESPACES": " demo,rca-01, demo ",
         "RCANNON_DEFAULT_WORKFLOW": "mas",
     })
@@ -33,7 +33,7 @@ def test_settings_load_overrides_and_hide_credentials_in_repr() -> None:
     assert settings.openai_model == "operator-model"
     assert settings.openai_api_key == "provider-secret"
     assert settings.rcannon_api_token == "api-secret"
-    assert settings.kubeconfig_file == Path("/etc/rcannon/kubeconfig")
+    assert settings.rca_kubeconfig_file == Path("/etc/rcannon/kubeconfig")
     assert settings.allowed_namespaces == ("demo", "rca-01")
     assert settings.default_workflow is Workflow.MAS
     assert "secret" not in repr(settings)
@@ -46,6 +46,7 @@ def test_settings_reads_real_environment(
     monkeypatch.setenv("OPENAI_MODEL", " ")
     monkeypatch.setenv("OPENAI_API_KEY", " ")
     monkeypatch.setenv("RCANNON_API_TOKEN", " ")
+    monkeypatch.setenv("RCA_KUBECONFIG_FILE", " ")
     monkeypatch.setenv("KUBECONFIG_FILE", " ")
     monkeypatch.setenv("RCANNON_ALLOWED_NAMESPACES", " demo ")
     monkeypatch.setenv("RCANNON_DEFAULT_WORKFLOW", "base")
@@ -54,7 +55,7 @@ def test_settings_reads_real_environment(
 
     assert settings.openai_api_key is None
     assert settings.rcannon_api_token is None
-    assert settings.kubeconfig_file is None
+    assert settings.rca_kubeconfig_file is None
     assert settings.openai_base_url == "https://api.openai.com/v1"
     assert settings.openai_model == "gpt-4o-mini"
     assert settings.allowed_namespaces == ("demo",)
@@ -82,3 +83,37 @@ def test_settings_reject_invalid_configuration_without_echoing_values(
         Settings.from_env({name: value})
 
     assert "canary-key" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        (
+            {"RCA_KUBECONFIG_FILE": "/etc/rcannon/primary-kubeconfig"},
+            Path("/etc/rcannon/primary-kubeconfig"),
+        ),
+        (
+            {"KUBECONFIG_FILE": "/etc/rcannon/legacy-kubeconfig"},
+            Path("/etc/rcannon/legacy-kubeconfig"),
+        ),
+        (
+            {
+                "RCA_KUBECONFIG_FILE": "/etc/rcannon/primary-kubeconfig",
+                "KUBECONFIG_FILE": "/etc/rcannon/legacy-kubeconfig",
+            },
+            Path("/etc/rcannon/primary-kubeconfig"),
+        ),
+        (
+            {
+                "RCA_KUBECONFIG_FILE": " ",
+                "KUBECONFIG_FILE": "/etc/rcannon/legacy-kubeconfig",
+            },
+            Path("/etc/rcannon/legacy-kubeconfig"),
+        ),
+    ],
+)
+def test_settings_kubeconfig_env_precedence(
+    env: dict[str, str], expected: Path
+) -> None:
+    settings = Settings.from_env(env)
+    assert settings.rca_kubeconfig_file == expected
