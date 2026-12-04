@@ -13,7 +13,7 @@ def test_settings_defaults_leave_credentials_and_kubeconfig_unset() -> None:
     assert settings.openai_model == "gpt-4o-mini"
     assert settings.openai_api_key is None
     assert settings.rcannon_api_token is None
-    assert settings.kubeconfig is None
+    assert settings.kubeconfig_file is None
     assert settings.allowed_namespaces == ()
     assert settings.default_workflow is Workflow.OPTIMAL
 
@@ -24,7 +24,7 @@ def test_settings_load_overrides_and_hide_credentials_in_repr() -> None:
         "OPENAI_MODEL": " operator-model ",
         "OPENAI_API_KEY": "provider-secret",
         "RCANNON_API_TOKEN": "api-secret",
-        "KUBECONFIG": " /etc/rcannon/kubeconfig ",
+        "KUBECONFIG_FILE": " /etc/rcannon/kubeconfig ",
         "RCANNON_ALLOWED_NAMESPACES": " demo,rca-01, demo ",
         "RCANNON_DEFAULT_WORKFLOW": "mas",
     })
@@ -33,7 +33,7 @@ def test_settings_load_overrides_and_hide_credentials_in_repr() -> None:
     assert settings.openai_model == "operator-model"
     assert settings.openai_api_key == "provider-secret"
     assert settings.rcannon_api_token == "api-secret"
-    assert settings.kubeconfig == Path("/etc/rcannon/kubeconfig")
+    assert settings.kubeconfig_file == Path("/etc/rcannon/kubeconfig")
     assert settings.allowed_namespaces == ("demo", "rca-01")
     assert settings.default_workflow is Workflow.MAS
     assert "secret" not in repr(settings)
@@ -46,7 +46,7 @@ def test_settings_reads_real_environment(
     monkeypatch.setenv("OPENAI_MODEL", " ")
     monkeypatch.setenv("OPENAI_API_KEY", " ")
     monkeypatch.setenv("RCANNON_API_TOKEN", " ")
-    monkeypatch.setenv("KUBECONFIG", " ")
+    monkeypatch.setenv("KUBECONFIG_FILE", " ")
     monkeypatch.setenv("RCANNON_ALLOWED_NAMESPACES", " demo ")
     monkeypatch.setenv("RCANNON_DEFAULT_WORKFLOW", "base")
 
@@ -54,7 +54,7 @@ def test_settings_reads_real_environment(
 
     assert settings.openai_api_key is None
     assert settings.rcannon_api_token is None
-    assert settings.kubeconfig is None
+    assert settings.kubeconfig_file is None
     assert settings.openai_base_url == "https://api.openai.com/v1"
     assert settings.openai_model == "gpt-4o-mini"
     assert settings.allowed_namespaces == ("demo",)

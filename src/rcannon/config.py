@@ -20,7 +20,7 @@ class Settings:
     openai_api_key: str | None = field(default=None, repr=False)
     openai_base_url: str = DEFAULT_OPENAI_BASE_URL
     openai_model: str = DEFAULT_OPENAI_MODEL
-    kubeconfig: Path | None = None
+    kubeconfig_file: Path | None = None
     allowed_namespaces: tuple[str, ...] = ()
     rcannon_api_token: str | None = field(default=None, repr=False)
     default_workflow: Workflow = Workflow.OPTIMAL
@@ -53,7 +53,7 @@ class Settings:
                 "credentials, a query, or a fragment."
             )
 
-        kubeconfig = read("KUBECONFIG")
+        kubeconfig_file = read("KUBECONFIG_FILE")
         rcannon_api_token = read("RCANNON_API_TOKEN")
         if (
             rcannon_api_token
@@ -83,7 +83,9 @@ class Settings:
             openai_api_key=read("OPENAI_API_KEY") or None,
             openai_base_url=base_url,
             openai_model=read("OPENAI_MODEL") or DEFAULT_OPENAI_MODEL,
-            kubeconfig=Path(kubeconfig) if kubeconfig else None,
+            kubeconfig_file=(
+                Path(kubeconfig_file) if kubeconfig_file else None
+            ),
             allowed_namespaces=namespaces,
             rcannon_api_token=rcannon_api_token or None,
             default_workflow=default_workflow,
