@@ -83,12 +83,15 @@ client verification.
 
 Antigravity reports the implementation summary, affected files, and actual
 test results to Codex. Codex reviews the pending changes and requests any
-fixes from Antigravity. Once findings are resolved, Codex stages only the
-intended changes and commits using [Conventional
-Commits](https://www.conventionalcommits.org/) with `feat`, `fix`, `docs`,
-`chore`, `refactor`, or `test`. Include `Refs #N` or `Closes #N` only when
-there is a linked issue, and include the actual implementation
-contributors' trailers from [AGENTS.md](AGENTS.md).
+fixes from Antigravity. Once findings are resolved, stage only the
+intended changes and commit using [Conventional
+Commits](https://www.conventionalcommits.org/). Prefer multiple focused
+commits on a branch (for example, separate commits for individual fixes
+and features) rather than lumping everything into one commit, so each
+logical change is captured in `CHANGELOG.md` and Release Please can
+produce appropriate patch or minor releases. Include `Refs #N` or
+`Closes #N` only when there is a linked issue, and include the actual
+implementation contributors' trailers from [AGENTS.md](AGENTS.md).
 
 Codex pushes, opens or updates the PR when the changes are complete, and
 checks CI status. Link the issue when one exists, explain the change and
