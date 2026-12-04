@@ -5,6 +5,50 @@ and pinned `uv` (`0.11.7`). Only the runtime virtual environment is copied into
 the final image, and `.dockerignore` uses an allowlist so `.env`, kubeconfig
 files, and test fixtures never enter the build context.
 
+RCAnnon currently ships the **backend service only** (`src/`,
+`rcannon.server:create_app` on port `8000`): a bearer-authenticated **FastAPI**
+REST API at `/api` and an opt-in local **FastMCP** server at `/mcp`
+(Streamable HTTP). There is no browser UI yet.
+
+## Configuration Reference
+
+| Variable | Required | Default | Notes |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY` | Yes | — | OpenAI or OpenAI-compatible provider key. |
+| `RCANNON_API_TOKEN` | No (fail-closed) | `""` | Bearer token for `/api`; REST fails closed (`503` when unconfigured, `401` on missing/invalid client token). Generate with `openssl rand -hex 32`. |
+| `RCANNON_ALLOWED_NAMESPACES` | No | `""` | Comma-separated namespace allowlist (e.g. `demo,rca-01`); cluster access is denied (`403`) until configured. |
+| `RCA_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
+| `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible base URL. |
+| `OPENAI_MODEL` | No | `gpt-4o-mini` | Model name passed to the provider. |
+| `RCANNON_DEFAULT_WORKFLOW` | No | `optimal` | Default workflow (`base`, `optimal`, or `mas`). |
+| `RCANNON_UID` | No | `10001` | Container numeric user ID for reading host-owned `0600` kubeconfigs. |
+| `RCANNON_GID` | No | `10001` | Container numeric group ID matching `RCANNON_UID`. |
+| `KUBECONFIG_FILE` | No | — | Legacy alias for `RCA_KUBECONFIG_FILE` during transition. |
+| `RCANNON_ENABLE_LOCAL_MCP` | No | `false` | Hard-disabled in stock `compose.yaml`; enabled via `compose.local-mcp.yaml` overlay (not an env override in stock Compose). |
+
+## Configuration for Real Analysis
+
+To run real cluster analysis instead of the Quick Start liveness check:
+
+1. Set `RCA_KUBECONFIG_FILE` in `.env` to the **absolute path** of a dedicated, read-only kubeconfig (`chmod 0600`) scoped to your target namespaces (see [Standalone Read-Only Kubeconfig](#standalone-read-only-kubeconfig) or [Kind setup](../examples/k8s/README.md)).
+2. Set `RCANNON_ALLOWED_NAMESPACES` in `.env` to a comma-separated namespace allowlist (for example `demo,rca-01`).
+3. Optionally persist a unique `RCANNON_API_TOKEN` in `.env` (`openssl rand -hex 32`) instead of exporting it per shell.
+4. Restart the container so Compose picks up the updated environment:
+
+   ```sh
+   docker compose up -d
+   ```
+
+5. Run an authenticated `/api/analyze` request:
+
+   ```sh
+   curl -sf -X POST \
+     -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
+     -H "Content-Type: application/json" \
+     -d '{"namespace":"demo","incident":"Pods are failing to start"}' \
+     http://127.0.0.1:8000/api/analyze
+   ```
+
 ## Standalone Read-Only Kubeconfig
 
 - Mount a single standalone kubeconfig file via `RCA_KUBECONFIG_FILE` (legacy
@@ -12,37 +56,33 @@ files, and test fixtures never enter the build context.
   certificate-authority/client-certificate data and a read-only ServiceAccount
   or user scoped only to `RCANNON_ALLOWED_NAMESPACES`). Do not mount `~/.kube`
   and do not use the Kind admin kubeconfig or open file permissions.
-- Kind bootstrap grants the demo namespace only; for scenario namespaces
+- Kind bootstrap grants the `demo` namespace only; for scenario namespaces
   (`rca-NN`), grant the same read-only `Role` and `RoleBinding` in the
   selected `rca-NN` namespace to the dedicated collector `ServiceAccount`
-  and include that namespace in `RCANNON_ALLOWED_NAMESPACES`.
-
+  and include that namespace in `RCANNON_ALLOWED_NAMESPACES`. See
+  [Kind setup](../examples/k8s/README.md).
 - The container runs as non-root (`UID=10001`, `GID=10001` by default). On
   Linux, you can map the container to your host non-root numeric user with
-  optional `RCANNON_UID` / `RCANNON_GID` so a `chmod 0600` host-owned
-  kubeconfig remains readable without opening permissions:
+  `RCANNON_UID` and `RCANNON_GID` so a `chmod 0600` host-owned kubeconfig
+  remains readable without opening permissions:
 
   ```sh
   RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose up -d
   ```
+
 - The cluster API server must be reachable from the container's bridge network
   in default `compose.yaml`.
 
 ## Default Deployment (`compose.yaml`)
 
-- Pulls the published GHCR image (`ghcr.io/jkuzel02/rcannon`; stock `compose.yaml` defaults to `latest` via `RCANNON_IMAGE_TAG` and pulls on startup). At check time, verified `latest` is `0.7.1`; you can optionally pin a known version without a `v` prefix (for example `RCANNON_IMAGE_TAG=0.7.1`).
-- Confirm the resolved image before starting:
-
-  ```sh
-  docker compose config --images
-  ```
-
-  `docker compose config --images` does not print secrets, but Compose still requires your interpolation settings in `.env` (or the shell) to validate the configuration. If a container starts a legacy Python 3.12 `/app/rca` image asking for a UI token, it is the wrong image—do not set a legacy UI token; pull `:latest` or pin `RCANNON_IMAGE_TAG=0.7.1`.
-- Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers` (backend only; no browser UI in `0.7.1`).
-- Hard-disables `/mcp` (`RCANNON_ENABLE_LOCAL_MCP=false`). Remote deployments must
-  use defaults and never expose `/mcp` on public ingress.
-- Mounts `${RCA_KUBECONFIG_FILE}` (or legacy `${KUBECONFIG_FILE}`, absolute path) read-only at `/etc/rcannon/kubeconfig` with
-  `create_host_path: false`. Release `0.7.1` still reads `KUBECONFIG_FILE` internally, while Compose bridges `RCA_KUBECONFIG_FILE` and `KUBECONFIG_FILE` to the container mount.
+- Pulls the published GHCR image (`ghcr.io/jkuzel02/rcannon:latest`; stock
+  `compose.yaml` pulls on startup).
+- Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers`
+  (backend only; no browser UI yet).
+- Hard-disables `/mcp` (`RCANNON_ENABLE_LOCAL_MCP=false`). Remote deployments
+  must use defaults and never expose `/mcp` on public ingress.
+- Mounts `${RCA_KUBECONFIG_FILE}` (or legacy `${KUBECONFIG_FILE}`, absolute
+  path) read-only at `/etc/rcannon/kubeconfig` with `create_host_path: false`.
 
 ```sh
 docker compose up -d
@@ -59,13 +99,50 @@ docker compose -f compose.yaml -f compose.build.yaml up --no-build -d
 
 ## Local Kind & MCP Overlay (`compose.local-mcp.yaml`, Linux)
 
-For local Linux Docker with a Kind cluster listening on `127.0.0.1`, use the
-host-network overlay:
+For local Linux Docker with a Kind cluster listening on `127.0.0.1` and
+loopback `/mcp` enabled, use the host-network overlay:
 
 ```sh
-docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
 ```
 
 - Uses `network_mode: host` and `ports: !reset []`.
 - Binds Uvicorn to `127.0.0.1:8000` with `--no-proxy-headers`.
-- Enables `/mcp` only in this local loopback overlay (`http://127.0.0.1:8000/mcp`, Streamable HTTP).
+- Enables `/mcp` only in this local loopback overlay
+  (`http://127.0.0.1:8000/mcp`, Streamable HTTP), exposing `list_workflows`,
+  `collect_evidence`, and `analyze_incident`.
+
+## Stop
+
+```sh
+docker compose down
+```
+
+## Local Python Development (`uv`)
+
+Native source runs can use `RCA_KUBECONFIG_FILE` (or `KUBECONFIG_FILE`)
+directly:
+
+```sh
+uv run --locked --env-file .env uvicorn rcannon.server:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers
+```
+
+## Troubleshooting
+
+- **Confirm the resolved image before starting:**
+
+  ```sh
+  docker compose config --images
+  ```
+
+  `docker compose config --images` does not print secrets, but Compose still
+  requires your interpolation settings in `.env` (or the shell) to validate the
+  configuration. If a container starts a legacy Python 3.12 `/app/rca` image
+  asking for a UI token, it is the wrong image—do not set a legacy UI token;
+  pull `:latest`.
+- **Check container status:** `docker compose ps`
+- **Common API errors:** `401` indicates a missing or invalid bearer token
+  when `RCANNON_API_TOKEN` is configured, `403` indicates the target namespace
+  is not in `RCANNON_ALLOWED_NAMESPACES`, and `502`/`503` indicate unconfigured
+  server token (`503`) or cluster/model provider failures. See
+  [REST API and Local MCP Reference](api.md).
