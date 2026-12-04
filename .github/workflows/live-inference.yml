@@ -1,0 +1,45 @@
+name: Live inference
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  live-inference:
+    name: Live inference prompt tests
+    runs-on: ubuntu-26.04
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+      OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - name: Report skipped live inference tests when no API key is configured
+        if: ${{ env.OPENAI_API_KEY == '' }}
+        run: echo 'Skipped live inference tests because OPENAI_API_KEY is not configured.'
+      - name: Run baseline prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/test_baseline.py
+      - name: Run optimal prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/test_optimal.py
+      - name: Run Configuration agent prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_01_config.py
+      - name: Run Networking agent prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_02_network.py
+      - name: Run Events agent prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_03_events.py
+      - name: Run Telemetry agent prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_04_telemetry.py
+      - name: Run Report Synthesizer prompt test
+        if: ${{ env.OPENAI_API_KEY != '' }}
+        run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_report_synthesizer.py

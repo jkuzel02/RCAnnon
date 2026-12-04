@@ -40,8 +40,5 @@ Each directory (`examples/scenarios/01/`–`examples/scenarios/16/`) contains th
 
 ## Validation
 
-All cases can be validated with the command:
-
-```sh
-uv run pytest tests/examples/scenarios/test_scenarios.py
-```
+Validate scenario manifests by applying them individually to a disposable
+Kubernetes cluster, then remove each scenario namespace before proceeding.

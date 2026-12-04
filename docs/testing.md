@@ -1,55 +1,5 @@
 # Testing
 
-## Kind Integration Tests
-
-Run from the repository root with Docker running and `uv`, `kind`, and `kubectl` installed:
-
-```sh
-uv run pytest tests/examples
-```
-
-Each test creates a temporary Kind cluster with its own kubeconfig and tears it down on completion, including when a check fails.
-
-### Kind Startup
-
-Kind should start with the lab config and kubectl should see a *Ready* node.
-
-Run single test with:
-
-```sh
-uv run pytest tests/examples/k8s/test_kind.py
-```
-
-### Metrics Server
-
-Kustomize overlay should deploy successfully and `kubectl top nodes` should report CPU and memory usage.
-
-Run single test with:
-
-```sh
-uv run pytest tests/examples/k8s/test_metrics_server.py
-```
-
-### Collector RBAC
-
-The collector should be able to read pods and pod logs in `demo` namespace and list storage classes. The test also checks denials for Secret reads, pod exec, pod creation, storage class deletion, and pod listing in `default` namespace.
-
-Run single test with:
-
-```sh
-uv run pytest tests/examples/k8s/test_rbac.py
-```
-
-## Scenarios Lifecycle
-
-Kubernetes should accept the manifests for scenarios `01` through `16` and eventually remove all their namespaces.
-
-Run single test with:
-
-```sh
-uv run pytest tests/examples/scenarios/test_scenarios.py
-```
-
 ## Prompt Tests
 
 The prompt tests use the OpenAI Python SDK to call an OpenAI-compatible Chat Completions API.
