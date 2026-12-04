@@ -1,6 +1,6 @@
 # RCAnnon Architecture v2
 
-RCAnnon v2 is a Docker-first Kubernetes root cause analysis (RCA) service being built under `src/`. The design calls for a REST API (FastAPI at `/api`) and an MCP server (FastMCP at `/mcp`) on port `8000`, with three selectable LangGraph workflows (`base`, `optimal`, and `mas`). The prompt files are available now, and Base and Optimal can be exercised directly with [pytest](testing.md#prompt-tests).
+RCAnnon v2 is a Docker-first Kubernetes root cause analysis (RCA) service being built under `src/`. The design calls for a REST API (FastAPI at `/api`) and an MCP server (FastMCP at `/mcp`) on port `8000`, with three selectable LangGraph workflows (`base`, `optimal`, and `mas`). The Kubernetes evidence collector and the three in-memory LangGraph workflows (`AnalysisService`) are implemented, while the REST API, MCP server, and Compose deployment are planned.
 
 ![RCAnnon v2 Architecture](diagrams/architecture.svg)
 
@@ -27,15 +27,15 @@ RCAnnon v2 is a Docker-first Kubernetes root cause analysis (RCA) service being 
 
 1. **Request (`/api` or `/mcp`):** A caller selects a workflow (`base`, `optimal`, or `mas`)—or uses the configured default—and targets a cluster/namespace.
 2. **Collect Evidence:** The Kubernetes Evidence Service gathers manifests, events, logs, metrics (`metrics.k8s.io`), and diagnostic checks read-only and redacts secrets in memory.
-3. **Run Workflow:** `LangGraph` executes the selected workflow against the OpenAI-compatible model provider and returns the structured `RCA` result directly.
+3. **Run Workflow:** `LangGraph` executes the selected workflow against the OpenAI-compatible model provider and returns free text in Baseline or a validated `RCA` report in Optimal and MAS.
 
-In the planned execution paths, Optimal sends the incident context to one model call. MAS sends relevant evidence to the Configuration, Networking, Events, and Telemetry specialists in parallel. The Report Synthesizer then combines the available reports with the full incident snapshot. See the [prompt inputs and RCA format](prompts.md).
+In the implemented workflows, Optimal sends the incident context to one model call. MAS sends relevant evidence to the Configuration, Networking, Events, and Telemetry specialists in parallel. The Report Synthesizer then combines the available reports with the full incident snapshot. See the [prompt inputs and RCA format](prompts.md).
 
 ## Repository Layout (`v2` Reset)
 
-- `src/rcannon/`: Architecture v2 application package (`FastAPI` + `FastMCP`, Kubernetes Evidence Service, `LangGraph` workflows, `OpenTelemetry` + `logger` observability).
-- `src/rcannon/prompts/`: System prompts for Base (`base.txt`), Optimal (`optimal.md`), and MAS (`mas/*.md`).
+- `src/rcannon/`: Architecture v2 application package (implemented Kubernetes Evidence Service and `LangGraph` workflows; planned `FastAPI`, `FastMCP`, and `OpenTelemetry` + `logger` observability).
+- `src/rcannon/prompts/`: System prompts for Baseline (`baseline.txt`), Optimal (`optimal.md`), and MAS (`mas/*.md`).
 - `examples/scenarios/`: 16 minimal Kubernetes incident scenarios (`01`–`16`) in isolated `rca-NN` namespaces.
-- `tests/src/rcannon/prompts/`: Direct, model-backed tests for Base and Optimal.
+- `tests/src/rcannon/prompts/`: Direct, model-backed tests for Baseline, Optimal, and MAS.
 - `tests/benchmarks/`: Planned suite that calls the Docker `/api`, validates the RCA JSON schema, and scores against `examples/scenarios/NN/rca.json`.
 - `examples/k8s/`: Minimal `kind` lab (`metrics-server` + read-only RBAC).

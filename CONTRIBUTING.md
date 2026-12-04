@@ -19,9 +19,10 @@ attribution.
    requests it or when the work needs separate tracking, such as a
    substantial change or follow-up work. Small, self-contained changes can
    go straight to a pull request. When the work needs an issue, Codex
-   checks that the GitHub CLI is available, runs `gh issue list`, and
-   posts progress or findings on the linked issue. Issue closure requires
-   the human owner's approval.
+   checks that the GitHub CLI is available and runs `gh issue list`. When an
+   issue is linked, Codex posts a comment before implementation with the
+   planned scope and branch, and may note material blockers during work if
+   useful. Issue closure requires the human owner's approval.
 3. Codex runs `git fetch origin` and branches from current `origin/main` as
    `<type>/<issue-number>-<short-slug>` with an issue (for example,
    `docs/119-delivery-requirements`) or `<type>/<short-slug>` without one
@@ -91,10 +92,13 @@ contributors' trailers from [AGENTS.md](AGENTS.md).
 
 Codex pushes, opens or updates the PR when the changes are complete, and
 checks CI status. Link the issue when one exists, explain the change and
-its purpose, and include the actual test results provided by Antigravity. Codex presents the PR
-URL to the human owner, who reviews and merges through GitHub. Agents must
-never approve or merge a PR, enable auto-merge, bypass branch protections,
-push directly to `main`, or rewrite shared history.
+its purpose, and include the actual test results provided by Antigravity.
+When an issue is linked, Codex posts a follow-up comment with the PR link,
+a short summary, observed test and CI results, and any pending checks or
+blockers. These updates are part of the contribution procedure. Codex
+presents the PR URL to the human owner, who reviews and merges through
+GitHub. Agents must never approve or merge a PR, enable auto-merge, bypass
+branch protections, push directly to `main`, or rewrite shared history.
 
 After a human merges the PR, Codex returns to `main`, runs
 `git pull --ff-only`, and removes the merged local branch. Before starting

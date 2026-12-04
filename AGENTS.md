@@ -51,6 +51,8 @@ the role boundary.
 
 1. Codex analyzes the user's requirements and plans the work.
 2. Codex prepares the branch and links a GitHub issue when the work needs one.
+   When an issue is linked, Codex posts a short start update before
+   implementation.
 3. Codex delegates implementation to Antigravity with bounded scope and
    acceptance criteria.
 4. Antigravity implements and tests the requested changes, then reports the
@@ -59,7 +61,9 @@ the role boundary.
    needed.
 6. Once findings are resolved, Codex stages only the intended changes, commits,
    pushes, and creates or updates the PR.
-7. Codex checks CI status, presents the PR URL to the user, and asks the user
+7. Codex checks CI status. When an issue is linked, Codex posts the outcome on
+   the linked issue, with the PR link, observed check results, and any pending
+   verification. Codex then presents the PR URL to the user and asks the user
    to review and merge manually.
 8. After a human merges the PR, Codex performs post-merge cleanup.
 

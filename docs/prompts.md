@@ -4,13 +4,13 @@ The system prompts live in [`src/rcannon/prompts/`](../src/rcannon/prompts/).
 
 | Path | Approach | Description |
 | --- | --- | --- |
-| [`base.txt`](../src/rcannon/prompts/base.txt) | **Single Baseline Agent** | A one-sentence prompt vaguely asking for an RCA from the incident context. |
+| [`baseline.txt`](../src/rcannon/prompts/baseline.txt) | **Single Baseline Agent** | A one-sentence prompt vaguely asking for an RCA from the incident context. |
 | [`optimal.md`](../src/rcannon/prompts/optimal.md) | **Single Optimized Agent** | A structured prompt with use of prompt engineering techniques. |
 | [`mas/`](../src/rcannon/prompts/mas/) | **Multi-Agent System (MAS)** | A workflow using four parallel specialist agents, followed by a report synthesizing agent.<br/>Prompt engineering techniques were used for all four agents. |
 
-Base and Optimal can be exercised directly against a model using [pytest](testing.md#prompt-tests).
+Baseline, Optimal, and the MAS prompts can be exercised directly against a live model using [pytest](testing.md#prompt-tests).
 
-The MAS prompts define the roles and report formats for the planned LangGraph workflow.
+The MAS prompts define the roles and report formats for the implemented LangGraph workflow.
 
 ## Optimal Prompt
 
@@ -20,17 +20,17 @@ The prompt demonstrates three cases: image pull failure, Service selector mismat
 
 ## Multi-Agent System (MAS)
 
-In the planned workflow, the Configuration, Networking, Events, and Telemetry specialists analyze evidence from the same incident snapshot in parallel. The Report Synthesizer checks their findings against the full incident context and produces the final RCA.
+In the MAS workflow, the Configuration, Networking, Events, and Telemetry specialists analyze evidence from the same incident snapshot in parallel. The Report Synthesizer checks their findings against the full incident context and produces the final RCA.
 
 ![One incident snapshot feeds Configuration, Networking, Events, and Telemetry in parallel. The Report Synthesizer uses their reports and the full incident context to produce the final RCA.](diagrams/mas-workflow.svg)
 
 | Agent | Input fields | Responsibility |
 | --- | --- | --- |
-| [**Configuration Specialist**](../src/rcannon/prompts/mas/01-configuration.md) | `resources` | Audit workload manifests, probes, RBAC, and storage configuration, including PVCs, PVs, StorageClasses, and CSI driver references. |
-| [**Networking Specialist**](../src/rcannon/prompts/mas/02-networking.md) | `resources`, `checks`, `flow_logs` | Trace traffic through Services, EndpointSlices, Ingress, Gateway API, CNI, and service meshes. Evaluate NetworkPolicy and use protocol evidence to distinguish resolution, transport, handshake, and application failures. |
+| [**Configuration Specialist**](../src/rcannon/prompts/mas/01-config.md) | `resources` | Audit workload manifests, probes, RBAC, and storage configuration, including PVCs, PVs, StorageClasses, and CSI driver references. |
+| [**Networking Specialist**](../src/rcannon/prompts/mas/02-network.md) | `resources`, `checks`, `flow_logs` | Trace traffic through Services, EndpointSlices, Ingress, Gateway API, CNI, and service meshes. Evaluate NetworkPolicy and use protocol evidence to distinguish resolution, transport, handshake, and application failures. |
 | [**Events Specialist**](../src/rcannon/prompts/mas/03-events.md) | `logs`, `events` | Correlate container logs and Kubernetes events to reconstruct startup, restart, scheduling, and volume failures. |
 | [**Telemetry Specialist**](../src/rcannon/prompts/mas/04-telemetry.md) | `metrics`, `time_window`, `resource_limits` | Assess CPU throttling, memory usage, scheduling capacity, and storage I/O or capacity when measured. |
-| [**Report Synthesizer**](../src/rcannon/prompts/mas/zz-report-synthesizer.md) | `context`, `agent_reports` | Verify claims against raw evidence, reconcile conflicting findings, and produce the final RCA. Identify gaps when the cause cannot be determined. |
+| [**Report Synthesizer**](../src/rcannon/prompts/mas/report-synthesizer.md) | `context`, `agent_reports` | Verify claims against raw evidence, reconcile conflicting findings, and produce the final RCA. Identify gaps when the cause cannot be determined. |
 
 Each specialist returns one JSON report with an `agent` identifier. In table order, those identifiers are `configuration`, `networking`, `events`, and `telemetry`. The Report Synthesizer accepts the available reports and the full incident context, which can include optional `flow_logs`. It can reach a diagnosis when some reports are missing if the raw evidence supports it.
 
