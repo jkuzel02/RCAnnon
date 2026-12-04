@@ -4,6 +4,13 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.6.0](https://github.com/jkuzel02/RCAnnon/compare/0.5.0...0.6.0) (2026-12-04)
+
+
+### Features
+
+* expose the RCA service through REST and local MCP ([24c70ad](https://github.com/jkuzel02/RCAnnon/commit/24c70adcba1c8adac74f858798ad3cfa42ae835b)), closes [#119](https://github.com/jkuzel02/RCAnnon/issues/119)
+
 ## [0.5.0](https://github.com/jkuzel02/RCAnnon/compare/0.4.0...0.5.0) (2026-12-04)
 
 
