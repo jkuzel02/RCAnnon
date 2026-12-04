@@ -4,6 +4,30 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.4.1](https://github.com/jkuzel02/RCAnnon/compare/0.4.0...0.4.1) (2026-12-04)
+
+
+### Features
+
+* from 0 2 hero ([441f506](https://github.com/jkuzel02/RCAnnon/commit/441f506190b84b6084ed5ad48147924867a38409))
+* from 0 2 hero ([ce69301](https://github.com/jkuzel02/RCAnnon/commit/ce6930108cfcc1813973b873e22d307d2f79f167))
+* **k8s-evidence:** collect namespaced diagnostics read-only ([0593589](https://github.com/jkuzel02/RCAnnon/commit/0593589052d26be96a2642563a73fbac99833c0b)), closes [#115](https://github.com/jkuzel02/RCAnnon/issues/115)
+* **packaging:** package RCAnnon and share runtime contracts ([b0450e1](https://github.com/jkuzel02/RCAnnon/commit/b0450e12a9c3b8dcc9058243665c26c711007db0)), closes [#114](https://github.com/jkuzel02/RCAnnon/issues/114)
+
+
+### Bug Fixes
+
+* all prompt tests & prompts ready ([e9b131a](https://github.com/jkuzel02/RCAnnon/commit/e9b131a4f10a73568121000172764270ee8db9ce))
+* changes in networking agent prompt ([79e0009](https://github.com/jkuzel02/RCAnnon/commit/79e000982da36341dca1223f898b9fe77a15117f))
+* fixes for the tests of baseline and optimal ([8a145c4](https://github.com/jkuzel02/RCAnnon/commit/8a145c408a3ba78a72886070735a76818bc4d596))
+* works on networking agent ([5acdf43](https://github.com/jkuzel02/RCAnnon/commit/5acdf434323d96c7bda177b9d22fc0c500e004ea))
+
+
+### Code Refactoring
+
+* **config:** rename kubeconfig setting to kubeconfig_file ([9b8add5](https://github.com/jkuzel02/RCAnnon/commit/9b8add5241d2be452a45a422a50c4f39a9233168)), closes [#114](https://github.com/jkuzel02/RCAnnon/issues/114)
+* **config:** rename Settings.api_token to rcannon_api_token ([03a1f6a](https://github.com/jkuzel02/RCAnnon/commit/03a1f6af646a4b6ee18d7e439e6353e905d516ae)), closes [#114](https://github.com/jkuzel02/RCAnnon/issues/114)
+
 ## [0.4.0](https://github.com/jkuzel02/RCAnnon/compare/0.3.2...0.4.0) (2026-11-29)
 
 
