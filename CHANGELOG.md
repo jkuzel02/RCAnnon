@@ -4,6 +4,14 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.7.2](https://github.com/jkuzel02/RCAnnon/compare/0.7.1...0.7.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* default Compose to the current GHCR image ([2029846](https://github.com/jkuzel02/RCAnnon/commit/2029846b91d41e0fac11b047b1c5c24632b3792b))
+* namespace the kubeconfig setting ([396a1ac](https://github.com/jkuzel02/RCAnnon/commit/396a1acb95debf7f90156d7f1be5513e9c55ad6c))
+
 ## [0.7.1](https://github.com/jkuzel02/RCAnnon/compare/0.7.0...0.7.1) (2026-12-04)
 
 
