@@ -33,7 +33,7 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     RCANNON_ENABLE_LOCAL_MCP=false \
-    KUBECONFIG_FILE=/etc/rcannon/kubeconfig
+    RCA_KUBECONFIG_FILE=/etc/rcannon/kubeconfig
 
 USER rcannon
 

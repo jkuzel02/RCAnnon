@@ -2,7 +2,9 @@
 # Pair with compose.build.yaml to build locally, or compose.local-mcp.yaml for local Kind + MCP.
 services:
   rcannon:
-    image: ghcr.io/jkuzel02/rcannon:${RCANNON_IMAGE_TAG:-0.7.0}
+    image: ghcr.io/jkuzel02/rcannon:${RCANNON_IMAGE_TAG:-latest}
+    pull_policy: always
+    user: "${RCANNON_UID:-10001}:${RCANNON_GID:-10001}"
     ports:
       - "127.0.0.1:8000:8000"
     environment:
@@ -13,10 +15,11 @@ services:
       RCANNON_ALLOWED_NAMESPACES: ${RCANNON_ALLOWED_NAMESPACES:?RCANNON_ALLOWED_NAMESPACES is required}
       RCANNON_DEFAULT_WORKFLOW: ${RCANNON_DEFAULT_WORKFLOW:-optimal}
       RCANNON_ENABLE_LOCAL_MCP: "false"
+      RCA_KUBECONFIG_FILE: /etc/rcannon/kubeconfig
       KUBECONFIG_FILE: /etc/rcannon/kubeconfig
     volumes:
       - type: bind
-        source: ${KUBECONFIG_FILE:?KUBECONFIG_FILE must point to a standalone kubeconfig file}
+        source: ${RCA_KUBECONFIG_FILE:-${KUBECONFIG_FILE:?RCA_KUBECONFIG_FILE must point to a standalone kubeconfig file}}
         target: /etc/rcannon/kubeconfig
         read_only: true
         bind:

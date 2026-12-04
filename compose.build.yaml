@@ -9,3 +9,4 @@ services:
         RCANNON_UID: ${RCANNON_UID:-10001}
         RCANNON_GID: ${RCANNON_GID:-10001}
     image: rcannon:local
+    pull_policy: never

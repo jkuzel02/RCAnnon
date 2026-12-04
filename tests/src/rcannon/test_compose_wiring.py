@@ -9,22 +9,43 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-def _fake_compose_env() -> dict[str, str]:
+def _fake_compose_env(
+    *,
+    use_legacy_kubeconfig: bool = False,
+    include_kubeconfig: bool = True,
+    extra: dict[str, str] | None = None,
+) -> dict[str, str]:
     env = os.environ.copy()
     env.update(
         {
             "OPENAI_API_KEY": "sk-test-fake",
             "RCANNON_API_TOKEN": "tok-test-fake",
             "RCANNON_ALLOWED_NAMESPACES": "default",
-            "KUBECONFIG_FILE": "/tmp/fake-kubeconfig",
         }
     )
     env.pop("OPENAI_BASE_URL", None)
     env.pop("OPENAI_MODEL", None)
+    env.pop("RCA_KUBECONFIG_FILE", None)
+    env.pop("KUBECONFIG_FILE", None)
+    env.pop("RCANNON_IMAGE_TAG", None)
+    env.pop("RCANNON_UID", None)
+    env.pop("RCANNON_GID", None)
+    if include_kubeconfig:
+        key = (
+            "KUBECONFIG_FILE"
+            if use_legacy_kubeconfig
+            else "RCA_KUBECONFIG_FILE"
+        )
+        env[key] = "/tmp/fake-kubeconfig"
+    if extra:
+        env.update(extra)
     return env
 
 
-def _run_compose_config(*compose_files: str) -> dict:
+def _run_compose_config(
+    *compose_files: str,
+    env: dict[str, str] | None = None,
+) -> dict:
     cmd = ["docker", "compose", "--env-file", "/dev/null"]
     for f in compose_files:
         cmd.extend(["-f", str(REPO_ROOT / f)])
@@ -32,7 +53,7 @@ def _run_compose_config(*compose_files: str) -> dict:
     result = subprocess.run(
         cmd,
         cwd=REPO_ROOT,
-        env=_fake_compose_env(),
+        env=env if env is not None else _fake_compose_env(),
         capture_output=True,
         text=True,
         check=False,
@@ -49,7 +70,7 @@ def test_dockerfile_wiring() -> None:
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "UV_PYTHON_DOWNLOADS=never" in dockerfile
     assert "RCANNON_ENABLE_LOCAL_MCP=false" in dockerfile
-    assert "KUBECONFIG_FILE=/etc/rcannon/kubeconfig" in dockerfile
+    assert "RCA_KUBECONFIG_FILE=/etc/rcannon/kubeconfig" in dockerfile
     assert '"rcannon.server:create_app"' in dockerfile
     assert '"--factory"' in dockerfile
     assert '"--no-proxy-headers"' in dockerfile
@@ -59,10 +80,13 @@ def test_compose_default_wiring() -> None:
     cfg = _run_compose_config("compose.yaml")
     svc = cfg["services"]["rcannon"]
     assert "build" not in svc
-    assert svc["image"].startswith("ghcr.io/jkuzel02/rcannon:")
+    assert svc["image"] == "ghcr.io/jkuzel02/rcannon:latest"
+    assert svc["pull_policy"] == "always"
+    assert svc["user"] == "10001:10001"
 
     env = svc["environment"]
     assert env["RCANNON_ENABLE_LOCAL_MCP"] == "false"
+    assert env["RCA_KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
     assert env["KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
     assert env["OPENAI_BASE_URL"] == ""
     assert env["OPENAI_MODEL"] == ""
@@ -70,14 +94,57 @@ def test_compose_default_wiring() -> None:
     volumes = svc["volumes"]
     assert len(volumes) == 1
     vol = volumes[0]
+    assert vol["source"] == "/tmp/fake-kubeconfig"
     assert vol["target"] == "/etc/rcannon/kubeconfig"
     assert vol["read_only"] is True
+
+
+def test_compose_legacy_kubeconfig_fallback_and_overrides() -> None:
+    cfg = _run_compose_config(
+        "compose.yaml",
+        env=_fake_compose_env(
+            use_legacy_kubeconfig=True,
+            extra={
+                "RCANNON_IMAGE_TAG": "0.7.1",
+                "RCANNON_UID": "1000",
+                "RCANNON_GID": "1000",
+            },
+        ),
+    )
+    svc = cfg["services"]["rcannon"]
+    assert svc["image"] == "ghcr.io/jkuzel02/rcannon:0.7.1"
+    assert svc["user"] == "1000:1000"
+    assert svc["volumes"][0]["source"] == "/tmp/fake-kubeconfig"
+
+
+def test_compose_missing_kubeconfig_fails() -> None:
+    cmd = [
+        "docker",
+        "compose",
+        "--env-file",
+        "/dev/null",
+        "-f",
+        str(REPO_ROOT / "compose.yaml"),
+        "config",
+        "--format",
+        "json",
+    ]
+    result = subprocess.run(
+        cmd,
+        cwd=REPO_ROOT,
+        env=_fake_compose_env(include_kubeconfig=False),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
 
 
 def test_compose_build_overlay_wiring() -> None:
     cfg = _run_compose_config("compose.yaml", "compose.build.yaml")
     svc = cfg["services"]["rcannon"]
     assert svc["image"] == "rcannon:local"
+    assert svc["pull_policy"] == "never"
     args = svc["build"]["args"]
     assert "RCANNON_UID" in args
     assert "RCANNON_GID" in args

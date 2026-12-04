@@ -72,7 +72,7 @@ jobs:
           users: []
           EOF
           chmod 644 "${kubeconfig_path}"
-          echo "KUBECONFIG_FILE=${kubeconfig_path}" >> "${GITHUB_ENV}"
+          echo "RCA_KUBECONFIG_FILE=${kubeconfig_path}" >> "${GITHUB_ENV}"
       - name: Build default Compose image
         run: docker compose -f compose.yaml -f compose.build.yaml build
       - name: Smoke default Compose service
@@ -120,4 +120,4 @@ jobs:
         if: always()
         run: |
           docker compose -f compose.yaml -f compose.build.yaml -f compose.local-mcp.yaml down --remove-orphans || true
-          rm -f "${KUBECONFIG_FILE}"
+          rm -f "${RCA_KUBECONFIG_FILE}"
