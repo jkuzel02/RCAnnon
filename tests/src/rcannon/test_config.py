@@ -12,7 +12,7 @@ def test_settings_defaults_leave_credentials_and_kubeconfig_unset() -> None:
     assert settings.openai_base_url == "https://api.openai.com/v1"
     assert settings.openai_model == "gpt-4o-mini"
     assert settings.openai_api_key is None
-    assert settings.api_token is None
+    assert settings.rcannon_api_token is None
     assert settings.kubeconfig is None
     assert settings.allowed_namespaces == ()
     assert settings.default_workflow is Workflow.OPTIMAL
@@ -32,7 +32,7 @@ def test_settings_load_overrides_and_hide_credentials_in_repr() -> None:
     assert settings.openai_base_url == "https://llm.example.org/v1"
     assert settings.openai_model == "operator-model"
     assert settings.openai_api_key == "provider-secret"
-    assert settings.api_token == "api-secret"
+    assert settings.rcannon_api_token == "api-secret"
     assert settings.kubeconfig == Path("/etc/rcannon/kubeconfig")
     assert settings.allowed_namespaces == ("demo", "rca-01")
     assert settings.default_workflow is Workflow.MAS
@@ -53,7 +53,7 @@ def test_settings_reads_real_environment(
     settings = Settings.from_env()
 
     assert settings.openai_api_key is None
-    assert settings.api_token is None
+    assert settings.rcannon_api_token is None
     assert settings.kubeconfig is None
     assert settings.openai_base_url == "https://api.openai.com/v1"
     assert settings.openai_model == "gpt-4o-mini"

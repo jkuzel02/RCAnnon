@@ -22,7 +22,7 @@ class Settings:
     openai_model: str = DEFAULT_OPENAI_MODEL
     kubeconfig: Path | None = None
     allowed_namespaces: tuple[str, ...] = ()
-    api_token: str | None = field(default=None, repr=False)
+    rcannon_api_token: str | None = field(default=None, repr=False)
     default_workflow: Workflow = Workflow.OPTIMAL
 
     @classmethod
@@ -54,8 +54,11 @@ class Settings:
             )
 
         kubeconfig = read("KUBECONFIG")
-        api_token = read("RCANNON_API_TOKEN")
-        if api_token and not _BEARER_TOKEN.fullmatch(api_token):
+        rcannon_api_token = read("RCANNON_API_TOKEN")
+        if (
+            rcannon_api_token
+            and not _BEARER_TOKEN.fullmatch(rcannon_api_token)
+        ):
             raise ValueError("RCANNON_API_TOKEN must be a bearer token.")
 
         raw_namespaces = read("RCANNON_ALLOWED_NAMESPACES")
@@ -82,6 +85,6 @@ class Settings:
             openai_model=read("OPENAI_MODEL") or DEFAULT_OPENAI_MODEL,
             kubeconfig=Path(kubeconfig) if kubeconfig else None,
             allowed_namespaces=namespaces,
-            api_token=api_token or None,
+            rcannon_api_token=rcannon_api_token or None,
             default_workflow=default_workflow,
         )
