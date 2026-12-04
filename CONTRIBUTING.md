@@ -75,10 +75,11 @@ branch or worktree that still contains unfinished work.
 
 ## GitHub Actions and releases
 
-Keep build, tests, and releases in separate workflows. Give each test an
-individually named step or job so the owner can see what ran and where it
-failed. Run offline checks without a provider secret and keep live model
-tests in dedicated steps.
+Keep deterministic package builds and offline tests together in
+`.github/workflows/ci.yml`, with distinct named jobs and test steps. Keep
+provider-dependent inference checks in `.github/workflows/live-inference.yml`
+and releases in `.github/workflows/release.yml`. CI must run without a
+provider secret, and live model checks must remain outside required PR checks.
 
 Release Please operates on `main`. It prepares the version bump, changelog,
 and release PR from Conventional Commits. After the owner merges that PR,

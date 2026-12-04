@@ -96,13 +96,14 @@ boundary.
   `rca.json` ground truth out of model requests. Record root-cause accuracy,
   evidence correctness, adherence to the mode's output format, analysis
   latency, and token usage.
-- Deliver separate `.github/workflows/build.yml`,
-  `.github/workflows/test.yml`, and `.github/workflows/release.yml` files.
-  Give each test an individually named step or job. Keep offline checks
-  usable without inference credentials and keep live model checks distinct.
-  Release Please runs on `main` and publishes a GitHub Release after the
-  human owner merges its release PR. Publish a matching versioned GHCR
-  image from the released source.
+- Deliver `.github/workflows/ci.yml` for package builds and offline tests,
+  `.github/workflows/live-inference.yml` for provider-dependent model checks,
+  and `.github/workflows/release.yml` for releases. Give each test an
+  individually named step or job. Keep CI usable without inference
+  credentials. Release Please runs on `main` and publishes a GitHub Release
+  after the human owner merges its release PR. Publish a matching versioned
+  GHCR image from the released source when the runnable application image is
+  available.
 
 ## Test-Driven Development
 
