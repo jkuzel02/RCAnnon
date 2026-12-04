@@ -26,7 +26,10 @@ tell the user about the contribution procedure before you start, and follow it s
   development tools. For documentation, Antigravity applies prose agreed with
   Codex and handles visual evidence when relevant (see
   [CONTRIBUTING.md](./CONTRIBUTING.md#documentation)). It must never run `git`
-  or `gh` directly or perform Git or GitHub operations.
+  or `gh` directly or perform Git or GitHub operations while Codex is acting
+  as the leader. If Codex is unavailable or not acting as the leader (for
+  example, due to exhausted usage), Antigravity assumes the primary/leader role
+  and may perform Git and GitHub operations directly.
 
 ## Delegation Protocol
 
@@ -59,8 +62,9 @@ the role boundary.
    summary, affected files, and actual test results to Codex.
 5. Codex reviews the pending changes and requests fixes from Antigravity as
    needed.
-6. Once findings are resolved, Codex stages only the intended changes, commits,
-   pushes, and creates or updates the PR.
+6. Once findings are resolved, stage only the intended changes, create focused
+   Conventional Commits (separating individual fixes and features where
+   appropriate), push, and create or update the PR.
 7. Codex checks CI status. When an issue is linked, Codex posts the outcome on
    the linked issue, with the PR link, observed check results, and any pending
    verification. Codex then presents the PR URL to the user and asks the user

@@ -13,7 +13,10 @@ the procedures in [CONTRIBUTING.md](CONTRIBUTING.md).
   Antigravity applies the agreed prose to repository files and handles visual
   evidence when relevant; see
   [CONTRIBUTING.md](CONTRIBUTING.md#documentation) for details.
-- Never run `git` or `gh` directly or perform Git or GitHub operations; Codex
-  owns all Git/GitHub operations, CI status checks, and post-merge cleanup.
+- Never run `git` or `gh` directly or perform Git or GitHub operations while
+  Codex is acting as the leader; Codex owns all Git/GitHub operations, CI
+  status checks, and post-merge cleanup. If Codex is unavailable or not acting
+  as the leader (for example, due to exhausted usage), this restriction does
+  not apply and Antigravity assumes the primary/leader role.
 - Leave PR approval and merging to the human owner, and never push directly
   to `main` or rewrite shared history.
