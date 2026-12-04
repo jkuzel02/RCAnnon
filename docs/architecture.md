@@ -6,7 +6,7 @@ RCAnnon v2 is a Kubernetes root cause analysis (RCA) service under `src/`. It pr
 
 ## Design Goals
 
-- **Docker Compose usage (`0.7.1`):** `Dockerfile` + `compose.yaml` (and `compose.local-mcp.yaml` for Linux host-network `/mcp`) with `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`, `RCANNON_API_TOKEN`, `RCANNON_ALLOWED_NAMESPACES`) and mounted read-only `KUBECONFIG_FILE`. Browser UI and telemetry are planned.
+- **Docker Compose usage (`0.7.1`):** `Dockerfile` + `compose.yaml` (and `compose.local-mcp.yaml` for Linux host-network `/mcp`) with `.env` configuration (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`, `RCANNON_API_TOKEN`, `RCANNON_ALLOWED_NAMESPACES`) and mounted read-only `RCA_KUBECONFIG_FILE` (legacy `KUBECONFIG_FILE` supported during transition). Browser UI and telemetry are planned.
 - **Single ASGI Server (Port `8000`):**
   - **REST API (`/api`):** Clean HTTP endpoints without OpenAI `/v1/chat/completions` emulation:
     - `POST /api/analyze` — run RCA for a target namespace (supports per-request `workflow`: `base` | `optimal` | `mas`)
