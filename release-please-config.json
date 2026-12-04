@@ -20,7 +20,12 @@
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,
       "extra-files": [
-        { "type": "generic", "path": "docs/container-image.md" }
+        { "type": "generic", "path": "docs/container-image.md" },
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='rcannon')].version"
+        }
       ]
     }
   }
