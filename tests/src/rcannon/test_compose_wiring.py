@@ -27,7 +27,6 @@ def _fake_compose_env(
     env.pop("OPENAI_MODEL", None)
     env.pop("RCA_KUBECONFIG_FILE", None)
     env.pop("KUBECONFIG_FILE", None)
-    env.pop("RCANNON_IMAGE_TAG", None)
     env.pop("RCANNON_UID", None)
     env.pop("RCANNON_GID", None)
     if include_kubeconfig:
@@ -88,8 +87,8 @@ def test_compose_default_wiring() -> None:
     assert env["RCANNON_ENABLE_LOCAL_MCP"] == "false"
     assert env["RCA_KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
     assert env["KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
-    assert env["OPENAI_BASE_URL"] == ""
-    assert env["OPENAI_MODEL"] == ""
+    assert env["OPENAI_BASE_URL"] == "https://api.openai.com/v1"
+    assert env["OPENAI_MODEL"] == "gpt-4o-mini"
 
     volumes = svc["volumes"]
     assert len(volumes) == 1
@@ -99,45 +98,70 @@ def test_compose_default_wiring() -> None:
     assert vol["read_only"] is True
 
 
+def test_compose_custom_provider_overrides() -> None:
+    cfg = _run_compose_config(
+        "compose.yaml",
+        env=_fake_compose_env(
+            extra={
+                "OPENAI_BASE_URL": "https://example.invalid/v1",
+                "OPENAI_MODEL": "custom-model",
+            },
+        ),
+    )
+    env = cfg["services"]["rcannon"]["environment"]
+    assert env["OPENAI_BASE_URL"] == "https://example.invalid/v1"
+    assert env["OPENAI_MODEL"] == "custom-model"
+
+
 def test_compose_legacy_kubeconfig_fallback_and_overrides() -> None:
     cfg = _run_compose_config(
         "compose.yaml",
         env=_fake_compose_env(
             use_legacy_kubeconfig=True,
             extra={
-                "RCANNON_IMAGE_TAG": "0.7.1",
                 "RCANNON_UID": "1000",
                 "RCANNON_GID": "1000",
             },
         ),
     )
     svc = cfg["services"]["rcannon"]
-    assert svc["image"] == "ghcr.io/jkuzel02/rcannon:0.7.1"
+    assert svc["image"] == "ghcr.io/jkuzel02/rcannon:latest"
     assert svc["user"] == "1000:1000"
     assert svc["volumes"][0]["source"] == "/tmp/fake-kubeconfig"
 
 
-def test_compose_missing_kubeconfig_fails() -> None:
-    cmd = [
-        "docker",
-        "compose",
-        "--env-file",
-        "/dev/null",
-        "-f",
-        str(REPO_ROOT / "compose.yaml"),
-        "config",
-        "--format",
-        "json",
-    ]
-    result = subprocess.run(
-        cmd,
-        cwd=REPO_ROOT,
-        env=_fake_compose_env(include_kubeconfig=False),
-        capture_output=True,
-        text=True,
-        check=False,
+def test_compose_minimal_openai_key_only() -> None:
+    env = os.environ.copy()
+    for key in (
+        "OPENAI_BASE_URL",
+        "OPENAI_MODEL",
+        "RCANNON_API_TOKEN",
+        "RCANNON_ALLOWED_NAMESPACES",
+        "RCA_KUBECONFIG_FILE",
+        "KUBECONFIG_FILE",
+        "RCANNON_UID",
+        "RCANNON_GID",
+    ):
+        env.pop(key, None)
+    env["OPENAI_API_KEY"] = "sk-test-fake"
+
+    cfg = _run_compose_config("compose.yaml", env=env)
+    svc = cfg["services"]["rcannon"]
+    svc_env = svc["environment"]
+    assert svc_env["OPENAI_API_KEY"] == "sk-test-fake"
+    assert svc_env["RCANNON_API_TOKEN"] == ""
+    assert svc_env["RCANNON_ALLOWED_NAMESPACES"] == ""
+    assert svc_env["OPENAI_BASE_URL"] == "https://api.openai.com/v1"
+    assert svc_env["OPENAI_MODEL"] == "gpt-4o-mini"
+
+    volumes = svc["volumes"]
+    assert len(volumes) == 1
+    vol = volumes[0]
+    assert vol["source"] == str(
+        REPO_ROOT / "examples/k8s/unconfigured-kubeconfig.yaml"
     )
-    assert result.returncode != 0
+    assert vol["target"] == "/etc/rcannon/kubeconfig"
+    assert vol["read_only"] is True
 
 
 def test_compose_build_overlay_wiring() -> None:
