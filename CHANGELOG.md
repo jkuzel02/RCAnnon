@@ -4,6 +4,13 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.7.3](https://github.com/jkuzel02/RCAnnon/compare/0.7.2...0.7.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* make Compose startup require only the provider key ([39bc3f7](https://github.com/jkuzel02/RCAnnon/commit/39bc3f705bc95298e8f682e5c80d2c87608fc50f))
+
 ## [0.7.2](https://github.com/jkuzel02/RCAnnon/compare/0.7.1...0.7.2) (2026-12-04)
 
 
