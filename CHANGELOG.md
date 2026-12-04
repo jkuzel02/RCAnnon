@@ -4,6 +4,20 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.7.0](https://github.com/jkuzel02/RCAnnon/compare/0.6.0...0.7.0) (2026-12-04)
+
+
+### Features
+
+* **compose:** use GHCR image by default and split build/local-mcp overlays ([78881c7](https://github.com/jkuzel02/RCAnnon/commit/78881c7dad894597d5e1ebc8e196165b160c9bcc))
+* **compose:** use GHCR image by default and split build/local-mcp overlays ([049a7b6](https://github.com/jkuzel02/RCAnnon/commit/049a7b6f29e858a78f60e895e393760b8424b54b)), closes [#117](https://github.com/jkuzel02/RCAnnon/issues/117)
+* package RCAnnon and benchmark shared evidence across modes ([0ad87bc](https://github.com/jkuzel02/RCAnnon/commit/0ad87bcc4c741e7d3b61b56eddcab6117ed65918)), closes [#117](https://github.com/jkuzel02/RCAnnon/issues/117)
+
+
+### Bug Fixes
+
+* **ci:** pass compose.build.yaml to compose smoke steps ([829146d](https://github.com/jkuzel02/RCAnnon/commit/829146d4df36b9b5163bd9ecd24de0e225c6785e)), closes [#117](https://github.com/jkuzel02/RCAnnon/issues/117)
+
 ## [0.6.0](https://github.com/jkuzel02/RCAnnon/compare/0.5.0...0.6.0) (2026-12-04)
 
 
