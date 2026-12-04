@@ -1,6 +1,6 @@
 # REST API and Local MCP Reference
 
-Release `0.7.0` exposes a FastAPI REST API under `/api` and an opt-in local FastMCP server under `/mcp` on port `8000`. There is no browser UI in `0.7.0`.
+Release `0.7.1` exposes a FastAPI REST API under `/api` and an opt-in local FastMCP server under `/mcp` on port `8000`. There is no browser UI in `0.7.1`.
 
 ## Authentication
 

@@ -9,12 +9,12 @@
 ## Reproduce in Kind
 
 ```sh
-kubectl --context kind-local apply -f scenarios/16/manifest/rca-16-namespace.yaml
-kubectl --context kind-local apply -f scenarios/16/manifest/
+kubectl --context kind-local apply -f examples/scenarios/16/manifest/rca-16-namespace.yaml
+kubectl --context kind-local apply -f examples/scenarios/16/manifest/
 ```
 
 ## Clean Up
 
 ```sh
-kubectl --context kind-local delete -f scenarios/16/manifest/
+kubectl --context kind-local delete -f examples/scenarios/16/manifest/
 ```
