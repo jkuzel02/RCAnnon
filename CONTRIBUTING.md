@@ -15,17 +15,21 @@ attribution.
 1. Codex reads this guide and tells the user which contribution steps apply
    before editing. Use English for project files, commits, issues, and pull
    requests.
-2. Codex checks that the GitHub CLI is available and runs `gh issue list`
-   first. Pick the issue that covers the work and post progress or findings
-   on it. Create an issue if none covers the work. Issue closure requires
+2. Use an existing issue when it covers the work. Create one when the user
+   requests it or when the work needs separate tracking, such as a
+   substantial change or follow-up work. Small, self-contained changes can
+   go straight to a pull request. When the work needs an issue, Codex
+   checks that the GitHub CLI is available, runs `gh issue list`, and
+   posts progress or findings on the linked issue. Issue closure requires
    the human owner's approval.
 3. Codex runs `git fetch origin` and branches from current `origin/main` as
-   `<type>/<issue-number>-<short-slug>`, for example
-   `docs/119-delivery-requirements`. Use the type prefixes listed below.
-   Continue on the existing issue branch when updating its open PR. Preserve
-   all uncommitted changes when switching branches.
+   `<type>/<issue-number>-<short-slug>` with an issue (for example,
+   `docs/119-delivery-requirements`) or `<type>/<short-slug>` without one
+   (for example, `docs/optional-issues`). Use the type prefixes listed
+   below. Continue on the existing branch when updating an open PR.
+   Preserve all uncommitted changes when switching branches.
 4. Antigravity follows the test-first process under Codex's direction and
-   verifies the result. Keep the change limited to the agreed issue.
+   verifies the result. Keep the change limited to the agreed scope.
 
 ## Develop and verify
 
@@ -81,12 +85,13 @@ test results to Codex. Codex reviews the pending changes and requests any
 fixes from Antigravity. Once findings are resolved, Codex stages only the
 intended changes and commits using [Conventional
 Commits](https://www.conventionalcommits.org/) with `feat`, `fix`, `docs`,
-`chore`, `refactor`, or `test`. Include `Refs #N` or `Closes #N` and the
-actual implementation contributors' trailers from [AGENTS.md](AGENTS.md).
+`chore`, `refactor`, or `test`. Include `Refs #N` or `Closes #N` only when
+there is a linked issue, and include the actual implementation
+contributors' trailers from [AGENTS.md](AGENTS.md).
 
 Codex pushes, opens or updates the PR when the changes are complete, and
-checks CI status. Link the issue, explain the change and its purpose, and
-include the actual test results provided by Antigravity. Codex presents the PR
+checks CI status. Link the issue when one exists, explain the change and
+its purpose, and include the actual test results provided by Antigravity. Codex presents the PR
 URL to the human owner, who reviews and merges through GitHub. Agents must
 never approve or merge a PR, enable auto-merge, bypass branch protections,
 push directly to `main`, or rewrite shared history.
