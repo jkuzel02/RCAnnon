@@ -1,0 +1,279 @@
+import asyncio
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from openai import APITimeoutError
+
+from rcannon.config import Settings
+from rcannon.contracts import IncidentContext, RCAReport, Workflow
+from rcannon.workflows import (
+    AnalysisService,
+    WorkflowExecutionError,
+)
+
+
+FIXTURES_DIR = Path(__file__).resolve().parents[1] / "prompts" / "fixtures"
+
+
+def _load_incident() -> IncidentContext:
+    raw = json.loads(
+        (FIXTURES_DIR / "fake_incident.json").read_text(encoding="utf-8")
+    )
+    return IncidentContext.model_validate(raw)
+
+
+def _load_agent_reports() -> dict[str, dict[str, object]]:
+    reports = json.loads(
+        (FIXTURES_DIR / "fake_agent_reports.json").read_text(encoding="utf-8")
+    )
+    return {report["agent"]: report for report in reports}
+
+
+def _valid_rca_payload(cause: str = "Missing ConfigMap key") -> str:
+    return json.dumps(
+        {
+            "cause": cause,
+            "causal_chain": "Pod mounts missing key -> crash",
+            "supporting_evidence": ["ConfigMap invoice-settings missing key"],
+            "remediation": "Add the missing key to invoice-settings",
+            "recovery_check": "Verify pod invoice-worker is Ready",
+        }
+    )
+
+
+def _settings(default_workflow: Workflow = Workflow.OPTIMAL) -> Settings:
+    return Settings(
+        openai_api_key="sk-test-secret",
+        openai_base_url="https://example.invalid/v1",
+        openai_model="test-model",
+        default_workflow=default_workflow,
+    )
+
+
+class FakeChatCompletions:
+    def __init__(self, handler) -> None:
+        self._handler = handler
+        self.calls: list[dict[str, object]] = []
+
+    async def create(self, **kwargs):
+        self.calls.append(kwargs)
+        content, finish_reason = await self._handler(kwargs)
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason=finish_reason,
+                    message=SimpleNamespace(content=content),
+                )
+            ],
+            usage=SimpleNamespace(
+                prompt_tokens=10,
+                completion_tokens=5,
+                total_tokens=15,
+            ),
+        )
+
+
+class FakeOpenAIClient:
+    def __init__(self, handler) -> None:
+        self.chat = SimpleNamespace(completions=FakeChatCompletions(handler))
+        self.closed = False
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+def test_invalid_workflow_rejected_before_sending() -> None:
+    async def handler(kwargs):
+        raise AssertionError("Provider should not be called for invalid mode")
+
+    fake_client = FakeOpenAIClient(handler)
+    service = AnalysisService(_settings(), client=fake_client)
+
+    with pytest.raises(ValueError):
+        asyncio.run(service.analyze(_load_incident(), workflow="invalid"))
+
+    assert fake_client.chat.completions.calls == []
+
+
+def test_baseline_default_mode_and_payload() -> None:
+    async def handler(kwargs):
+        return (
+            "ConfigMap invoice-settings is missing key invoice-layout.",
+            "stop",
+        )
+
+    fake_client = FakeOpenAIClient(handler)
+    service = AnalysisService(
+        _settings(default_workflow=Workflow.BASE), client=fake_client
+    )
+    incident = _load_incident()
+
+    result = asyncio.run(service.analyze(incident))
+
+    assert isinstance(result, str)
+    assert "invoice-settings" in result
+    assert len(fake_client.chat.completions.calls) == 1
+    messages = fake_client.chat.completions.calls[0]["messages"]
+    payload = json.loads(messages[1]["content"])
+    assert list(payload.keys()) == ["context"]
+    assert payload["context"]["incident"] == incident.incident
+
+
+def test_optimal_override_and_strict_report() -> None:
+    async def handler(kwargs):
+        return _valid_rca_payload(), "stop"
+
+    fake_client = FakeOpenAIClient(handler)
+    service = AnalysisService(
+        _settings(default_workflow=Workflow.BASE), client=fake_client
+    )
+
+    result = asyncio.run(
+        service.analyze(_load_incident(), workflow=Workflow.OPTIMAL)
+    )
+
+    assert isinstance(result, RCAReport)
+    assert result.cause == "Missing ConfigMap key"
+    messages = fake_client.chat.completions.calls[0]["messages"]
+    payload = json.loads(messages[1]["content"])
+    assert list(payload.keys()) == ["context"]
+
+
+def test_optimal_malformed_json_raises_execution_error() -> None:
+    async def handler(kwargs):
+        return "{not valid json", "stop"
+
+    fake_client = FakeOpenAIClient(handler)
+    service = AnalysisService(_settings(), client=fake_client)
+
+    with pytest.raises(WorkflowExecutionError):
+        asyncio.run(
+            service.analyze(_load_incident(), workflow=Workflow.OPTIMAL)
+        )
+
+
+def test_mas_parallel_specialists_slices_and_single_synthesizer() -> None:
+    reports = _load_agent_reports()
+    specialist_barrier = asyncio.Barrier(4)
+    seen_specialist_keys: dict[str, set[str]] = {}
+    synthesizer_calls: list[dict[str, object]] = []
+
+    async def handler(kwargs):
+        system_prompt = kwargs["messages"][0]["content"]
+        user_payload = json.loads(kwargs["messages"][1]["content"])
+
+        if "You are the Kubernetes Configuration Specialist" in system_prompt:
+            seen_specialist_keys["configuration"] = set(user_payload.keys())
+            await asyncio.wait_for(specialist_barrier.wait(), timeout=2.0)
+            return json.dumps(reports["configuration"]), "stop"
+        if "You are the Kubernetes Networking Specialist" in system_prompt:
+            seen_specialist_keys["networking"] = set(user_payload.keys())
+            await asyncio.wait_for(specialist_barrier.wait(), timeout=2.0)
+            return json.dumps(reports["networking"]), "stop"
+        if "You are the Kubernetes Events Specialist" in system_prompt:
+            seen_specialist_keys["events"] = set(user_payload.keys())
+            await asyncio.wait_for(specialist_barrier.wait(), timeout=2.0)
+            return json.dumps(reports["events"]), "stop"
+        if "You are the Kubernetes Telemetry Specialist" in system_prompt:
+            seen_specialist_keys["telemetry"] = set(user_payload.keys())
+            await asyncio.wait_for(specialist_barrier.wait(), timeout=2.0)
+            return json.dumps(reports["telemetry"]), "stop"
+
+        synthesizer_calls.append(user_payload)
+        return _valid_rca_payload("MAS synthesized cause"), "stop"
+
+    fake_client = FakeOpenAIClient(handler)
+    service = AnalysisService(_settings(), client=fake_client)
+
+    result = asyncio.run(
+        service.analyze(_load_incident(), workflow=Workflow.MAS)
+    )
+
+    assert isinstance(result, RCAReport)
+    assert result.cause == "MAS synthesized cause"
+    assert seen_specialist_keys == {
+        "configuration": {"resources"},
+        "networking": {"resources", "checks", "flow_logs"},
+        "events": {"logs", "events"},
+        "telemetry": {"metrics", "time_window", "resource_limits"},
+    }
+    assert len(synthesizer_calls) == 1
+    synth_payload = synthesizer_calls[0]
+    assert set(synth_payload.keys()) == {"context", "agent_reports"}
+    assert [r["agent"] for r in synth_payload["agent_reports"]] == [
+        "configuration",
+        "networking",
+        "events",
+        "telemetry",
+    ]
+
+
+def test_mas_omits_malformed_or_unavailable_specialists() -> None:
+    reports = _load_agent_reports()
+    synthesizer_calls: list[dict[str, object]] = []
+
+    async def handler(kwargs):
+        system_prompt = kwargs["messages"][0]["content"]
+        user_payload = json.loads(kwargs["messages"][1]["content"])
+
+        if "You are the Kubernetes Configuration Specialist" in system_prompt:
+            return "{malformed", "stop"
+        if "You are the Kubernetes Networking Specialist" in system_prompt:
+            wrong_agent = dict(reports["networking"])
+            wrong_agent["agent"] = "events"
+            return json.dumps(wrong_agent), "stop"
+        if "You are the Kubernetes Events Specialist" in system_prompt:
+            raise APITimeoutError(
+                request=httpx.Request(
+                    "POST", "https://example.invalid/v1/chat/completions"
+                )
+            )
+        if "You are the Kubernetes Telemetry Specialist" in system_prompt:
+            return json.dumps(reports["telemetry"]), "stop"
+
+        synthesizer_calls.append(user_payload)
+        return _valid_rca_payload("Partial MAS cause"), "stop"
+
+    fake_client = FakeOpenAIClient(handler)
+    service = AnalysisService(_settings(), client=fake_client)
+
+    result = asyncio.run(
+        service.analyze(_load_incident(), workflow=Workflow.MAS)
+    )
+
+    assert isinstance(result, RCAReport)
+    assert result.cause == "Partial MAS cause"
+    assert len(synthesizer_calls) == 1
+    assert [
+        r["agent"] for r in synthesizer_calls[0]["agent_reports"]
+    ] == ["telemetry"]
+
+
+def test_concurrent_calls_have_no_cross_request_state() -> None:
+    async def handler(kwargs):
+        user_payload = json.loads(kwargs["messages"][1]["content"])
+        incident_text = user_payload["context"]["incident"]
+        await asyncio.sleep(0.01)
+        return _valid_rca_payload(cause=f"Cause for {incident_text}"), "stop"
+
+    fake_client = FakeOpenAIClient(handler)
+    service = AnalysisService(_settings(), client=fake_client)
+    base_incident = _load_incident()
+    inc1 = base_incident.model_copy(update={"incident": "incident-one"})
+    inc2 = base_incident.model_copy(update={"incident": "incident-two"})
+
+    async def run() -> tuple[RCAReport, RCAReport]:
+        r1, r2 = await asyncio.gather(
+            service.analyze(inc1, workflow=Workflow.OPTIMAL),
+            service.analyze(inc2, workflow=Workflow.OPTIMAL),
+        )
+        assert isinstance(r1, RCAReport)
+        assert isinstance(r2, RCAReport)
+        return r1, r2
+
+    r1, r2 = asyncio.run(run())
+    assert r1.cause == "Cause for incident-one"
+    assert r2.cause == "Cause for incident-two"
