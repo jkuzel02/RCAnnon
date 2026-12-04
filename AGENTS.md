@@ -3,6 +3,10 @@
 Use English for repository content, GitHub contributions, and user-facing
 results. Interpret requests written in other languages and respond in English.
 
+Use [Semantic Versioning 2.0.0](https://semver.org/) for RCAnnon release
+versions in repository documentation and release artifacts. Write stable
+versions as `MAJOR.MINOR.PATCH`, for example `1.2.3`.
+
 Before making **any** change in this repository, you MUST read [CONTRIBUTING.md](./CONTRIBUTING.md),
 tell the user about the contribution procedure before you start, and follow it strictly.
 

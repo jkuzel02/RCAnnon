@@ -116,6 +116,14 @@ versioned GHCR image from that release's source revision. Keep the package
 version, Release Please manifest, Git tag, and image version aligned.
 Let Release Please generate `CHANGELOG.md` and release tags.
 
+Use [Semantic Versioning 2.0.0](https://semver.org/) for RCAnnon versions
+throughout the documentation and release artifacts. Write stable versions as
+`MAJOR.MINOR.PATCH`, without a leading `v`. Use the SemVer suffixes for
+prereleases and build metadata when applicable. Versions below `1.0.0` are for
+initial development. Release Please uses its default bump strategy: breaking
+changes increase MAJOR, compatible features increase MINOR, and compatible
+fixes increase PATCH.
+
 Release eligibility covers runtime code under `src/`, including prompts,
 Python and Docker packaging, and incidents under `examples/scenarios/`.
 Changes limited to documentation, tests, or CI are excluded. Verify that
