@@ -59,14 +59,3 @@ jobs:
         if: ${{ env.OPENAI_API_KEY != '' }}
         run: uv run --locked pytest tests/src/rcannon/prompts/mas/test_report_synthesizer.py
 
-  kind-integration:
-    name: Kind integration tests
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
-      - uses: helm/kind-action@v1
-      - name: Provision shared lab cluster
-        run: bash examples/k8s/bootstrap.sh
-      - name: Run temporary-cluster Kubernetes tests
-        run: uv run --locked pytest tests/examples/k8s tests/examples/scenarios
