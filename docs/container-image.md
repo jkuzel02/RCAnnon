@@ -25,6 +25,7 @@ files, and test fixtures never enter the build context.
 
 ## Default Deployment (`compose.yaml`)
 
+- Pulls the published GHCR image (`ghcr.io/jkuzel02/rcannon`, override tag via `RCANNON_IMAGE_TAG`).
 - Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers`.
 - Hard-disables `/mcp` (`RCANNON_ENABLE_LOCAL_MCP=false`). Remote deployments must
   use defaults and never expose `/mcp` on public ingress.
@@ -32,16 +33,24 @@ files, and test fixtures never enter the build context.
   `create_host_path: false`.
 
 ```sh
-docker compose -f compose.yaml up --build
+docker compose -f compose.yaml up
 ```
 
-## Local Kind Overlay (`compose.local.yaml`, Linux)
+## Local Build Overlay (`compose.build.yaml`)
+
+To build the image locally from `Dockerfile` instead of pulling from GHCR:
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml up --build
+```
+
+## Local Kind & MCP Overlay (`compose.local-mcp.yaml`, Linux)
 
 For local Linux Docker with a Kind cluster listening on `127.0.0.1`, use the
 host-network overlay:
 
 ```sh
-docker compose -f compose.yaml -f compose.local.yaml up --build
+docker compose -f compose.yaml -f compose.local-mcp.yaml up
 ```
 
 - Uses `network_mode: host` and `ports: !reset []`.

@@ -58,9 +58,8 @@ def test_dockerfile_wiring() -> None:
 def test_compose_default_wiring() -> None:
     cfg = _run_compose_config("compose.yaml")
     svc = cfg["services"]["rcannon"]
-    args = svc["build"]["args"]
-    assert "RCANNON_UID" in args
-    assert "RCANNON_GID" in args
+    assert "build" not in svc
+    assert svc["image"].startswith("ghcr.io/jkuzel02/rcannon:")
 
     env = svc["environment"]
     assert env["RCANNON_ENABLE_LOCAL_MCP"] == "false"
@@ -75,8 +74,17 @@ def test_compose_default_wiring() -> None:
     assert vol["read_only"] is True
 
 
-def test_compose_local_overlay_wiring() -> None:
-    cfg = _run_compose_config("compose.yaml", "compose.local.yaml")
+def test_compose_build_overlay_wiring() -> None:
+    cfg = _run_compose_config("compose.yaml", "compose.build.yaml")
+    svc = cfg["services"]["rcannon"]
+    assert svc["image"] == "rcannon:local"
+    args = svc["build"]["args"]
+    assert "RCANNON_UID" in args
+    assert "RCANNON_GID" in args
+
+
+def test_compose_local_mcp_overlay_wiring() -> None:
+    cfg = _run_compose_config("compose.yaml", "compose.local-mcp.yaml")
     svc = cfg["services"]["rcannon"]
     assert svc["environment"]["RCANNON_ENABLE_LOCAL_MCP"] == "true"
     assert svc["network_mode"] == "host"

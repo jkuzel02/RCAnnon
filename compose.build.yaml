@@ -1,0 +1,11 @@
+# Overlay to build the RCAnnon container image locally from Dockerfile.
+# Usage: docker compose -f compose.yaml -f compose.build.yaml up --build
+services:
+  rcannon:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        RCANNON_UID: ${RCANNON_UID:-10001}
+        RCANNON_GID: ${RCANNON_GID:-10001}
+    image: rcannon:local

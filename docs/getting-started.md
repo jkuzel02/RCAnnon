@@ -40,7 +40,8 @@ The [prompts guide](prompts.md) documents the Optimal prompt and the four MAS sp
 ## Container Deployment and Benchmarks
 
 - See [Container Image and Compose Deployment](container-image.md) for
-  `compose.yaml` (default REST-only) and `compose.local.yaml` (Linux host-network
-  local Kind + `/mcp` overlay).
+  `compose.yaml` (default GHCR REST-only), `compose.build.yaml` (local image
+  build overlay), and `compose.local-mcp.yaml` (Linux host-network local Kind
+  + `/mcp` overlay).
 - See [Testing Guide](testing.md) for the opt-in same-snapshot scenario
   benchmark (`tests/benchmarks/runner.py`).

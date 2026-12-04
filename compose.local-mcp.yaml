@@ -1,3 +1,5 @@
+# Overlay for local Linux deployments with host networking (Kind) and loopback MCP enabled.
+# Usage: docker compose -f compose.yaml -f compose.local-mcp.yaml up
 services:
   rcannon:
     network_mode: host
