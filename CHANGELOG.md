@@ -4,6 +4,13 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.7.1](https://github.com/jkuzel02/RCAnnon/compare/0.7.0...0.7.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* default Compose to the published 0.7.0 image ([927f832](https://github.com/jkuzel02/RCAnnon/commit/927f832a342824b20a728c41599f93200456b319))
+
 ## [0.7.0](https://github.com/jkuzel02/RCAnnon/compare/0.6.0...0.7.0) (2026-12-04)
 
 
