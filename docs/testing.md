@@ -38,3 +38,27 @@ uv run pytest tests/src/rcannon/prompts/mas
 
 An end-to-end test chaining live specialist responses is planned. See the
 [MAS prompt guide](prompts.md#multi-agent-system-mas).
+
+## Same-Snapshot Scenario Benchmark (Opt-In)
+
+To compare `base`, `optimal`, and `mas` on one manually deployed scenario
+(`01`..`16`) using a single collected `IncidentContext` snapshot:
+
+```sh
+uv run --env-file .env --locked python -m tests.benchmarks.runner --scenario 01 --mode all --output /tmp/bench-01.json
+```
+
+Or via the opt-in pytest entry:
+
+```sh
+RCANNON_BENCHMARK_SCENARIO=01 RCANNON_BENCHMARK_MODE=all uv run --locked pytest tests/benchmarks/test_benchmark_live.py
+```
+
+The runner calls `RCAnnonService.collect_evidence` and
+`AnalysisService.analyze_with_metrics` directly in Python (deliberately
+bypassing HTTP serialization so one validated snapshot is reused without
+exposing caller-provided evidence over REST). Ground truth (`root-cause` in
+`rca.json`) is never sent to the model; `comparison.exact_match` is a
+deterministic string check only, and `human_review` records manual
+`root_cause_accuracy` and `evidence_correctness` verdicts. Raw evidence is
+not written to the output artifact by default.

@@ -1,0 +1,34 @@
+services:
+  rcannon:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        RCANNON_UID: ${RCANNON_UID:-10001}
+        RCANNON_GID: ${RCANNON_GID:-10001}
+    image: rcannon:local
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?OPENAI_API_KEY is required}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      RCANNON_API_TOKEN: ${RCANNON_API_TOKEN:?RCANNON_API_TOKEN is required}
+      RCANNON_ALLOWED_NAMESPACES: ${RCANNON_ALLOWED_NAMESPACES:?RCANNON_ALLOWED_NAMESPACES is required}
+      RCANNON_DEFAULT_WORKFLOW: ${RCANNON_DEFAULT_WORKFLOW:-optimal}
+      RCANNON_ENABLE_LOCAL_MCP: "false"
+      KUBECONFIG_FILE: /etc/rcannon/kubeconfig
+    volumes:
+      - type: bind
+        source: ${KUBECONFIG_FILE:?KUBECONFIG_FILE must point to a standalone kubeconfig file}
+        target: /etc/rcannon/kubeconfig
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

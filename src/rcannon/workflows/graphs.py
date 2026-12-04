@@ -1,7 +1,8 @@
 """In-memory LangGraph definitions for Baseline, Optimal, and MAS."""
 
 import json
-from typing import Any, TypedDict
+import operator
+from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
@@ -15,6 +16,7 @@ from rcannon.workflows.mas_schemas import (
 )
 from rcannon.workflows.openai_client import (
     OpenAICompatibleClient,
+    TokenUsage,
     WorkflowExecutionError,
 )
 from rcannon.workflows.prompts import load_prompt
@@ -23,11 +25,13 @@ from rcannon.workflows.prompts import load_prompt
 class BaselineState(TypedDict, total=False):
     context: dict[str, Any]
     result: str
+    usages: Annotated[list[TokenUsage | None], operator.add]
 
 
 class OptimalState(TypedDict, total=False):
     context: dict[str, Any]
     report: RCAReport
+    usages: Annotated[list[TokenUsage | None], operator.add]
 
 
 class MASState(TypedDict, total=False):
@@ -37,6 +41,7 @@ class MASState(TypedDict, total=False):
     events_report: dict[str, Any] | None
     telemetry_report: dict[str, Any] | None
     report: RCAReport
+    usages: Annotated[list[TokenUsage | None], operator.add]
 
 
 def _parse_json_object(raw_text: str) -> dict[str, Any]:
@@ -74,7 +79,10 @@ def build_baseline_graph(client: OpenAICompatibleClient):
             system_prompt=system_prompt,
             user_prompt=user_prompt,
         )
-        return {"result": completion.content.strip()}
+        return {
+            "result": completion.content.strip(),
+            "usages": [completion.usage],
+        }
 
     graph = StateGraph(BaselineState)
     graph.add_node("baseline", run_baseline)
@@ -93,7 +101,10 @@ def build_optimal_graph(client: OpenAICompatibleClient):
             system_prompt=system_prompt,
             user_prompt=user_prompt,
         )
-        return {"report": _parse_rca_report(completion.content)}
+        return {
+            "report": _parse_rca_report(completion.content),
+            "usages": [completion.usage],
+        }
 
     graph = StateGraph(OptimalState)
     graph.add_node("optimal", run_optimal)
@@ -117,6 +128,7 @@ def build_mas_graph(client: OpenAICompatibleClient):
         schema_cls: type[BaseModel],
         state_key: str,
     ) -> dict[str, Any]:
+        completion = None
         try:
             completion = await client.complete(
                 system_prompt=system_prompt,
@@ -124,9 +136,13 @@ def build_mas_graph(client: OpenAICompatibleClient):
             )
             data = _parse_json_object(completion.content)
             validated = schema_cls.model_validate(data)
-            return {state_key: validated.model_dump(mode="json")}
+            return {
+                state_key: validated.model_dump(mode="json"),
+                "usages": [completion.usage],
+            }
         except (WorkflowExecutionError, ValidationError):
-            return {state_key: None}
+            usage = completion.usage if completion is not None else None
+            return {state_key: None, "usages": [usage]}
 
     async def run_config(state: MASState) -> dict[str, Any]:
         ctx = state["context"]
@@ -193,7 +209,10 @@ def build_mas_graph(client: OpenAICompatibleClient):
             system_prompt=synthesizer_prompt,
             user_prompt=user_prompt,
         )
-        return {"report": _parse_rca_report(completion.content)}
+        return {
+            "report": _parse_rca_report(completion.content),
+            "usages": [completion.usage],
+        }
 
     graph = StateGraph(MASState)
     graph.add_node("configuration", run_config)

@@ -1,6 +1,8 @@
 """Stateless analysis service selecting Baseline, Optimal, or MAS."""
 
-from typing import Any
+from dataclasses import dataclass
+import time
+from typing import Any, Literal
 
 import httpx
 
@@ -11,7 +13,36 @@ from rcannon.workflows.graphs import (
     build_mas_graph,
     build_optimal_graph,
 )
-from rcannon.workflows.openai_client import OpenAICompatibleClient
+from rcannon.workflows.openai_client import (
+    OpenAICompatibleClient,
+    TokenUsage,
+)
+
+
+@dataclass(frozen=True)
+class AnalysisMetricsResult:
+    """Workflow output with monotonic timing and token usage."""
+
+    output: str | RCAReport
+    latency_ms: float
+    token_usage: TokenUsage | None
+    usage_status: Literal["complete", "partial", "unknown"]
+
+
+def _aggregate_usage(
+    usages: list[TokenUsage | None],
+) -> tuple[TokenUsage | None, Literal["complete", "partial", "unknown"]]:
+    reported = [u for u in usages if u is not None]
+    if not reported:
+        return None, "unknown"
+    total = TokenUsage(
+        prompt_tokens=sum(u.prompt_tokens for u in reported),
+        completion_tokens=sum(u.completion_tokens for u in reported),
+        total_tokens=sum(u.total_tokens for u in reported),
+    )
+    if len(reported) < len(usages):
+        return total, "partial"
+    return total, "complete"
 
 
 class AnalysisService:
@@ -54,6 +85,15 @@ class AnalysisService:
         workflow: Workflow | str | None = None,
     ) -> str | RCAReport:
         """Execute the selected workflow on a validated incident."""
+        result = await self.analyze_with_metrics(context, workflow=workflow)
+        return result.output
+
+    async def analyze_with_metrics(
+        self,
+        context: IncidentContext,
+        workflow: Workflow | str | None = None,
+    ) -> AnalysisMetricsResult:
+        """Run the selected workflow and return output with metrics."""
         selected = (
             self._settings.default_workflow
             if workflow is None
@@ -63,7 +103,17 @@ class AnalysisService:
         context_payload = validated_context.model_dump(mode="json")
 
         graph = self._graphs[selected]
+        started = time.perf_counter()
         output = await graph.ainvoke({"context": context_payload})
-        if selected == Workflow.BASE:
-            return output["result"]
-        return output["report"]
+        latency_ms = round((time.perf_counter() - started) * 1000.0, 3)
+
+        token_usage, usage_status = _aggregate_usage(output.get("usages", []))
+        result_output: str | RCAReport = (
+            output["result"] if selected == Workflow.BASE else output["report"]
+        )
+        return AnalysisMetricsResult(
+            output=result_output,
+            latency_ms=latency_ms,
+            token_usage=token_usage,
+            usage_status=usage_status,
+        )
