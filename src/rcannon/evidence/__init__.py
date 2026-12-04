@@ -5,9 +5,10 @@ from datetime import date
 import re
 from typing import Any
 
+from rcannon.contracts import is_kubernetes_namespace
+
 
 EVIDENCE_CRITERIA = ("manifests", "events", "logs", "metrics", "checks")
-_NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 _REQUEST_TIMEOUT = (3, 10)
 _REDACTED = "[REDACTED]"
 _CREDENTIAL_KEYS = (
@@ -250,7 +251,7 @@ def collect_evidence(
     custom_api: Any,
 ) -> dict[str, list[Record]]:
     """Collect requested evidence with caller-configured clients."""
-    if not isinstance(namespace, str) or not _NAMESPACE.fullmatch(namespace):
+    if not is_kubernetes_namespace(namespace):
         raise ValueError("Invalid Kubernetes namespace.")
     requested = tuple(dict.fromkeys(criteria))
     if any(criterion not in EVIDENCE_CRITERIA for criterion in requested):

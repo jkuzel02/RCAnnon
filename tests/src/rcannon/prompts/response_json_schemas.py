@@ -1,30 +1,13 @@
 """JSON schemas for model responses in prompt tests."""
 
+from rcannon.contracts import RCAReport
+
 TEXT = {
     "type": "string",
     "pattern": r"\S",
 }
 
-TEXT_ARRAY = {
-    "type": "array",
-    "items": TEXT,
-    "minItems": 1,
-}
-
-RCA_FIELDS = {
-    "cause": TEXT,
-    "causal_chain": TEXT,
-    "supporting_evidence": TEXT_ARRAY,
-    "remediation": TEXT,
-    "recovery_check": TEXT,
-}
-
-RCA_SCHEMA = {
-    "type": "object",
-    "properties": RCA_FIELDS,
-    "required": list(RCA_FIELDS),
-    "additionalProperties": False,
-}
+RCA_SCHEMA = RCAReport.model_json_schema()
 
 ANOMALY_FIELDS = {
     "resource": TEXT,
