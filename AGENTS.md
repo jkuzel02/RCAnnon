@@ -46,7 +46,7 @@ the role boundary.
 ## Mandatory Workflow
 
 1. Codex analyzes the user's requirements and plans the work.
-2. Codex prepares the GitHub issue and branch.
+2. Codex prepares the branch and links a GitHub issue when the work needs one.
 3. Codex delegates implementation to Antigravity with bounded scope and
    acceptance criteria.
 4. Antigravity implements and tests the requested changes, then reports the
@@ -124,7 +124,8 @@ the role boundary.
 Codex adds a matching `Co-authored-by:` trailer for each agent that
 actually contributed to the implementation. Executing the commit alone earns
 no trailer. Put each trailer on its own line in the commit footer, separated
-from the body by a blank line, alongside `Refs #N` or `Closes #N`.
+from the body by a blank line, alongside `Refs #N` or `Closes #N` when
+there is a linked issue.
 
 | Coding Agent | Required `Co-authored-by` Commit Trailer |
 | --- | --- |
