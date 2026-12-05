@@ -19,6 +19,7 @@ from rcannon.workflows.openai_client import (
     OpenAICompatibleClient,
     TokenUsage,
     WorkflowError,
+    WorkflowModelSelectionError,
 )
 
 
@@ -128,10 +129,16 @@ class AnalysisService:
             latency_ms = max(
                 0.0, round((time.perf_counter() - started) * 1000.0, 3)
             )
+            reason = (
+                "invalid_model"
+                if isinstance(exc, WorkflowModelSelectionError)
+                else "workflow_error"
+            )
             logger.error(
-                "RCA workflow failed workflow=%s reason=workflow_error "
+                "RCA workflow failed workflow=%s reason=%s "
                 "error_type=%s duration_ms=%.1f",
                 selected.value,
+                reason,
                 type(exc).__name__,
                 latency_ms,
             )

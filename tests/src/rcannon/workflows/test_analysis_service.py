@@ -404,3 +404,57 @@ def test_workflow_logging_partial_mas_and_report_parse_failures(
         joined
     )
     assert malformed_canary not in joined
+
+
+def test_mas_fails_fast_on_model_selection_error_without_synthesizer(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from rcannon.workflows import WorkflowModelSelectionError
+
+    secret = "sk-mas-model-secret-canary"
+    raw_canary = "raw-mas-model-error-canary"
+    seen_prompts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_prompts.append(body["messages"][0]["content"])
+        return httpx.Response(
+            400,
+            json={
+                "error": {
+                    "message": (
+                        "Invalid model name passed in model=oss-gpt-120b. "
+                        f"{secret} {raw_canary}"
+                    ),
+                    "type": "None",
+                    "param": "None",
+                    "code": "400",
+                }
+            },
+        )
+
+    async def run() -> None:
+        http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        settings = Settings(
+            openai_api_key=secret,
+            openai_base_url="https://example.invalid/v1",
+            openai_model="oss-gpt-120b",
+        )
+        async with AnalysisService(
+            settings, http_client=http_client
+        ) as service:
+            with pytest.raises(WorkflowModelSelectionError) as exc_info:
+                await service.analyze(_load_incident(), workflow=Workflow.MAS)
+            assert secret not in str(exc_info.value)
+            assert raw_canary not in str(exc_info.value)
+        await http_client.aclose()
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        asyncio.run(run())
+
+    assert all("Report Synthesizer" not in p for p in seen_prompts)
+    records = [r for r in caplog.records if r.name.startswith("rcannon")]
+    joined = "\n".join(r.getMessage() for r in records)
+    assert "RCA workflow failed workflow=mas reason=invalid_model" in joined
+    for forbidden in (secret, raw_canary, "oss-gpt-120b", "Traceback"):
+        assert forbidden not in joined

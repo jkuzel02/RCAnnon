@@ -201,6 +201,60 @@ body {
   color: var(--error-text);
 }
 
+.error-cause {
+  margin: 0;
+  font-weight: 600;
+}
+
+.error-next-step {
+  margin: 0.5rem 0 0;
+}
+
+.error-details {
+  margin-top: 0.85rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--error-border);
+}
+
+.error-details summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--error-text);
+}
+
+.error-details summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.error-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0.65rem 0 0;
+  padding: 0.65rem 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.error-meta > div:not([hidden]) {
+  display: contents;
+}
+
+.error-meta dt {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.error-meta dd {
+  margin: 0;
+}
+
 .panel-pending {
   border-color: var(--accent);
   background: var(--accent-soft);

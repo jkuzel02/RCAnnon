@@ -1481,3 +1481,188 @@ def test_ui_index_server_failure_logs_sanitized_status_and_duration(
     ) in joined
     assert render_canary not in joined
     assert "index-query-canary" not in joined
+
+
+def test_ui_analyze_model_selection_error_and_generic_502_sanitized(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from rcannon.workflows import AnalysisService
+
+    api_key = "sk-ui-model-secret-canary"
+    token = "tok-ui-model-bearer-canary"
+    raw_canary = "raw-ui-provider-message-canary"
+    bad_model = "oss-gpt-120b"
+
+    def bad_model_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            json={
+                "error": {
+                    "message": (
+                        f"Invalid model name passed in model={bad_model}. "
+                        f"{api_key} {raw_canary}"
+                    ),
+                    "type": "None",
+                    "param": "None",
+                    "code": "400",
+                }
+            },
+        )
+
+    def generic_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            500,
+            json={
+                "error": {"message": f"provider boom {api_key} {raw_canary}"}
+            },
+        )
+
+    settings = Settings(
+        openai_api_key=api_key,
+        openai_base_url="https://example.invalid/v1",
+        openai_model=bad_model,
+        rca_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
+        allowed_namespaces=("demo",),
+        rcannon_api_token=token,
+    )
+    http_bad = httpx.AsyncClient(
+        transport=httpx.MockTransport(bad_model_handler)
+    )
+    bad_service = RCAnnonService(
+        settings,
+        analysis_service=AnalysisService(settings, http_client=http_bad),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    bad_app = create_app(settings, service=bad_service)
+
+    http_gen = httpx.AsyncClient(
+        transport=httpx.MockTransport(generic_handler)
+    )
+    gen_service = RCAnnonService(
+        settings,
+        analysis_service=AnalysisService(settings, http_client=http_gen),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    gen_app = create_app(settings, service=gen_service)
+
+    try:
+        with caplog.at_level(logging.INFO, logger="rcannon"):
+            with TestClient(bad_app, client=LOCAL_CLIENT) as client:
+                resp = client.post(
+                    "/ui/analyze",
+                    headers=_local_headers(),
+                    json={
+                        "namespace": "demo",
+                        "incident": "Pod failing",
+                        "workflow": "optimal",
+                    },
+                )
+                assert resp.status_code == 502
+                body = resp.json()
+                assert body["code"] == "invalid_model"
+                assert "OPENAI_MODEL" in body["detail"]
+                assert "docker compose up -d" in body["detail"]
+                assert "same -f files" in body["detail"]
+                assert "--force-recreate" not in body["detail"]
+                for forbidden in (api_key, token, raw_canary, bad_model):
+                    assert forbidden not in resp.text
+
+            with TestClient(gen_app, client=LOCAL_CLIENT) as client:
+                resp = client.post(
+                    "/ui/analyze",
+                    headers=_local_headers(),
+                    json={
+                        "namespace": "demo",
+                        "incident": "Pod failing",
+                        "workflow": "optimal",
+                    },
+                )
+                assert resp.status_code == 502
+                assert resp.json() == {"detail": "RCA model analysis failed."}
+                for forbidden in (api_key, token, raw_canary, bad_model):
+                    assert forbidden not in resp.text
+    finally:
+        asyncio.run(http_bad.aclose())
+        asyncio.run(http_gen.aclose())
+
+    records = [r for r in caplog.records if r.name.startswith("rcannon")]
+    for record in records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in records)
+    assert (
+        "Browser UI request failed path=/ui/analyze status=502 "
+        "reason=invalid_model duration_ms="
+    ) in joined
+    assert (
+        "Browser UI request failed path=/ui/analyze status=502 "
+        "reason=upstream_error duration_ms="
+    ) in joined
+    for forbidden in (api_key, token, raw_canary, bad_model, "Traceback"):
+        assert forbidden not in joined
+
+
+def test_ui_error_panel_assets_support_plain_language_and_safe_details(
+) -> None:
+    ui_pkg = files("rcannon.ui")
+    html = ui_pkg.joinpath("index.html").read_text(encoding="utf-8")
+    js = ui_pkg.joinpath("app.js").read_text(encoding="utf-8")
+    css = ui_pkg.joinpath("styles.css").read_text(encoding="utf-8")
+
+    # Existing error panel extended with next-step and details.
+    assert 'id="error-panel"' in html
+    assert 'id="error-message"' in html
+    assert 'id="error-next-step"' in html
+    assert '<details id="error-details"' in html
+    assert "<summary>" in html
+    assert 'id="error-status"' in html
+    assert 'id="error-code"' in html
+
+    # JS uses a small allowlisted mapping for model rejection, missing
+    # config, common statuses, and generic fallback without raw detail
+    # branches, preserves form/theme/validation, and instructs rerunning
+    # the same compose up -d command with the same -f files.
+    assert "invalid_model" in js
+    assert "configuration_error" in js
+    assert "request_failed" in js
+    assert "error-next-step" in js
+    assert "error-details" in js
+    assert "error-status" in js
+    assert "error-code" in js
+    assert "form.reset(" not in js
+    assert "payload.detail" not in js
+    assert "CONFIG_ERROR_COPY" not in js
+    assert "--force-recreate" not in js
+    assert "OPENAI_MODEL" in js
+    assert "docker compose up -d" in js
+    assert "same -f files" in js
+    assert "Enter an incident description before running analysis." in js
+    assert "Select an allowlisted namespace before running analysis." in js
+
+    # CSS styles the expandable error details using theme variables.
+    assert ".error-details" in css
+    assert ".error-meta" in css
+
+
+def test_docs_cover_model_id_verification_and_compose_recreate() -> None:
+    repo_root = Path(__file__).resolve().parents[3]
+    container_doc = (repo_root / "docs/container-image.md").read_text(
+        encoding="utf-8"
+    )
+    api_doc = (repo_root / "docs/api.md").read_text(encoding="utf-8")
+    plain_container_doc = container_doc.replace("`", "")
+    troubleshooting = container_doc.split("## Troubleshooting", maxsplit=1)[1]
+
+    assert "invalid_model" in api_doc
+    assert "502" in api_doc
+    assert "OPENAI_MODEL" in container_doc
+    assert "/models" in container_doc
+    assert "docker compose restart" in container_doc
+    assert "same docker compose up -d command" in plain_container_doc
+    assert "same -f files" in plain_container_doc
+    assert "compose.local-mcp.yaml" in container_doc
+    assert "--force-recreate" not in container_doc
+    assert "\n  docker compose up -d\n" not in troubleshooting
+    assert "\ndocker compose up -d\n" not in troubleshooting

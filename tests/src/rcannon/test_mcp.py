@@ -769,3 +769,107 @@ def test_mcp_guard_ipv6_missing_host_and_analyze_masked_error() -> None:
                 assert "secret-analysis-trace" not in str(exc_info.value)
 
     asyncio.run(_run())
+
+
+def test_mcp_analyze_model_selection_and_generic_error_sanitized(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from fastmcp.exceptions import ToolError
+
+    from rcannon.workflows import (
+        WorkflowExecutionError,
+        WorkflowModelSelectionError,
+    )
+
+    raw_canary = "mcp-raw-provider-canary"
+
+    class _ModelRejectedAnalysis(_StubAnalysisService):
+        async def analyze(
+            self,
+            context: IncidentContext,
+            workflow: Workflow | str | None = None,
+        ) -> str | RCAReport:
+            raise WorkflowModelSelectionError(
+                "The configured OPENAI_MODEL was rejected by the model "
+                "provider."
+            )
+
+    class _GenericFailedAnalysis(_StubAnalysisService):
+        async def analyze(
+            self,
+            context: IncidentContext,
+            workflow: Workflow | str | None = None,
+        ) -> str | RCAReport:
+            raise WorkflowExecutionError(raw_canary)
+
+    bad_service = RCAnnonService(
+        _settings(enable_local_mcp=True),
+        analysis_service=_ModelRejectedAnalysis(),
+        collector=_fake_collector,
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    bad_app = create_app(_settings(enable_local_mcp=True), service=bad_service)
+
+    gen_service = RCAnnonService(
+        _settings(enable_local_mcp=True),
+        analysis_service=_GenericFailedAnalysis(),
+        collector=_fake_collector,
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    gen_app = create_app(_settings(enable_local_mcp=True), service=gen_service)
+
+    async def _run() -> None:
+        async with bad_app.router.lifespan_context(bad_app):
+            transport = StreamableHttpTransport(
+                "http://127.0.0.1:8000/mcp",
+                httpx_client_factory=lambda **kwargs: httpx.AsyncClient(
+                    transport=httpx.ASGITransport(
+                        app=bad_app, client=("127.0.0.1", 12345)
+                    ),
+                    **kwargs,
+                ),
+            )
+            async with Client(transport) as mcp_client:
+                with pytest.raises(ToolError) as exc_info:
+                    await mcp_client.call_tool(
+                        "analyze_incident",
+                        {"namespace": "demo", "incident": "Pod failing"},
+                    )
+                assert "OPENAI_MODEL" in str(exc_info.value)
+                assert "docker compose up -d" in str(exc_info.value)
+                assert "same -f files" in str(exc_info.value)
+                assert "--force-recreate" not in str(exc_info.value)
+                assert raw_canary not in str(exc_info.value)
+
+        async with gen_app.router.lifespan_context(gen_app):
+            transport = StreamableHttpTransport(
+                "http://127.0.0.1:8000/mcp",
+                httpx_client_factory=lambda **kwargs: httpx.AsyncClient(
+                    transport=httpx.ASGITransport(
+                        app=gen_app, client=("127.0.0.1", 12345)
+                    ),
+                    **kwargs,
+                ),
+            )
+            async with Client(transport) as mcp_client:
+                with pytest.raises(ToolError) as exc_info:
+                    await mcp_client.call_tool(
+                        "analyze_incident",
+                        {"namespace": "demo", "incident": "Pod failing"},
+                    )
+                assert "RCA model analysis failed." in str(exc_info.value)
+                assert raw_canary not in str(exc_info.value)
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        asyncio.run(_run())
+
+    joined = "\n".join(
+        r.getMessage() for r in caplog.records if r.name.startswith("rcannon")
+    )
+    assert "MCP tool failed tool=analyze_incident reason=invalid_model" in (
+        joined
+    )
+    assert "MCP tool failed tool=analyze_incident reason=upstream_error" in (
+        joined
+    )
+    assert raw_canary not in joined

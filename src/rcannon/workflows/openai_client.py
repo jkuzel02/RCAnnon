@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import json
 import logging
 import math
+import re
 import time
 from typing import Any
 
@@ -14,10 +15,117 @@ from rcannon.config import Settings
 
 
 logger = logging.getLogger(__name__)
+_MODEL_ERROR_STATUS_CODES = frozenset({400, 404})
+_MODEL_ERROR_CODES = frozenset(
+    {
+        "model_not_found",
+        "invalid_model",
+        "unknown_model",
+        "unsupported_model",
+        "model_not_available",
+    }
+)
+_MODEL_ERROR_MESSAGE_PATTERNS = (
+    re.compile(
+        r"\binvalid model(?:\s+(?:name|id)\b"
+        r"|\s+[`'\"][^`'\"\n]+[`'\"]|(?=$|[:.,;!?]))",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bunknown model(?:\s+(?:name|id)\b"
+        r"|\s+[`'\"][^`'\"\n]+[`'\"]|(?=$|[:.,;!?]))",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bunsupported model(?:\s+(?:name|id)\b"
+        r"|\s+[`'\"][^`'\"\n]+[`'\"]|(?=$|[:.,;!?]))",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bmodel\s+not\s+found\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:the\s+)?model\s+[`'\"]?[^\s`'\"]+[`'\"]?\s+"
+        r"(?:does\s+not\s+exist|was\s+not\s+found|is\s+not\s+found|"
+        r"not\s+found|is\s+not\s+available|is\s+not\s+supported)\b",
+        re.IGNORECASE,
+    ),
+)
 
 
 def _duration_ms(started: float) -> float:
     return max(0.0, round((time.perf_counter() - started) * 1000.0, 1))
+
+
+def _normalize_metadata_token(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    normalized = value.strip().lower()
+    if not normalized or normalized == "none":
+        return None
+    return normalized
+
+
+def _extract_provider_error_signals(
+    exc: Exception,
+) -> tuple[set[str], set[str], list[str]]:
+    """Extract normalized error metadata and bounded raw messages."""
+    codes: set[str] = set()
+    params: set[str] = set()
+    messages: list[str] = []
+
+    for attr in ("code", "type"):
+        token = _normalize_metadata_token(getattr(exc, attr, None))
+        if token is not None:
+            codes.add(token)
+    param = _normalize_metadata_token(getattr(exc, "param", None))
+    if param is not None:
+        params.add(param)
+
+    raw_message = getattr(exc, "message", None)
+    if isinstance(raw_message, str) and raw_message:
+        messages.append(raw_message[:512])
+
+    body = getattr(exc, "body", None)
+    if isinstance(body, str) and body:
+        messages.append(body[:512])
+    elif isinstance(body, dict):
+        dicts: list[dict[str, Any]] = [body]
+        nested = body.get("error")
+        if isinstance(nested, dict):
+            dicts.append(nested)
+        for item in dicts:
+            for key in ("code", "type"):
+                token = _normalize_metadata_token(item.get(key))
+                if token is not None:
+                    codes.add(token)
+            item_param = _normalize_metadata_token(item.get("param"))
+            if item_param is not None:
+                params.add(item_param)
+            for key in ("message", "detail"):
+                text = item.get(key)
+                if isinstance(text, str) and text:
+                    messages.append(text[:512])
+
+    return codes, params, messages
+
+
+def _is_model_selection_error(exc: Exception) -> bool:
+    """Return True when a 400/404 provider error confirms rejection."""
+    status_code = getattr(exc, "status_code", None)
+    if type(status_code) is not int or (
+        status_code not in _MODEL_ERROR_STATUS_CODES
+    ):
+        return False
+
+    codes, params, messages = _extract_provider_error_signals(exc)
+    if codes & _MODEL_ERROR_CODES or "model" in params:
+        return True
+    if params:
+        return False
+    return any(
+        pattern.search(message) is not None
+        for message in messages
+        for pattern in _MODEL_ERROR_MESSAGE_PATTERNS
+    )
 
 
 class WorkflowError(Exception):
@@ -30,6 +138,10 @@ class WorkflowConfigurationError(WorkflowError):
 
 class WorkflowExecutionError(WorkflowError):
     """Raised when provider execution or response validation fails."""
+
+
+class WorkflowModelSelectionError(WorkflowExecutionError):
+    """Raised when the provider rejects the configured model ID."""
 
 
 @dataclass(frozen=True)
@@ -131,6 +243,19 @@ class OpenAICompatibleClient:
             )
         except (OpenAIError, json.JSONDecodeError) as exc:
             status_code = getattr(exc, "status_code", None)
+            if _is_model_selection_error(exc):
+                logger.error(
+                    "Model completion failed reason=invalid_model "
+                    "error_type=%s status_code=%d duration_ms=%.1f",
+                    type(exc).__name__,
+                    status_code,
+                    _duration_ms(started),
+                )
+                # Never expose raw provider errors, prompts, or secrets.
+                raise WorkflowModelSelectionError(
+                    "The configured OPENAI_MODEL was rejected by the model "
+                    "provider."
+                ) from None
             if type(status_code) is int:
                 logger.error(
                     "Model completion failed reason=provider_error "

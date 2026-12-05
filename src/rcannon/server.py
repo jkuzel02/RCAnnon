@@ -23,6 +23,7 @@ from rcannon.contracts import NonBlankText, RCAReport, TimeWindow, Workflow
 from rcannon.service import (
     ConfigurationError,
     InvalidInputError,
+    ModelSelectionError,
     NamespaceDeniedError,
     RCAnnonService,
     UpstreamError,
@@ -101,6 +102,9 @@ def _route_path(request: Request) -> str:
     return path if isinstance(path, str) else "unknown"
 
 
+_SAFE_UPSTREAM_CODES = frozenset({ModelSelectionError.code})
+
+
 def _error_reason(exc: Exception) -> str:
     if isinstance(exc, InvalidInputError):
         return "invalid_input"
@@ -108,12 +112,22 @@ def _error_reason(exc: Exception) -> str:
         return "namespace_denied"
     if isinstance(exc, ConfigurationError):
         return "configuration_error"
+    if isinstance(exc, ModelSelectionError):
+        return exc.code
     if isinstance(exc, UpstreamError):
         return "upstream_error"
     return "unexpected_error"
 
 
-def _ui_status_reason(status_code: int) -> str:
+def _ui_status_reason(
+    status_code: int, code: object | None = None
+) -> str:
+    if (
+        status_code == 502
+        and isinstance(code, str)
+        and code in _SAFE_UPSTREAM_CODES
+    ):
+        return code
     if status_code == 400:
         return "invalid_input"
     if status_code == 401:
@@ -803,11 +817,16 @@ def create_app(
     async def handle_upstream_error(
         request: Request, exc: UpstreamError
     ) -> JSONResponse:
+        reason = _error_reason(exc)
         logger.error(
-            "REST request failed path=%s status=502 reason=upstream_error",
+            "REST request failed path=%s status=502 reason=%s",
             _route_path(request),
+            reason,
         )
-        return JSONResponse(status_code=502, content={"detail": str(exc)})
+        content: dict[str, str] = {"detail": str(exc)}
+        if exc.code is not None:
+            content["code"] = exc.code
+        return JSONResponse(status_code=502, content=content)
 
     @app.exception_handler(UIForbiddenError)
     async def handle_ui_forbidden(
@@ -1152,7 +1171,9 @@ def create_app(
                 "Browser UI request failed path=/ui/analyze status=%d "
                 "reason=%s duration_ms=%.1f",
                 upstream.status_code,
-                _ui_status_reason(upstream.status_code),
+                _ui_status_reason(
+                    upstream.status_code, response_body.get("code")
+                ),
                 _duration_ms(started),
             )
 

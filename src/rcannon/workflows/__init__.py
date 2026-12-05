@@ -7,6 +7,7 @@ from rcannon.workflows.openai_client import (
     WorkflowConfigurationError,
     WorkflowError,
     WorkflowExecutionError,
+    WorkflowModelSelectionError,
 )
 from rcannon.workflows.service import AnalysisService
 
@@ -18,4 +19,5 @@ __all__ = [
     "WorkflowConfigurationError",
     "WorkflowError",
     "WorkflowExecutionError",
+    "WorkflowModelSelectionError",
 ]

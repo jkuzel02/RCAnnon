@@ -85,6 +85,12 @@
   const pendingMessage = document.getElementById("pending-message");
   const errorPanel = document.getElementById("error-panel");
   const errorMessage = document.getElementById("error-message");
+  const errorNextStep = document.getElementById("error-next-step");
+  const errorDetails = document.getElementById("error-details");
+  const errorStatusRow = document.getElementById("error-status-row");
+  const errorStatus = document.getElementById("error-status");
+  const errorCodeRow = document.getElementById("error-code-row");
+  const errorCode = document.getElementById("error-code");
   const reportPanel = document.getElementById("report-panel");
   const reportWorkflow = document.getElementById("report-workflow");
   const reportNamespace = document.getElementById("report-namespace");
@@ -105,10 +111,127 @@
 
   let isSubmitting = false;
 
-  function showError(message) {
+  const COMPOSE_RELOAD_STEP =
+    "If running with Docker Compose, rerun the same docker compose up -d "
+    + "command with the same -f files used to launch it.";
+
+  const INVALID_MODEL_ERROR = Object.freeze({
+    code: "invalid_model",
+    cause: "The model provider rejected OPENAI_MODEL.",
+    nextStep:
+      "Set OPENAI_MODEL to a model ID supported by your provider. "
+      + COMPOSE_RELOAD_STEP,
+  });
+
+  const HTTP_STATUS_ERRORS = Object.freeze({
+    400: {
+      code: "invalid_input",
+      cause: "Invalid analysis request.",
+      nextStep: "Check your inputs and try again.",
+    },
+    401: {
+      code: "unauthorized",
+      cause: "API authentication failed.",
+      nextStep: "Check RCANNON_API_TOKEN. " + COMPOSE_RELOAD_STEP,
+    },
+    403: {
+      code: "forbidden",
+      cause: "Access to this namespace or origin was denied.",
+      nextStep:
+        "Select an allowlisted namespace or open RCAnnon from its "
+        + "configured local address.",
+    },
+    415: {
+      code: "unsupported_media_type",
+      cause: "Unsupported request format.",
+      nextStep: "Reload the page and try again.",
+    },
+    422: {
+      code: "validation_failed",
+      cause: "Incomplete or invalid request.",
+      nextStep:
+        "Provide a namespace, workflow, and incident description, then "
+        + "try again.",
+    },
+    502: {
+      code: "upstream_error",
+      cause: "Cluster or model provider request failed.",
+      nextStep: "Check provider settings, cluster access, and server logs.",
+    },
+    503: {
+      code: "configuration_error",
+      cause: "Server configuration is missing or invalid.",
+      nextStep: "Update the required settings. " + COMPOSE_RELOAD_STEP,
+    },
+  });
+
+  const FALLBACK_HTTP_ERROR = Object.freeze({
+    code: "request_failed",
+    cause: "The analysis request failed.",
+    nextStep: "Check server logs and try again.",
+  });
+
+  function describeHttpError(status, payload) {
+    const rawCode = (
+      payload
+      && typeof payload === "object"
+      && typeof payload.code === "string"
+    )
+      ? payload.code
+      : null;
+
+    if (status === 502 && rawCode === INVALID_MODEL_ERROR.code) {
+      return { ...INVALID_MODEL_ERROR, status };
+    }
+
+    const key = Number.isInteger(status) ? String(status) : "";
+    const mapped = Object.prototype.hasOwnProperty.call(
+      HTTP_STATUS_ERRORS,
+      key
+    )
+      ? HTTP_STATUS_ERRORS[key]
+      : FALLBACK_HTTP_ERROR;
+
+    return { ...mapped, status };
+  }
+
+  function showError(input) {
+    const info = typeof input === "string"
+      ? { cause: input, nextStep: "", status: null, code: null }
+      : input;
+
     pendingPanel.hidden = true;
     reportPanel.hidden = true;
-    errorMessage.textContent = message;
+    errorMessage.textContent = info.cause;
+
+    if (errorNextStep) {
+      if (info.nextStep) {
+        errorNextStep.textContent = info.nextStep;
+        errorNextStep.hidden = false;
+      } else {
+        errorNextStep.textContent = "";
+        errorNextStep.hidden = true;
+      }
+    }
+
+    if (errorDetails) {
+      const hasStatus = (
+        typeof info.status === "number" && Number.isInteger(info.status)
+      );
+      const hasCode = typeof info.code === "string" && info.code.length > 0;
+
+      if (errorStatusRow && errorStatus) {
+        errorStatus.textContent = hasStatus ? String(info.status) : "";
+        errorStatusRow.hidden = !hasStatus;
+      }
+      if (errorCodeRow && errorCode) {
+        errorCode.textContent = hasCode ? info.code : "";
+        errorCodeRow.hidden = !hasCode;
+      }
+      errorDetails.open = false;
+      errorDetails.hidden = !(hasStatus || hasCode);
+    }
+
     errorPanel.hidden = false;
   }
 
@@ -129,6 +252,9 @@
         + workflowName
         + " analysis...";
       errorPanel.hidden = true;
+      if (errorDetails) {
+        errorDetails.open = false;
+      }
       reportPanel.hidden = true;
       pendingPanel.hidden = false;
       form.setAttribute("aria-busy", "true");
@@ -243,22 +369,20 @@
       }
 
       if (!response.ok) {
-        const detail = (
-          payload
-          && typeof payload === "object"
-          && typeof payload.detail === "string"
-        )
-          ? payload.detail
-          : "Request failed with status " + response.status + ".";
-        showError("HTTP " + response.status + ": " + detail);
+        showError(describeHttpError(response.status, payload));
         return;
       }
 
       renderReport(payload, namespace);
     } catch (_err) {
-      showError(
-        "Unable to reach the RCAnnon server. Verify the service is running."
-      );
+      showError({
+        cause: "Unable to reach the RCAnnon server.",
+        nextStep:
+          "Verify the RCAnnon service is running and reachable, then try "
+          + "again.",
+        status: null,
+        code: null,
+      });
     } finally {
       setPending(false, workflow || "default");
     }

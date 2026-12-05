@@ -26,7 +26,10 @@ from rcannon.evidence import (
     collect_evidence,
 )
 from rcannon.workflows import AnalysisService
-from rcannon.workflows.openai_client import WorkflowError
+from rcannon.workflows.openai_client import (
+    WorkflowError,
+    WorkflowModelSelectionError,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -50,6 +53,14 @@ class ConfigurationError(RuntimeError):
 
 class UpstreamError(RuntimeError):
     """Raised when Kubernetes or the model provider fails."""
+
+    code: str | None = None
+
+
+class ModelSelectionError(UpstreamError):
+    """Raised when the provider rejects the configured model ID."""
+
+    code = "invalid_model"
 
 
 def _default_k8s_factory(
@@ -314,6 +325,21 @@ class RCAnnonService:
         started = time.perf_counter()
         try:
             result = await analysis_service.analyze(context, workflow=selected)
+        except WorkflowModelSelectionError:
+            logger.error(
+                "RCA analysis failed namespace=%s workflow=%s "
+                "reason=invalid_model duration_ms=%.1f",
+                namespace,
+                selected.value,
+                _duration_ms(started),
+            )
+            raise ModelSelectionError(
+                "The configured OPENAI_MODEL was rejected by the model "
+                "provider. Verify OPENAI_MODEL against the provider's "
+                "available model IDs; if running with Docker Compose, "
+                "rerun the same docker compose up -d command with the "
+                "same -f files used to launch it."
+            ) from None
         except WorkflowError:
             logger.error(
                 "RCA analysis failed namespace=%s workflow=%s "

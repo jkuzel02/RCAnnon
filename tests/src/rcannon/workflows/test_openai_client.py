@@ -335,3 +335,281 @@ def test_openai_client_logs_config_http_status_and_unexpected_errors(
     ) in joined
     for forbidden in (secret, boom_canary, "Traceback"):
         assert forbidden not in joined
+
+
+def test_e_infra_invalid_model_400_and_valid_model_200(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from rcannon.workflows.openai_client import WorkflowModelSelectionError
+
+    secret = "sk-einfra-secret-canary"
+    raw_canary = "raw-provider-detail-canary"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        if body.get("model") == "gpt-oss-120b":
+            return httpx.Response(
+                200,
+                json={
+                    "id": "chatcmpl-ok",
+                    "object": "chat.completion",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {
+                                "role": "assistant",
+                                "content": "valid model response",
+                            },
+                            "finish_reason": "stop",
+                        }
+                    ],
+                },
+            )
+        return httpx.Response(
+            400,
+            json={
+                "error": {
+                    "message": (
+                        "Invalid model name passed in model=oss-gpt-120b. "
+                        f"Call `/v1/models` ({secret} {raw_canary})."
+                    ),
+                    "type": "None",
+                    "param": "None",
+                    "code": "400",
+                }
+            },
+        )
+
+    async def run() -> None:
+        http_bad = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        bad_settings = Settings(
+            openai_api_key=secret,
+            openai_base_url="https://example.invalid/v1",
+            openai_model="oss-gpt-120b",
+        )
+        async with OpenAICompatibleClient(
+            bad_settings, http_client=http_bad
+        ) as client:
+            with pytest.raises(WorkflowModelSelectionError) as exc_info:
+                await client.complete(system_prompt="sys", user_prompt="usr")
+            assert isinstance(exc_info.value, WorkflowExecutionError)
+            msg = str(exc_info.value)
+            assert "OPENAI_MODEL" in msg
+            for forbidden in (
+                secret,
+                raw_canary,
+                "oss-gpt-120b",
+                "/v1/models",
+            ):
+                assert forbidden not in msg
+        await http_bad.aclose()
+
+        http_ok = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        ok_settings = Settings(
+            openai_api_key=secret,
+            openai_base_url="https://example.invalid/v1",
+            openai_model="gpt-oss-120b",
+        )
+        async with OpenAICompatibleClient(
+            ok_settings, http_client=http_ok
+        ) as client:
+            result = await client.complete(
+                system_prompt="sys", user_prompt="usr"
+            )
+            assert result.content == "valid model response"
+        await http_ok.aclose()
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        asyncio.run(run())
+
+    records = [r for r in caplog.records if r.name.startswith("rcannon")]
+    for record in records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in records)
+    assert "Model completion failed reason=invalid_model" in joined
+    assert "status_code=400" in joined
+    for forbidden in (secret, raw_canary, "oss-gpt-120b", "Traceback"):
+        assert forbidden not in joined
+
+
+@pytest.mark.parametrize(
+    ("status_code", "payload"),
+    [
+        (
+            404,
+            {
+                "error": {
+                    "message": (
+                        "The model `oss-gpt-120b` does not exist or you do "
+                        "not have access to it."
+                    ),
+                    "type": "invalid_request_error",
+                    "param": None,
+                    "code": "model_not_found",
+                }
+            },
+        ),
+        (
+            400,
+            {
+                "error": {
+                    "message": "opaque upstream rejection",
+                    "code": "invalid_model",
+                }
+            },
+        ),
+        (
+            400,
+            {
+                "error": {
+                    "message": "opaque upstream rejection",
+                    "type": "invalid_request_error",
+                    "param": "model",
+                }
+            },
+        ),
+        (
+            400,
+            {
+                "error": {
+                    "message": "opaque upstream rejection",
+                    "type": "model_not_found",
+                }
+            },
+        ),
+        (
+            404,
+            {"error": {"message": "model 'oss-gpt-120b' not found"}},
+        ),
+        (
+            404,
+            {"detail": "Model not found"},
+        ),
+        (
+            400,
+            {"error": {"message": "Unknown model: oss-gpt-120b"}},
+        ),
+        (
+            400,
+            {"detail": "Unsupported model id oss-gpt-120b"},
+        ),
+    ],
+)
+def test_recognized_model_selection_errors_raise_typed_error(
+    status_code: int,
+    payload: dict[str, object],
+) -> None:
+    from rcannon.workflows.openai_client import WorkflowModelSelectionError
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status_code, json=payload)
+
+    async def run() -> None:
+        http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        async with OpenAICompatibleClient(
+            _settings(), http_client=http_client
+        ) as client:
+            with pytest.raises(WorkflowModelSelectionError) as exc_info:
+                await client.complete(system_prompt="sys", user_prompt="usr")
+            assert "oss-gpt-120b" not in str(exc_info.value)
+            assert "opaque upstream rejection" not in str(exc_info.value)
+        await http_client.aclose()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("status_code", "payload"),
+    [
+        (
+            400,
+            {
+                "error": {
+                    "message": (
+                        "This model's maximum context length is 8192 tokens."
+                    ),
+                    "type": "invalid_request_error",
+                    "param": "messages",
+                    "code": "context_length_exceeded",
+                }
+            },
+        ),
+        (
+            400,
+            {
+                "error": {
+                    "message": (
+                        "Unsupported parameter 'temperature' for this model."
+                    ),
+                    "type": "invalid_request_error",
+                    "param": "temperature",
+                }
+            },
+        ),
+        (
+            400,
+            {
+                "error": {
+                    "message": "Invalid model parameter: temperature",
+                    "type": "invalid_request_error",
+                    "param": "temperature",
+                }
+            },
+        ),
+        (
+            404,
+            {"error": {"message": "404 page not found"}},
+        ),
+        (
+            404,
+            {"detail": "Endpoint /v1/chat/completions not found"},
+        ),
+        (
+            401,
+            {
+                "error": {
+                    "message": "Invalid model name passed in model=x",
+                    "code": "model_not_found",
+                }
+            },
+        ),
+        (
+            403,
+            {
+                "error": {
+                    "message": "Model not found",
+                    "code": "model_not_found",
+                }
+            },
+        ),
+        (
+            429,
+            {"error": {"message": "Rate limit reached for model"}},
+        ),
+        (
+            500,
+            {"error": {"message": "Invalid model name passed in model=x"}},
+        ),
+    ],
+)
+def test_unrelated_provider_errors_remain_generic_execution_errors(
+    status_code: int,
+    payload: dict[str, object],
+) -> None:
+    from rcannon.workflows.openai_client import WorkflowModelSelectionError
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status_code, json=payload)
+
+    async def run() -> None:
+        http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        async with OpenAICompatibleClient(
+            _settings(), http_client=http_client
+        ) as client:
+            with pytest.raises(WorkflowExecutionError) as exc_info:
+                await client.complete(system_prompt="sys", user_prompt="usr")
+            assert not isinstance(exc_info.value, WorkflowModelSelectionError)
+        await http_client.aclose()
+
+    asyncio.run(run())
