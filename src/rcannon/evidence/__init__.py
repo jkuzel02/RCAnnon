@@ -59,13 +59,23 @@ def _read(
             if status in allow_missing:
                 return None
             detail = f"HTTP {status}"
+            logger.error(
+                "Kubernetes evidence read failed category=%s namespace=%s "
+                "detail=%s",
+                category,
+                namespace,
+                detail,
+            )
         else:
             detail = "request failed"
-        logger.error(
-            "Kubernetes evidence read failed category=%s detail=%s",
-            category,
-            detail,
-        )
+            logger.error(
+                "Kubernetes evidence read failed category=%s namespace=%s "
+                "detail=%s error_type=%s",
+                category,
+                namespace,
+                detail,
+                type(error).__name__,
+            )
         raise EvidenceReadError(f"Kubernetes {category}: {detail}") from None
 
 
@@ -138,7 +148,13 @@ def _redact_arguments(arguments: list[str]) -> list[str]:
     return result
 
 
-def _records(response: Any, api: Any, namespace: str) -> list[Record]:
+def _records(
+    response: Any,
+    api: Any,
+    namespace: str,
+    *,
+    category: str = "unknown",
+) -> list[Record]:
     if response is None:
         return []
     items = response.get("items") if isinstance(response, Mapping) else (
@@ -146,6 +162,7 @@ def _records(response: Any, api: Any, namespace: str) -> list[Record]:
     )
     api_client = getattr(api, "api_client", None)
     records = []
+    skipped = 0
     for item in items or []:
         if isinstance(item, Mapping):
             record = dict(item)
@@ -156,6 +173,15 @@ def _records(response: Any, api: Any, namespace: str) -> list[Record]:
         item_namespace = (record.get("metadata") or {}).get("namespace")
         if item_namespace in (namespace, None):
             records.append(dict(record))
+        else:
+            skipped += 1
+    if skipped > 0:
+        logger.warning(
+            "Kubernetes evidence filtered category=%s namespace=%s skipped=%d",
+            category,
+            namespace,
+            skipped,
+        )
     return records
 
 
@@ -171,7 +197,9 @@ def _manifests(
         ("Service", core_api.list_namespaced_service),
     ):
         response = _read("manifests", operation, namespace=namespace)
-        for record in _records(response, core_api, namespace):
+        for record in _records(
+            response, core_api, namespace, category="manifests"
+        ):
             if kind == "ConfigMap":
                 # Preserve the available keys for reference diagnostics.
                 for field in ("data", "binaryData", "binary_data"):
@@ -194,6 +222,7 @@ def _pod_field(record: Record, snake_case: str) -> Any:
 
 def _logs(core_api: Any, namespace: str, pods: list[Record]) -> list[Record]:
     logs = []
+    unavailable = 0
     for pod in pods:
         name = (pod.get("metadata") or {}).get("name")
         if not name:
@@ -225,13 +254,22 @@ def _logs(core_api: Any, namespace: str, pods: list[Record]) -> list[Record]:
                         tail_lines=100, limit_bytes=8192,
                         allow_missing=(400, 404),
                     )
-                    if message:
+                    if message is None:
+                        unavailable += 1
+                    elif message:
                         logs.append({
                             "source": f"Pod/{namespace}/{name}",
                             "container": container_name,
                             "previous": previous,
                             "message": message,
                         })
+    if unavailable > 0:
+        logger.warning(
+            "Kubernetes evidence partial category=logs namespace=%s "
+            "unavailable=%d",
+            namespace,
+            unavailable,
+        )
     return logs
 
 
@@ -259,16 +297,22 @@ def collect_evidence(
 ) -> dict[str, list[Record]]:
     """Collect requested evidence with caller-configured clients."""
     if not is_kubernetes_namespace(namespace):
+        logger.warning(
+            "Kubernetes evidence request rejected reason=invalid_namespace"
+        )
         raise ValueError("Invalid Kubernetes namespace.")
     requested = tuple(dict.fromkeys(criteria))
     if any(criterion not in EVIDENCE_CRITERIA for criterion in requested):
+        logger.warning(
+            "Kubernetes evidence request rejected reason=unknown_criterion"
+        )
         raise ValueError("Unknown evidence criterion.")
 
     pods = []
     if any(key in requested for key in ("manifests", "logs", "checks")):
         response = _read("pods", core_api.list_namespaced_pod,
                          namespace=namespace)
-        pods = _records(response, core_api, namespace)
+        pods = _records(response, core_api, namespace, category="pods")
 
     snapshot = {}
     for criterion in requested:
@@ -278,7 +322,9 @@ def collect_evidence(
             response = _read(
                 "events", core_api.list_namespaced_event, namespace=namespace
             )
-            records = _records(response, core_api, namespace)
+            records = _records(
+                response, core_api, namespace, category="events"
+            )
         elif criterion == "logs":
             records = _logs(core_api, namespace, pods)
         elif criterion == "metrics":
@@ -287,7 +333,15 @@ def collect_evidence(
                 namespace=namespace, group="metrics.k8s.io",
                 version="v1beta1", plural="pods", allow_missing=(404,),
             )
-            records = _records(response, custom_api, namespace)
+            if response is None:
+                logger.warning(
+                    "Kubernetes evidence partial category=metrics "
+                    "namespace=%s reason=metrics_api_unavailable",
+                    namespace,
+                )
+            records = _records(
+                response, custom_api, namespace, category="metrics"
+            )
         else:
             records = _checks(namespace, pods)
         snapshot[criterion] = _redact(records)

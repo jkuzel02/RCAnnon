@@ -277,3 +277,61 @@ def test_openai_client_logs_sanitized_failures(
     assert "duration_ms=" in joined
     for forbidden in (secret, prompt_secret, finish_canary, "Traceback"):
         assert forbidden not in joined
+
+
+def test_openai_client_logs_config_http_status_and_unexpected_errors(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret = "sk-status-log-canary"
+    boom_canary = "boom-runtime-canary"
+
+    def err_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            429,
+            json={"error": {"message": f"rate limited {secret}"}},
+        )
+
+    class _BrokenCompletions:
+        async def create(self, **kwargs: object) -> object:
+            raise RuntimeError(boom_canary)
+
+    class _BrokenChat:
+        completions = _BrokenCompletions()
+
+    class _BrokenClient:
+        chat = _BrokenChat()
+
+    async def run() -> None:
+        http_err = httpx.AsyncClient(
+            transport=httpx.MockTransport(err_handler)
+        )
+        async with OpenAICompatibleClient(
+            _settings(api_key=secret), http_client=http_err
+        ) as client:
+            with pytest.raises(WorkflowExecutionError):
+                await client.complete(system_prompt="sys", user_prompt="usr")
+        await http_err.aclose()
+
+        broken = OpenAICompatibleClient(_settings(), client=_BrokenClient())
+        with pytest.raises(RuntimeError):
+            await broken.complete(system_prompt="sys", user_prompt="usr")
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with pytest.raises(WorkflowConfigurationError):
+            OpenAICompatibleClient(_settings(api_key=None))
+        asyncio.run(run())
+
+    records = [r for r in caplog.records if r.name.startswith("rcannon")]
+    for record in records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in records)
+
+    assert "Model client configuration failed reason=missing_api_key" in joined
+    assert "status_code=429" in joined
+    assert (
+        "Model completion failed reason=unexpected_error "
+        "error_type=RuntimeError"
+    ) in joined
+    for forbidden in (secret, boom_canary, "Traceback"):
+        assert forbidden not in joined

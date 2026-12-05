@@ -1,6 +1,80 @@
 (() => {
   "use strict";
 
+  const THEME_STORAGE_KEY = "rcannon-theme";
+  const themeToggle = document.getElementById("theme-toggle");
+
+  function readStoredTheme() {
+    try {
+      const value = window.localStorage.getItem(THEME_STORAGE_KEY);
+      return value === "light" || value === "dark" ? value : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function writeStoredTheme(theme) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch (_err) {
+      // Optional local preference; ignore blocked or unavailable storage.
+    }
+  }
+
+  function getSystemTheme() {
+    if (typeof window.matchMedia !== "function") {
+      return "light";
+    }
+    return window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  }
+
+  function getActiveTheme() {
+    const explicit = document.documentElement.dataset.theme;
+    if (explicit === "light" || explicit === "dark") {
+      return explicit;
+    }
+    return getSystemTheme();
+  }
+
+  function syncThemeButton() {
+    if (!themeToggle) {
+      return;
+    }
+    const isDark = getActiveTheme() === "dark";
+    themeToggle.setAttribute("aria-pressed", String(isDark));
+    themeToggle.title = isDark
+      ? "Switch to light mode"
+      : "Switch to dark mode";
+  }
+
+  const storedTheme = readStoredTheme();
+  if (storedTheme) {
+    document.documentElement.dataset.theme = storedTheme;
+  }
+  syncThemeButton();
+
+  if (typeof window.matchMedia === "function") {
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    if (typeof mediaQuery.addEventListener === "function") {
+      mediaQuery.addEventListener("change", () => {
+        if (!document.documentElement.dataset.theme) {
+          syncThemeButton();
+        }
+      });
+    }
+  }
+
+  if (themeToggle) {
+    themeToggle.addEventListener("click", () => {
+      const nextTheme = getActiveTheme() === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = nextTheme;
+      writeStoredTheme(nextTheme);
+      syncThemeButton();
+    });
+  }
+
   const form = document.getElementById("analyze-form");
   const namespaceSelect = document.getElementById("namespace");
   const workflowSelect = document.getElementById("workflow");
@@ -129,21 +203,24 @@
     const namespace = namespaceSelect.value.trim();
     const incident = incidentInput.value.trim();
     const workflow = workflowSelect.value.trim();
+    const noAllowlist = namespaceSelect.options.length === 1
+      && namespaceSelect.options[0].value === "";
 
-    if (!namespace) {
-      const noAllowlist = namespaceSelect.options.length === 1
-        && namespaceSelect.options[0].value === "";
-      showError(
-        noAllowlist
-          ? "No allowlisted namespaces are configured "
-            + "(RCANNON_ALLOWED_NAMESPACES)."
-          : "Select an allowlisted namespace before running analysis."
-      );
-      return;
-    }
     if (!incident) {
       showError("Enter an incident description before running analysis.");
       return;
+    }
+    if (!namespace && !noAllowlist) {
+      showError("Select an allowlisted namespace before running analysis.");
+      return;
+    }
+
+    const requestBody = {
+      namespace,
+      incident,
+    };
+    if (workflow) {
+      requestBody.workflow = workflow;
     }
 
     setPending(true, workflow || "default");
@@ -155,11 +232,7 @@
           "Content-Type": "application/json",
           "Accept": "application/json",
         },
-        body: JSON.stringify({
-          namespace,
-          incident,
-          workflow,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       let payload = null;

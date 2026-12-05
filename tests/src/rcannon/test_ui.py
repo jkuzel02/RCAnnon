@@ -1144,3 +1144,340 @@ def test_ui_loopback_publish_allows_bridge_and_keeps_guards_and_mcp() -> None:
         assert mcp_resp.status_code == 403
 
     assert calls == []
+
+
+def test_ui_preserves_removed_subtitle_and_exposes_accessible_theme_toggle(
+) -> None:
+    settings = _settings()
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        page = client.get("/", headers={"Host": LOCAL_HOST})
+        assert page.status_code == 200
+        csp = page.headers["content-security-policy"]
+        assert "script-src 'self'" in csp
+        assert "style-src 'self'" in csp
+        assert "'unsafe-inline'" not in csp
+
+        html = page.text
+        assert "Stateless Kubernetes Root Cause Analysis" not in html
+        assert 'id="theme-toggle"' in html
+        assert 'type="button"' in html
+        assert 'aria-pressed=' in html
+
+        css = client.get("/ui/styles.css", headers={"Host": LOCAL_HOST}).text
+        assert "prefers-color-scheme: dark" in css
+        assert '[data-theme="dark"]' in css
+        assert '[data-theme="light"]' in css
+
+        js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
+        assert "theme-toggle" in js
+        assert "prefers-color-scheme: dark" in js
+        assert "localStorage" in js
+        assert "aria-pressed" in js
+        assert "dataset.theme" in js
+
+
+def test_ui_empty_allowlist_and_no_kubeconfig_return_logged_config_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    calls: list[str] = []
+    stub = _StubAnalysisService()
+
+    # Default Compose quick-start: no kubeconfig, empty allowlist,
+    # local test token. Submitting the form with empty namespace and a
+    # valid incident must hit /ui/analyze, log the failure, and return
+    # a clear 503 configuration error without calling K8s or the model.
+    quick_settings = _settings(
+        kubeconfig=None,
+        namespaces=(),
+        token="rcannon-local-test",
+    )
+    quick_service = RCAnnonService(
+        quick_settings,
+        analysis_service=stub,
+        collector=_fake_collector_factory(calls=calls),
+    )
+    quick_app = create_app(quick_settings, service=quick_service)
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with TestClient(quick_app, client=LOCAL_CLIENT) as client:
+            resp = client.post(
+                "/ui/analyze",
+                headers=_local_headers(),
+                json={
+                    "namespace": "",
+                    "incident": "Pods stuck in CrashLoopBackOff",
+                    "workflow": "optimal",
+                },
+            )
+            assert resp.status_code == 503
+            assert resp.json() == {
+                "detail": "RCA_KUBECONFIG_FILE is not configured."
+            }
+            # Blank incident fails validation even when unconfigured.
+            blank_inc = client.post(
+                "/ui/analyze",
+                headers=_local_headers(),
+                json={
+                    "namespace": "",
+                    "incident": "   ",
+                    "workflow": "optimal",
+                },
+            )
+            assert blank_inc.status_code == 422
+            # Strict same-origin blocks cross-origin when unconfigured.
+            cross = client.post(
+                "/ui/analyze",
+                headers=_local_headers(origin="https://evil.example.com"),
+                json={"namespace": "", "incident": "Pods crashing"},
+            )
+            assert cross.status_code == 403
+
+    assert calls == []
+    assert stub.calls == []
+    joined = "\n".join(
+        r.getMessage() for r in caplog.records if r.name.startswith("rcannon")
+    )
+    assert "Browser UI request started path=/ui/analyze" in joined
+    assert "Browser UI request failed path=/ui/analyze status=503" in joined
+    assert "reason=configuration_error" in joined
+    assert "duration_ms=" in joined
+
+    # Kubeconfig set, token set, but RCANNON_ALLOWED_NAMESPACES empty.
+    caplog.clear()
+    empty_ns_settings = _settings(namespaces=())
+    empty_ns_service = RCAnnonService(
+        empty_ns_settings,
+        analysis_service=stub,
+        collector=_fake_collector_factory(calls=calls),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    empty_ns_app = create_app(empty_ns_settings, service=empty_ns_service)
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with TestClient(empty_ns_app, client=LOCAL_CLIENT) as client:
+            resp = client.post(
+                "/ui/analyze",
+                headers=_local_headers(),
+                json={"namespace": "", "incident": "Pods crashing"},
+            )
+            assert resp.status_code == 503
+            assert resp.json() == {
+                "detail": "RCANNON_ALLOWED_NAMESPACES is not configured."
+            }
+            # Non-empty unallowlisted namespace is still denied (403).
+            denied = client.post(
+                "/ui/analyze",
+                headers=_local_headers(),
+                json={"namespace": "kube-system", "incident": "Pods crashing"},
+            )
+            assert denied.status_code == 403
+    assert calls == []
+    assert stub.calls == []
+
+    # Missing bearer token with empty allowlist returns 503 token error.
+    no_tok_app = create_app(
+        _settings(kubeconfig=None, namespaces=(), token=None)
+    )
+    with TestClient(no_tok_app, client=LOCAL_CLIENT) as client:
+        resp = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={"namespace": "", "incident": "Pods crashing"},
+        )
+        assert resp.status_code == 503
+        assert resp.json() == {
+            "detail": "RCANNON_API_TOKEN is not configured."
+        }
+
+
+def test_ui_logging_start_outcomes_server_failures_and_redaction(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    query_canary = "query-secret-canary-777"
+    incident_canary = "ui-incident-canary-777"
+    header_canary = "https://evil-header-canary.example"
+    crash_canary = "ui-crash-secret-canary-777"
+    token_canary = "ui-token-canary-777"
+
+    settings = _settings(token=token_canary)
+    ok_service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    ok_app = create_app(settings, service=ok_service)
+
+    class _CrashingAnalysis(_StubAnalysisService):
+        async def analyze(
+            self,
+            context: IncidentContext,
+            workflow: Workflow | str | None = None,
+        ) -> str | RCAReport:
+            raise RuntimeError(crash_canary)
+
+    crash_service = RCAnnonService(
+        settings,
+        analysis_service=_CrashingAnalysis(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    crash_app = create_app(settings, service=crash_service)
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with TestClient(ok_app, client=LOCAL_CLIENT) as client:
+            # Routine UI asset GETs must not emit repetitive logs.
+            caplog.clear()
+            assert (
+                client.get("/", headers={"Host": LOCAL_HOST}).status_code
+                == 200
+            )
+            assert (
+                client.get("/ui/styles.css", headers={"Host": LOCAL_HOST})
+                .status_code
+                == 200
+            )
+            assert (
+                client.get("/ui/app.js", headers={"Host": LOCAL_HOST})
+                .status_code
+                == 200
+            )
+            assert [
+                r for r in caplog.records if r.name.startswith("rcannon")
+            ] == []
+
+            # Successful POST /ui/analyze with query string canary.
+            ok_resp = client.post(
+                f"/ui/analyze?secret={query_canary}",
+                headers=_local_headers(),
+                json={
+                    "namespace": "demo",
+                    "incident": incident_canary,
+                    "workflow": "optimal",
+                },
+            )
+            assert ok_resp.status_code == 200
+
+            # 403 origin, 415 media type, 422 payload, 403 namespace.
+            assert (
+                client.post(
+                    f"/ui/analyze?secret={query_canary}",
+                    headers=_local_headers(origin=header_canary),
+                    json={"namespace": "demo", "incident": incident_canary},
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    "/ui/analyze",
+                    headers=_local_headers(content_type="text/plain"),
+                    content=b"{}",
+                ).status_code
+                == 415
+            )
+            assert (
+                client.post(
+                    "/ui/analyze",
+                    headers=_local_headers(),
+                    json={"namespace": "demo", "incident": "   "},
+                ).status_code
+                == 422
+            )
+            assert (
+                client.post(
+                    "/ui/analyze",
+                    headers=_local_headers(),
+                    json={
+                        "namespace": "kube-system",
+                        "incident": incident_canary,
+                    },
+                ).status_code
+                == 403
+            )
+
+        # 500 unexpected server failure in /ui/analyze.
+        with TestClient(crash_app, client=LOCAL_CLIENT) as client:
+            err_resp = client.post(
+                f"/ui/analyze?secret={query_canary}",
+                headers=_local_headers(),
+                json={"namespace": "demo", "incident": incident_canary},
+            )
+            assert err_resp.status_code == 500
+            assert err_resp.json() == {"detail": "Internal server error."}
+
+    rcannon_records = [
+        r for r in caplog.records if r.name.startswith("rcannon")
+    ]
+    for record in rcannon_records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in rcannon_records)
+
+    assert "Browser UI request started path=/ui/analyze workflow=optimal" in (
+        joined
+    )
+    assert (
+        "Browser UI request completed path=/ui/analyze status=200 "
+        "workflow=optimal duration_ms="
+    ) in joined
+    assert "Browser UI request rejected path=/ui/analyze status=403" in joined
+    assert "Browser UI request failed path=/ui/analyze status=415" in joined
+    assert "Browser UI request failed path=/ui/analyze status=422" in joined
+    assert (
+        "Browser UI request failed path=/ui/analyze status=403 "
+        "reason=namespace_denied duration_ms="
+    ) in joined
+    assert "Browser UI request failed path=/ui/analyze status=500" in joined
+
+    for forbidden in (
+        query_canary,
+        incident_canary,
+        header_canary,
+        crash_canary,
+        token_canary,
+        "Traceback",
+    ):
+        assert forbidden not in joined
+
+
+def test_ui_index_server_failure_logs_sanitized_status_and_duration(
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    render_canary = "render-ui-crash-canary-999"
+
+    def _boom_render(**_kwargs: Any) -> str:
+        raise RuntimeError(render_canary)
+
+    monkeypatch.setattr("rcannon.server.render_ui_page", _boom_render)
+    app = create_app(_settings())
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with TestClient(
+            app, client=LOCAL_CLIENT, raise_server_exceptions=False
+        ) as client:
+            resp = client.get(
+                "/?secret=index-query-canary",
+                headers={"Host": LOCAL_HOST},
+            )
+            assert resp.status_code == 500
+            assert resp.json() == {"detail": "Internal server error."}
+            assert render_canary not in resp.text
+
+    records = [r for r in caplog.records if r.name.startswith("rcannon")]
+    for record in records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in records)
+    assert (
+        "Browser UI request failed path=/ status=500 "
+        "reason=unexpected_error error_type=RuntimeError duration_ms="
+    ) in joined
+    assert render_canary not in joined
+    assert "index-query-canary" not in joined

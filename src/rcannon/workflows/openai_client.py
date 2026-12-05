@@ -61,14 +61,24 @@ class OpenAICompatibleClient:
         timeout: float = 90.0,
     ) -> None:
         if not settings.openai_base_url or not settings.openai_model:
+            logger.error(
+                "Model client configuration failed "
+                "reason=missing_endpoint_or_model"
+            )
             raise WorkflowConfigurationError(
                 "OPENAI_BASE_URL and OPENAI_MODEL must be configured."
             )
         if client is None and not settings.openai_api_key:
+            logger.error(
+                "Model client configuration failed reason=missing_api_key"
+            )
             raise WorkflowConfigurationError(
                 "OPENAI_API_KEY must be configured."
             )
         if not math.isfinite(timeout) or timeout <= 0:
+            logger.error(
+                "Model client configuration failed reason=invalid_timeout"
+            )
             raise WorkflowConfigurationError(
                 "Request timeout must be a finite positive number."
             )
@@ -120,16 +130,34 @@ class OpenAICompatibleClient:
                 **options,
             )
         except (OpenAIError, json.JSONDecodeError) as exc:
-            logger.error(
-                "Model completion failed reason=provider_error "
-                "error_type=%s duration_ms=%.1f",
-                type(exc).__name__,
-                _duration_ms(started),
-            )
+            status_code = getattr(exc, "status_code", None)
+            if type(status_code) is int:
+                logger.error(
+                    "Model completion failed reason=provider_error "
+                    "error_type=%s status_code=%d duration_ms=%.1f",
+                    type(exc).__name__,
+                    status_code,
+                    _duration_ms(started),
+                )
+            else:
+                logger.error(
+                    "Model completion failed reason=provider_error "
+                    "error_type=%s duration_ms=%.1f",
+                    type(exc).__name__,
+                    _duration_ms(started),
+                )
             # Never expose raw provider exceptions, prompts, or secrets.
             raise WorkflowExecutionError(
                 f"Model completion request failed ({type(exc).__name__})."
             ) from None
+        except Exception as exc:
+            logger.error(
+                "Model completion failed reason=unexpected_error "
+                "error_type=%s duration_ms=%.1f",
+                type(exc).__name__,
+                _duration_ms(started),
+            )
+            raise
 
         choices = getattr(response, "choices", None)
         if not choices:
