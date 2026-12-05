@@ -20,6 +20,12 @@
 
 The page opens without a kubeconfig, but running a cluster analysis requires one.
 
+If you started RCAnnon for the quick start, stop it before switching to the Kind setup below.
+
+```sh
+docker compose down
+```
+
 ## Run an analysis on local Kind (Linux Docker)
 
 Prerequisites: Docker with Compose, `kind`, and `kubectl`.
@@ -36,7 +42,7 @@ Prerequisites: Docker with Compose, `kind`, and `kubectl`.
 
 2. Create the dedicated read-only kubeconfig at `$HOME/.kube/rcannon-kind-local.kubeconfig` using [Dedicated Read-Only Kubeconfig (`kind-local`)](../examples/k8s/README.md#dedicated-read-only-kubeconfig-kind-local).
 
-3. With `OPENAI_API_KEY` already configured in `.env`, export the cluster settings and start RCAnnon with the Linux host-network overlay so the container reaches Kind's loopback API server:
+3. With `OPENAI_API_KEY` already configured in `.env`, export the cluster settings and run Compose again with the Kind overlay once the kubeconfig is ready, so RCAnnon can reach Kind:
 
    ```sh
    export RCA_KUBECONFIG_FILE="$HOME/.kube/rcannon-kind-local.kubeconfig"
