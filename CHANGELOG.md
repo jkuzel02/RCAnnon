@@ -4,6 +4,24 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.8.0](https://github.com/jkuzel02/RCAnnon/compare/0.7.3...0.8.0) (2026-12-05)
+
+
+### Features
+
+* **logging:** add RCAnnon operational logs ([da6bfd0](https://github.com/jkuzel02/RCAnnon/commit/da6bfd09a6b6c6bfc4e0f2d6cd08721e352dc1d8))
+* **logging:** add RCAnnon operational logs ([da115b9](https://github.com/jkuzel02/RCAnnon/commit/da115b9b27c34a2d7a142e07cffab64ffe81e6d3)), closes [#155](https://github.com/jkuzel02/RCAnnon/issues/155)
+* **ui:** serve browser incident analysis in RCAnnon ([9cbb7a1](https://github.com/jkuzel02/RCAnnon/commit/9cbb7a1a75f1c6a1088addd5c74ac67e57fff550)), closes [#119](https://github.com/jkuzel02/RCAnnon/issues/119)
+* **ui:** ship RCAnnon browser and verify its interfaces ([bcb8d29](https://github.com/jkuzel02/RCAnnon/commit/bcb8d29dc339630b01ec18131f698276d7f44c11))
+
+
+### Bug Fixes
+
+* allow local Compose smoke tests without kubeconfig ([47df5a9](https://github.com/jkuzel02/RCAnnon/commit/47df5a97c5b4d55a9ae98ab42ece31deb0e839dc))
+* allow local Compose smoke tests without kubeconfig ([97a4d6e](https://github.com/jkuzel02/RCAnnon/commit/97a4d6e0b1dd4d432618a4c943e5ef4f8f00fc9a))
+* preserve successful checks in Networking reports ([7b7bbec](https://github.com/jkuzel02/RCAnnon/commit/7b7bbec342062ed5a2951c6038d0fbb683ca8805))
+* restore the standard Networking prompt structure ([ea5f848](https://github.com/jkuzel02/RCAnnon/commit/ea5f848e868260cc4ff2f6d1437dcbf1955154c4))
+
 ## [0.7.3](https://github.com/jkuzel02/RCAnnon/compare/0.7.2...0.7.3) (2026-12-04)
 
 
