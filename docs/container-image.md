@@ -15,7 +15,7 @@ REST API at `/api` and an opt-in local **FastMCP** server at `/mcp`
 | Variable | Required | Default | Notes |
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` | Yes | — | OpenAI or OpenAI-compatible provider key. |
-| `RCANNON_API_TOKEN` | No (fail-closed) | `""` | Bearer token for `/api`; REST fails closed (`503` when unconfigured, `401` on missing/invalid client token). Generate with `openssl rand -hex 32`. |
+| `RCANNON_API_TOKEN` | No (Compose default: `rcannon-local-test`) | `""` (app) / `rcannon-local-test` (Compose) | Bearer token for `/api`. Replace `rcannon-local-test` with a generated token (`openssl rand -hex 32`) before configuring `RCA_KUBECONFIG_FILE` or exposing `/api` remotely; the app rejects `rcannon-local-test` when `RCA_KUBECONFIG_FILE` is set. |
 | `RCANNON_ALLOWED_NAMESPACES` | No | `""` | Comma-separated namespace allowlist (e.g. `demo,rca-01`); cluster access is denied (`403`) until configured. |
 | `RCA_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
 | `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible base URL. |
@@ -32,7 +32,7 @@ To run real cluster analysis instead of the Quick Start container startup check:
 
 1. Set `RCA_KUBECONFIG_FILE` in `.env` to the **absolute path** of a dedicated, read-only kubeconfig (`chmod 0600`) scoped to your target namespaces (see [Standalone Read-Only Kubeconfig](#standalone-read-only-kubeconfig) or [Kind setup](../examples/k8s/README.md)).
 2. Set `RCANNON_ALLOWED_NAMESPACES` in `.env` to a comma-separated namespace allowlist (for example `demo,rca-01`).
-3. Export a unique `RCANNON_API_TOKEN` in your current shell (required for REST; `/api` fails closed with `503` when unconfigured). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
+3. Export a unique `RCANNON_API_TOKEN` in your current shell (required to replace Compose's `rcannon-local-test` default before configuring `RCA_KUBECONFIG_FILE` or any remote use; without `RCA_KUBECONFIG_FILE`, `POST /api/analyze` returns `503` `RCA_KUBECONFIG_FILE is not configured.`). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
 
    ```sh
    export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
@@ -67,6 +67,11 @@ To run real cluster analysis instead of the Quick Start container startup check:
   certificate-authority/client-certificate data and a read-only ServiceAccount
   or user scoped only to `RCANNON_ALLOWED_NAMESPACES`). Do not mount `~/.kube`
   and do not use the Kind admin kubeconfig or open file permissions.
+  Note: `compose.yaml` clears `RCANNON_ALLOWED_NAMESPACES` whenever
+  `RCANNON_API_TOKEN` is unset (so the `rcannon-local-test` fallback cannot
+  expose allowed namespaces even on older published images). Older container
+  images that only read `KUBECONFIG_FILE` will not see `RCA_KUBECONFIG_FILE`
+  unless `KUBECONFIG_FILE` is also set on the host.
 - Kind bootstrap grants the `demo` namespace only; for scenario namespaces
   (`rca-NN`), grant the same read-only `Role` and `RoleBinding` in the
   selected `rca-NN` namespace to the dedicated collector `ServiceAccount`

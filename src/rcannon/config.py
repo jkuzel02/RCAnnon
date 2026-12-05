@@ -26,6 +26,16 @@ class Settings:
     default_workflow: Workflow = Workflow.OPTIMAL
     enable_local_mcp: bool = False
 
+    def __post_init__(self) -> None:
+        if (
+            self.rcannon_api_token == "rcannon-local-test"
+            and self.rca_kubeconfig_file is not None
+        ):
+            raise ValueError(
+                "RCANNON_API_TOKEN must be replaced when "
+                "RCA_KUBECONFIG_FILE is configured."
+            )
+
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
         """Load validated settings even when credentials are absent."""

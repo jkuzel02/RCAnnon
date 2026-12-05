@@ -290,6 +290,42 @@ def test_mcp_all_tools_denied_namespace_and_masked_error() -> None:
     asyncio.run(_run_boom())
 
 
+def test_mcp_reports_missing_kubeconfig_before_allowlist() -> None:
+    from fastmcp.exceptions import ToolError
+
+    settings = Settings(
+        openai_api_key=None,
+        rca_kubeconfig_file=None,
+        allowed_namespaces=(),
+        rcannon_api_token="rcannon-local-test",
+        enable_local_mcp=True,
+    )
+    service = RCAnnonService(settings, collector=_fake_collector)
+    app = create_app(settings, service=service)
+
+    async def _run() -> None:
+        async with app.router.lifespan_context(app):
+            transport = StreamableHttpTransport(
+                "http://127.0.0.1:8000/mcp",
+                httpx_client_factory=lambda **kwargs: httpx.AsyncClient(
+                    transport=httpx.ASGITransport(
+                        app=app, client=("127.0.0.1", 12345)
+                    ),
+                    **kwargs,
+                ),
+            )
+            async with Client(transport) as mcp_client:
+                with pytest.raises(ToolError) as exc_info:
+                    await mcp_client.call_tool(
+                        "collect_evidence", {"namespace": "kube-system"}
+                    )
+                assert "RCA_KUBECONFIG_FILE is not configured." in str(
+                    exc_info.value
+                )
+
+    asyncio.run(_run())
+
+
 def test_enable_local_mcp_env_flag_parsing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

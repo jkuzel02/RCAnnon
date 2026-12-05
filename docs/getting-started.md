@@ -25,4 +25,10 @@ docker compose ps
 
 This confirms container startup only; it does not verify `OPENAI_API_KEY` or RCA analysis.
 
+Optionally, verify local REST liveness using Compose's default loopback-only test token (`rcannon-local-test`, intended only for local Compose smoke checks without a cluster):
+
+```sh
+curl -sf -H "Authorization: Bearer rcannon-local-test" http://127.0.0.1:8000/api/health
+```
+
 For real cluster analysis, see [Configuration for Real Analysis](container-image.md#configuration-for-real-analysis). See [REST API and Local MCP Reference](api.md) for all endpoints and error codes, and [Container Image and Compose Deployment](container-image.md) for full configuration, Kind/MCP overlays, and troubleshooting.
