@@ -48,25 +48,42 @@ class MASState(TypedDict, total=False):
     usages: Annotated[list[TokenUsage | None], operator.add]
 
 
-def _parse_json_object(raw_text: str) -> dict[str, Any]:
+def _parse_json_object(
+    raw_text: str, *, stage: str | None = None
+) -> dict[str, Any]:
     try:
         parsed = json.loads(raw_text)
     except json.JSONDecodeError as exc:
+        if stage is not None:
+            logger.warning(
+                "RCA report parse failed stage=%s reason=invalid_json",
+                stage,
+            )
         raise WorkflowExecutionError(
             f"Model output is not valid JSON ({exc.msg})."
         ) from None
     if not isinstance(parsed, dict):
+        if stage is not None:
+            logger.warning(
+                "RCA report parse failed stage=%s reason=non_object_json",
+                stage,
+            )
         raise WorkflowExecutionError(
             "Model output must be a single JSON object."
         )
     return parsed
 
 
-def _parse_rca_report(raw_text: str) -> RCAReport:
-    data = _parse_json_object(raw_text)
+def _parse_rca_report(raw_text: str, *, stage: str) -> RCAReport:
+    parsed = _parse_json_object(raw_text, stage=stage)
     try:
-        return RCAReport.model_validate(data)
+        return RCAReport.model_validate(parsed)
     except ValidationError as exc:
+        logger.warning(
+            "RCA report validation failed stage=%s error_count=%d",
+            stage,
+            exc.error_count(),
+        )
         raise WorkflowExecutionError(
             f"Model output failed RCA report validation ({exc.error_count()} "
             "errors)."
@@ -106,7 +123,9 @@ def build_optimal_graph(client: OpenAICompatibleClient):
             user_prompt=user_prompt,
         )
         return {
-            "report": _parse_rca_report(completion.content),
+            "report": _parse_rca_report(
+                completion.content, stage="optimal"
+            ),
             "usages": [completion.usage],
         }
 
@@ -217,6 +236,13 @@ def build_mas_graph(client: OpenAICompatibleClient):
         agent_reports = [
             state[key] for key in ordered_keys if state.get(key) is not None
         ]
+        if len(agent_reports) < len(ordered_keys):
+            logger.warning(
+                "MAS synthesizer running with partial specialists "
+                "included=%d total=%d",
+                len(agent_reports),
+                len(ordered_keys),
+            )
         user_prompt = json.dumps(
             {
                 "context": state["context"],
@@ -229,7 +255,9 @@ def build_mas_graph(client: OpenAICompatibleClient):
             user_prompt=user_prompt,
         )
         return {
-            "report": _parse_rca_report(completion.content),
+            "report": _parse_rca_report(
+                completion.content, stage="report_synthesizer"
+            ),
             "usages": [completion.usage],
         }
 

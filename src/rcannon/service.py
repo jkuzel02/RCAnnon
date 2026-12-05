@@ -129,11 +129,15 @@ class RCAnnonService:
         self._default_workflow = selected
         return selected
 
-    def _require_kubeconfig(self) -> None:
-        if (
+    def is_kubeconfig_missing(self) -> bool:
+        """Check whether the default Kubernetes factory lacks config."""
+        return (
             self._settings.rca_kubeconfig_file is None
             and self._k8s_factory is _default_k8s_factory
-        ):
+        )
+
+    def _require_kubeconfig(self) -> None:
+        if self.is_kubeconfig_missing():
             logger.error(
                 "Configuration check failed reason=kubeconfig_not_configured"
             )
@@ -196,8 +200,19 @@ class RCAnnonService:
             finally:
                 close_fn = getattr(api_client, "close", None)
                 if callable(close_fn):
-                    close_fn()
+                    try:
+                        close_fn()
+                    except Exception as exc:
+                        logger.warning(
+                            "Kubernetes client close failed error_type=%s",
+                            type(exc).__name__,
+                        )
 
+        logger.info(
+            "Evidence collection started namespace=%s criteria=%d",
+            namespace,
+            len(selected_criteria),
+        )
         started = time.perf_counter()
         try:
             snapshot = await asyncio.to_thread(_collect_once)
@@ -335,5 +350,6 @@ class RCAnnonService:
     async def close(self) -> None:
         """Close owned analysis clients."""
         if self._owns_analysis and self._analysis_service is not None:
-            await self._analysis_service.close()
+            analysis_service = self._analysis_service
             self._analysis_service = None
+            await analysis_service.close()

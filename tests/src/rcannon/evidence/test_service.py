@@ -436,3 +436,88 @@ def test_collect_evidence_logs_sanitized_read_error(
     assert "HTTP 403" in joined
     assert "denied-log-canary" not in joined
     assert "Bearer" not in joined
+
+
+def test_collect_evidence_logs_partial_outcomes_and_non_http_errors(
+    kubernetes_apis: tuple[Mock, Mock],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    service = import_module("rcannon.evidence")
+    core_api, custom_api = kubernetes_apis
+
+    # 404 metrics API unavailable -> partial outcome warning.
+    metrics_err = RuntimeError("metrics-secret-canary")
+    metrics_err.status = 404
+    custom_api.list_namespaced_custom_object.side_effect = metrics_err
+
+    # Two containers missing logs (400/404) + one foreign pod.
+    core_api.list_namespaced_pod.return_value.items = [
+        {
+            "metadata": {"name": "worker-1", "namespace": "payments"},
+            "spec": {"containers": [{"name": "app"}, {"name": "sidecar"}]},
+        },
+        {
+            "metadata": {"name": "foreign-pod", "namespace": "secret-ns"},
+            "spec": {"containers": [{"name": "app"}]},
+        },
+    ]
+    log_err_400 = RuntimeError("log-400-canary")
+    log_err_400.status = 400
+    log_err_404 = RuntimeError("log-404-canary")
+    log_err_404.status = 404
+    core_api.read_namespaced_pod_log.side_effect = [log_err_400, log_err_404]
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        snapshot = service.collect_evidence(
+            namespace="payments",
+            criteria=("logs", "metrics"),
+            core_api=core_api,
+            custom_api=custom_api,
+        )
+        assert snapshot == {"logs": [], "metrics": []}
+
+        # Non-HTTP read failure logs sanitized error_type.
+        core_api.list_namespaced_event.side_effect = TimeoutError(
+            "timeout-host-canary"
+        )
+        with pytest.raises(service.EvidenceReadError):
+            service.collect_evidence(
+                namespace="payments",
+                criteria=("events",),
+                core_api=core_api,
+                custom_api=custom_api,
+            )
+
+    records = [r for r in caplog.records if r.name == "rcannon.evidence"]
+    for record in records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in records)
+
+    assert (
+        "Kubernetes evidence partial category=metrics namespace=payments"
+    ) in joined
+    # Aggregated single warning for both unavailable container logs.
+    log_partials = [
+        r for r in records
+        if "Kubernetes evidence partial category=logs" in r.getMessage()
+    ]
+    assert len(log_partials) == 1
+    assert "unavailable=2" in log_partials[0].getMessage()
+    assert "Kubernetes evidence filtered category=pods namespace=payments" in (
+        joined
+    )
+    assert "skipped=1" in joined
+    assert "error_type=TimeoutError" in joined
+
+    for forbidden in (
+        "metrics-secret-canary",
+        "log-400-canary",
+        "log-404-canary",
+        "timeout-host-canary",
+        "worker-1",
+        "sidecar",
+        "foreign-pod",
+        "secret-ns",
+    ):
+        assert forbidden not in joined

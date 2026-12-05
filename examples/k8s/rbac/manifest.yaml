@@ -2,7 +2,7 @@
 #
 # Apply only to target clusters/namespaces you want RCAnnon to inspect.
 # Keep Secrets, pods/exec, pods/proxy, nodes/proxy, and write verbs excluded.
-# Applied automatically for the local Kind lab by examples/k8s/bootstrap.sh.
+# Apply during the local Kind lab setup described in examples/k8s/README.md.
 ---
 apiVersion: v1
 kind: ServiceAccount

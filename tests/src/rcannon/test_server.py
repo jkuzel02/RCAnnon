@@ -863,3 +863,562 @@ def test_uvicorn_default_logging_shows_rcannon_info_without_duplicates(
     ) == 1, result.stderr
     assert "tok-test" not in result.stderr
     assert "/api/health" not in result.stderr
+
+
+def test_logging_startup_and_shutdown_failures_sanitized(
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret_canary = "startup-secret-canary-555"
+    monkeypatch.setenv("RCANNON_API_TOKEN", f"bad token {secret_canary}")
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with pytest.raises(ValueError, match="RCANNON_API_TOKEN"):
+            create_app()
+
+    records = [r for r in caplog.records if r.name == "rcannon.server"]
+    assert any(
+        r.levelno == logging.ERROR
+        and (
+            "RCAnnon service startup failed stage=settings "
+            "error_type=ValueError"
+        ) in r.getMessage()
+        for r in records
+    )
+    assert secret_canary not in "\n".join(r.getMessage() for r in records)
+
+    # Shutdown failure when closing owned client is logged safely.
+    caplog.clear()
+    close_canary = "shutdown-secret-canary-555"
+
+    async def _boom_close(self: RCAnnonService) -> None:
+        raise RuntimeError(close_canary)
+
+    monkeypatch.setattr(RCAnnonService, "close", _boom_close)
+    app_owned = create_app(_settings())
+
+    async def _enter_and_exit() -> None:
+        async with app_owned.router.lifespan_context(app_owned):
+            pass
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with pytest.raises(RuntimeError):
+            asyncio.run(_enter_and_exit())
+
+    shutdown_records = [
+        r for r in caplog.records if r.name == "rcannon.server"
+    ]
+    for record in shutdown_records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in shutdown_records)
+    assert "api_token_configured=True" in joined
+    assert "openai_api_key_configured=True" in joined
+    assert (
+        "RCAnnon service shutdown failed stage=service_close "
+        "error_type=RuntimeError"
+    ) in joined
+    assert close_canary not in joined
+
+    # Startup lifespan failure is logged safely without leaking text.
+    caplog.clear()
+    lifespan_canary = "lifespan-start-secret-canary-555"
+
+    class _FailingMcpApp:
+        def lifespan(self, _app: Any):
+            from contextlib import asynccontextmanager
+
+            @asynccontextmanager
+            async def _cm():
+                raise RuntimeError(lifespan_canary)
+                yield
+
+            return _cm()
+
+    class _FailingMcp:
+        def http_app(self, **_kwargs: Any) -> Any:
+            return _FailingMcpApp()
+
+    monkeypatch.setattr(
+        "rcannon.server._build_mcp", lambda _svc: _FailingMcp()
+    )
+    failing_mcp_app = create_app(_settings(enable_local_mcp=True))
+
+    async def _enter_failing() -> None:
+        async with failing_mcp_app.router.lifespan_context(failing_mcp_app):
+            pass
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with pytest.raises(RuntimeError):
+            asyncio.run(_enter_failing())
+
+    lifespan_records = [
+        r for r in caplog.records if r.name == "rcannon.server"
+    ]
+    for record in lifespan_records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    lifespan_joined = "\n".join(r.getMessage() for r in lifespan_records)
+    assert (
+        "RCAnnon service startup failed stage=lifespan "
+        "error_type=RuntimeError"
+    ) in lifespan_joined
+    assert lifespan_canary not in lifespan_joined
+
+
+def test_logging_rest_analyze_start_and_unexpected_500_sanitized(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    crash_canary = "rest-crash-secret-canary-888"
+
+    class _ExplodingAnalysis(_StubAnalysisService):
+        async def analyze(
+            self,
+            context: IncidentContext,
+            workflow: Workflow | str | None = None,
+        ) -> str | RCAReport:
+            raise RuntimeError(crash_canary)
+
+    settings = _settings()
+    ok_service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    ok_app = create_app(settings, service=ok_service)
+
+    boom_service = RCAnnonService(
+        settings,
+        analysis_service=_ExplodingAnalysis(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    boom_app = create_app(settings, service=boom_service)
+
+    no_tok_app = create_app(_settings(token=None))
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with TestClient(ok_app) as client:
+            resp = client.post(
+                "/api/analyze",
+                headers=_auth_headers(),
+                json={"namespace": "demo", "incident": "Pod failing"},
+            )
+            assert resp.status_code == 200
+
+        with TestClient(boom_app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/api/analyze",
+                headers=_auth_headers(),
+                json={"namespace": "demo", "incident": "Pod failing"},
+            )
+            assert resp.status_code == 500
+            assert resp.json() == {"detail": "Internal server error."}
+            assert crash_canary not in resp.text
+
+        with TestClient(no_tok_app) as client:
+            assert (
+                client.get("/api/health", headers=_auth_headers()).status_code
+                == 503
+            )
+
+    rcannon_records = [
+        r for r in caplog.records if r.name.startswith("rcannon")
+    ]
+    for record in rcannon_records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in rcannon_records)
+
+    assert "REST analyze started workflow=optimal" in joined
+    assert "Evidence collection started namespace=demo criteria=5" in joined
+    assert (
+        "REST request failed path=/api/analyze status=500 "
+        "reason=unexpected_error error_type=RuntimeError"
+    ) in joined
+    assert "Configuration check failed reason=api_token_not_configured" in (
+        joined
+    )
+    assert crash_canary not in joined
+
+
+def test_unexpected_errors_consumed_at_asgi_boundary_without_escape(
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    rest_canary = "asgi-rest-secret-canary-901"
+    ui_index_canary = "asgi-ui-index-secret-canary-902"
+    ui_analyze_canary = "asgi-ui-analyze-secret-canary-903"
+    mcp_canary = "asgi-mcp-secret-canary-904"
+
+    class _ExplodingAnalysis(_StubAnalysisService):
+        async def analyze(
+            self,
+            context: IncidentContext,
+            workflow: Workflow | str | None = None,
+        ) -> str | RCAReport:
+            raise RuntimeError(rest_canary)
+
+    settings = _settings()
+    rest_service = RCAnnonService(
+        settings,
+        analysis_service=_ExplodingAnalysis(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    rest_app = create_app(settings, service=rest_service)
+
+    async def _call_asgi(
+        app: Any,
+        *,
+        method: str,
+        path: str,
+        headers: list[tuple[bytes, bytes]],
+        body: bytes = b"",
+    ) -> tuple[int, dict[bytes, bytes], bytes]:
+        sent_body = False
+        status_code = 0
+        resp_headers: dict[bytes, bytes] = {}
+        chunks: list[bytes] = []
+
+        async def _receive() -> dict[str, Any]:
+            nonlocal sent_body
+            if not sent_body:
+                sent_body = True
+                return {
+                    "type": "http.request",
+                    "body": body,
+                    "more_body": False,
+                }
+            return {"type": "http.disconnect"}
+
+        async def _send(message: dict[str, Any]) -> None:
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message["status"]
+                for k, v in message.get("headers", ()):
+                    resp_headers[k.lower()] = v
+            elif message["type"] == "http.response.body":
+                chunks.append(message.get("body", b""))
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": method,
+            "scheme": "http",
+            "path": path,
+            "raw_path": path.encode("ascii"),
+            "query_string": b"",
+            "headers": headers,
+            "client": ("127.0.0.1", 12345),
+            "server": ("127.0.0.1", 8000),
+        }
+        await app(scope, _receive, _send)
+        return status_code, resp_headers, b"".join(chunks)
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        # Direct ASGI call must consume the error rather than reraising.
+        status, _, body_bytes = asyncio.run(
+            _call_asgi(
+                rest_app,
+                method="POST",
+                path="/api/analyze",
+                headers=[
+                    (b"host", b"127.0.0.1:8000"),
+                    (b"authorization", b"Bearer test-secret-token"),
+                    (b"content-type", b"application/json"),
+                ],
+                body=b'{"namespace":"demo","incident":"Pod failing"}',
+            )
+        )
+        assert status == 500
+        assert json.loads(body_bytes) == {"detail": "Internal server error."}
+        assert rest_canary not in body_bytes.decode("utf-8")
+
+        # Default TestClient (raise_server_exceptions=True) succeeds
+        # with the sanitized 500 response instead of raising raw error.
+        with TestClient(rest_app) as client:
+            resp = client.post(
+                "/api/analyze",
+                headers=_auth_headers(),
+                json={"namespace": "demo", "incident": "Pod failing"},
+            )
+            assert resp.status_code == 500
+            assert resp.json() == {"detail": "Internal server error."}
+            assert rest_canary not in resp.text
+
+        # UI GET / unexpected error is consumed at ASGI boundary.
+        def _boom_render(**_kwargs: Any) -> str:
+            raise RuntimeError(ui_index_canary)
+
+        monkeypatch.setattr("rcannon.server.render_ui_page", _boom_render)
+        ui_index_app = create_app(settings)
+        status, resp_headers, body_bytes = asyncio.run(
+            _call_asgi(
+                ui_index_app,
+                method="GET",
+                path="/",
+                headers=[(b"host", b"127.0.0.1:8000")],
+            )
+        )
+        assert status == 500
+        assert json.loads(body_bytes) == {"detail": "Internal server error."}
+        assert resp_headers.get(b"cache-control") == b"no-store"
+        assert resp_headers.get(b"x-content-type-options") == b"nosniff"
+        assert ui_index_canary not in body_bytes.decode("utf-8")
+
+        # UI POST /ui/analyze direct handler crash is consumed cleanly.
+        class _BrokenWorkflowService(RCAnnonService):
+            def get_default_workflow(self) -> Workflow:
+                raise RuntimeError(ui_analyze_canary)
+
+        ui_boom_service = _BrokenWorkflowService(
+            settings,
+            analysis_service=_StubAnalysisService(),
+            collector=_fake_collector_factory(),
+            k8s_client_factory=_fake_k8s_factory(),
+        )
+        ui_boom_app = create_app(settings, service=ui_boom_service)
+        status, resp_headers, body_bytes = asyncio.run(
+            _call_asgi(
+                ui_boom_app,
+                method="POST",
+                path="/ui/analyze",
+                headers=[
+                    (b"host", b"127.0.0.1:8000"),
+                    (b"origin", b"http://127.0.0.1:8000"),
+                    (b"sec-fetch-site", b"same-origin"),
+                    (b"content-type", b"application/json"),
+                ],
+                body=b'{"namespace":"demo","incident":"Pod failing"}',
+            )
+        )
+        assert status == 500
+        assert json.loads(body_bytes) == {"detail": "Internal server error."}
+        assert resp_headers.get(b"cache-control") == b"no-store"
+        assert resp_headers.get(b"x-content-type-options") == b"nosniff"
+        assert ui_analyze_canary not in body_bytes.decode("utf-8")
+
+        # Local MCP unexpected crash is consumed without escaping ASGI.
+        class _BoomMcpApp:
+            async def __call__(
+                self, scope: Any, receive: Any, send: Any
+            ) -> None:
+                raise RuntimeError(mcp_canary)
+
+        class _BoomMcp:
+            def http_app(self, **_kwargs: Any) -> Any:
+                return _BoomMcpApp()
+
+        monkeypatch.setattr(
+            "rcannon.server._build_mcp", lambda _svc: _BoomMcp()
+        )
+        mcp_boom_app = create_app(_settings(enable_local_mcp=True))
+        status, _, body_bytes = asyncio.run(
+            _call_asgi(
+                mcp_boom_app,
+                method="POST",
+                path="/mcp",
+                headers=[(b"host", b"127.0.0.1:8000")],
+            )
+        )
+        assert status == 500
+        assert json.loads(body_bytes) == {"detail": "Internal server error."}
+        assert mcp_canary not in body_bytes.decode("utf-8")
+
+    records = [r for r in caplog.records if r.name.startswith("rcannon")]
+    for record in records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in records)
+    for canary in (
+        rest_canary,
+        ui_index_canary,
+        ui_analyze_canary,
+        mcp_canary,
+    ):
+        assert canary not in joined
+    assert (
+        "REST request failed path=/api/analyze status=500 "
+        "reason=unexpected_error error_type=RuntimeError"
+    ) in joined
+    assert (
+        "Browser UI request failed path=/ status=500 "
+        "reason=unexpected_error error_type=RuntimeError duration_ms="
+    ) in joined
+    assert (
+        "Browser UI request failed path=/ui/analyze status=500 "
+        "reason=unexpected_error error_type=RuntimeError duration_ms="
+    ) in joined
+    assert (
+        "Local MCP request failed reason=unexpected_error "
+        "error_type=RuntimeError"
+    ) in joined
+    assert "REST request failed path=/mcp" not in joined
+
+
+def test_lifecycle_exceptions_do_not_leak_raw_errors_to_uvicorn(
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from contextlib import asynccontextmanager
+    import traceback
+
+    # 1. Unexpected non-ValueError in stage=settings is sanitized, while
+    # safe Settings ValueError messages remain intact.
+    bad_val_canary = "settings-value-secret-canary"
+    monkeypatch.setenv("RCANNON_API_TOKEN", f"invalid {bad_val_canary}")
+    with pytest.raises(ValueError, match="RCANNON_API_TOKEN") as val_exc:
+        create_app()
+    assert bad_val_canary not in str(val_exc.value)
+
+    settings_canary = "settings-unexpected-secret-canary"
+    monkeypatch.setattr(
+        Settings,
+        "from_env",
+        classmethod(
+            lambda cls: (_ for _ in ()).throw(RuntimeError(settings_canary))
+        ),
+    )
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with pytest.raises(RuntimeError) as settings_exc:
+            create_app()
+        tb_text = "".join(
+            traceback.format_exception(settings_exc.value)
+        )
+    assert settings_canary not in str(settings_exc.value)
+    assert settings_canary not in tb_text
+
+    # 2. Initialization failure is sanitized without leaking raw error.
+    caplog.clear()
+    init_canary = "init-secret-canary"
+
+    def _boom_mcp(_svc: Any) -> Any:
+        raise RuntimeError(init_canary)
+
+    monkeypatch.setattr("rcannon.server._build_mcp", _boom_mcp)
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with pytest.raises(RuntimeError) as init_exc:
+            create_app(_settings(enable_local_mcp=True))
+        init_tb = "".join(traceback.format_exception(init_exc.value))
+    assert init_canary not in str(init_exc.value)
+    assert init_canary not in init_tb
+    assert any(
+        "RCAnnon service startup failed stage=initialization "
+        "error_type=RuntimeError" in r.getMessage()
+        for r in caplog.records
+        if r.name == "rcannon.server"
+    )
+
+    # 3. Lifespan startup failure sends sanitized ASGI failure message.
+    caplog.clear()
+    lifespan_start_canary = "lifespan-startup-raw-secret-canary"
+
+    class _FailStartMcpApp:
+        def lifespan(self, _app: Any):
+            @asynccontextmanager
+            async def _cm():
+                raise RuntimeError(lifespan_start_canary)
+                yield
+
+            return _cm()
+
+    class _FailStartMcp:
+        def http_app(self, **_kwargs: Any) -> Any:
+            return _FailStartMcpApp()
+
+    monkeypatch.setattr(
+        "rcannon.server._build_mcp", lambda _svc: _FailStartMcp()
+    )
+    start_fail_app = create_app(_settings(enable_local_mcp=True))
+    start_events: list[dict[str, Any]] = []
+
+    async def _run_start_fail() -> None:
+        async def _receive() -> dict[str, Any]:
+            return {"type": "lifespan.startup"}
+
+        async def _send(msg: dict[str, Any]) -> None:
+            start_events.append(msg)
+
+        await start_fail_app(
+            {"type": "lifespan", "asgi": {"version": "3.0"}, "state": {}},
+            _receive,
+            _send,
+        )
+
+    with pytest.raises(RuntimeError) as start_exc:
+        asyncio.run(_run_start_fail())
+    start_tb = "".join(traceback.format_exception(start_exc.value))
+    assert any(
+        e.get("type") == "lifespan.startup.failed" for e in start_events
+    )
+    assert lifespan_start_canary not in str(start_exc.value)
+    assert lifespan_start_canary not in start_tb
+    for event in start_events:
+        assert lifespan_start_canary not in str(event.get("message", ""))
+
+    # 4. Lifespan shutdown failure (service_close & stack) sanitized.
+    close_canary = "lifespan-close-raw-secret-canary"
+    mcp_close_canary = "lifespan-mcp-close-raw-secret-canary"
+
+    class _FailExitMcpApp:
+        def lifespan(self, _app: Any):
+            @asynccontextmanager
+            async def _cm():
+                try:
+                    yield
+                finally:
+                    raise RuntimeError(mcp_close_canary)
+
+            return _cm()
+
+    class _FailExitMcp:
+        def http_app(self, **_kwargs: Any) -> Any:
+            return _FailExitMcpApp()
+
+    async def _boom_close(self: RCAnnonService) -> None:
+        raise RuntimeError(close_canary)
+
+    monkeypatch.setattr(RCAnnonService, "close", _boom_close)
+    monkeypatch.setattr(
+        "rcannon.server._build_mcp", lambda _svc: _FailExitMcp()
+    )
+    close_fail_app = create_app(_settings(enable_local_mcp=True))
+    close_events: list[dict[str, Any]] = []
+
+    async def _run_close_fail() -> None:
+        nonlocal close_events
+        incoming = iter(
+            [
+                {"type": "lifespan.startup"},
+                {"type": "lifespan.shutdown"},
+            ]
+        )
+
+        async def _receive() -> dict[str, Any]:
+            return next(incoming)
+
+        async def _send(msg: dict[str, Any]) -> None:
+            close_events.append(msg)
+
+        await close_fail_app(
+            {"type": "lifespan", "asgi": {"version": "3.0"}, "state": {}},
+            _receive,
+            _send,
+        )
+
+    with pytest.raises(RuntimeError) as close_exc:
+        asyncio.run(_run_close_fail())
+    close_tb = "".join(traceback.format_exception(close_exc.value))
+    assert any(
+        e.get("type") == "lifespan.shutdown.failed" for e in close_events
+    )
+    for secret in (close_canary, mcp_close_canary):
+        assert secret not in str(close_exc.value)
+        assert secret not in close_tb
+        for event in close_events:
+            assert secret not in str(event.get("message", ""))

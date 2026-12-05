@@ -8,23 +8,23 @@ This directory provisions a minimal local Kubernetes cluster (`kind-local`) for 
 - `kind`
 - `kubectl`
 
-## Bootstrap
+## Create the lab
+
+From the repository root, create the bare single-node `kind` cluster (`examples/k8s/kind/local.yaml`, without Flux CD, Helm, ingress, or a monitoring stack), install `metrics-server`, create the `rcannon-system` and `demo` namespaces, and apply the read-only RBAC manifest:
 
 ```sh
-bash examples/k8s/bootstrap.sh
+kind create cluster --config examples/k8s/kind/local.yaml
+kubectl --context kind-local apply -k examples/k8s/metrics-server/
+kubectl --context kind-local create namespace rcannon-system
+kubectl --context kind-local create namespace demo
+kubectl --context kind-local apply -f examples/k8s/rbac/manifest.yaml
 ```
-
-The script:
-
-1. Creates a bare single-node `kind` cluster (`kind/local.yaml`, no Flux CD, Helm, ingress, or monitoring stack).
-2. Applies `metrics-server/kustomization.yaml` so `metrics.k8s.io` is available for pod and node metrics.
-3. Creates the `rcannon-system` and `demo` namespaces and applies read-only RBAC (`rbac/manifest.yaml`).
 
 The cluster is then available through the `kind-local` kubectl context.
 
 ## Dedicated Read-Only Kubeconfig (`kind-local`)
 
-`bootstrap.sh` already creates the `rcannon-system/rcannon-collector` ServiceAccount and binds it to read-only RBAC in the `demo` namespace. To issue a dedicated `chmod 0600` kubeconfig for that ServiceAccount without copying an admin kubeconfig or printing the token:
+The read-only RBAC manifest (`examples/k8s/rbac/manifest.yaml`) creates the `rcannon-system/rcannon-collector` ServiceAccount and binds it to read-only RBAC in the `demo` namespace. To issue a dedicated `chmod 0600` kubeconfig for that ServiceAccount without copying an admin kubeconfig or printing the token:
 
 ```sh
 KUBECONFIG_OUT="${HOME}/.kube/rcannon-kind-local.kubeconfig"

@@ -113,6 +113,24 @@ def _error_reason(exc: Exception) -> str:
     return "unexpected_error"
 
 
+def _ui_status_reason(status_code: int) -> str:
+    if status_code == 400:
+        return "invalid_input"
+    if status_code == 401:
+        return "unauthorized"
+    if status_code == 403:
+        return "namespace_denied"
+    if status_code == 422:
+        return "validation_failed"
+    if status_code == 502:
+        return "upstream_error"
+    if status_code == 503:
+        return "configuration_error"
+    if status_code >= 500:
+        return "unexpected_error"
+    return "client_error"
+
+
 class AnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -136,7 +154,7 @@ class AnalyzeResponse(BaseModel):
 class UIAnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    namespace: NonBlankText
+    namespace: str
     incident: NonBlankText
     workflow: Workflow | None = None
 
@@ -358,7 +376,92 @@ class _LocalMCPGuardMiddleware:
             await response(scope, receive, send)
             return
 
-        await self._app(scope, receive, send)
+        response_started = False
+
+        async def _send(message: dict[str, Any]) -> None:
+            nonlocal response_started
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self._app(scope, receive, _send)
+        except Exception as exc:
+            logger.error(
+                "Local MCP request failed reason=unexpected_error "
+                "error_type=%s",
+                type(exc).__name__,
+            )
+            if not response_started:
+                response = JSONResponse(
+                    status_code=500,
+                    content={"detail": "Internal server error."},
+                )
+                await response(scope, receive, send)
+
+
+class _UnexpectedErrorMiddleware:
+    """Consume unexpected HTTP errors with sanitized 500 responses."""
+
+    def __init__(self, app: Any) -> None:
+        self._app = app
+
+    async def __call__(
+        self, scope: dict[str, Any], receive: Any, send: Any
+    ) -> None:
+        if scope.get("type") != "http":
+            await self._app(scope, receive, send)
+            return
+
+        response_started = False
+
+        async def _send(message: dict[str, Any]) -> None:
+            nonlocal response_started
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self._app(scope, receive, _send)
+        except Exception as exc:
+            request = Request(scope)
+            path = _route_path(request)
+            if path == "/" or path.startswith("/ui/"):
+                ui_started = getattr(request.state, "ui_started", None)
+                if isinstance(ui_started, float):
+                    logger.error(
+                        "Browser UI request failed path=%s status=500 "
+                        "reason=unexpected_error error_type=%s "
+                        "duration_ms=%.1f",
+                        path,
+                        type(exc).__name__,
+                        _duration_ms(ui_started),
+                    )
+                else:
+                    logger.error(
+                        "Browser UI request failed path=%s status=500 "
+                        "reason=unexpected_error error_type=%s",
+                        path,
+                        type(exc).__name__,
+                    )
+                response = JSONResponse(
+                    status_code=500,
+                    content={"detail": "Internal server error."},
+                    headers=_UI_JSON_HEADERS,
+                )
+            else:
+                logger.error(
+                    "REST request failed path=%s status=500 "
+                    "reason=unexpected_error error_type=%s",
+                    path,
+                    type(exc).__name__,
+                )
+                response = JSONResponse(
+                    status_code=500,
+                    content={"detail": "Internal server error."},
+                )
+            if not response_started:
+                await response(scope, receive, send)
 
 
 def _build_mcp(service: RCAnnonService) -> FastMCP:
@@ -372,6 +475,7 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
     ) -> dict[str, Any]:
         """Analyze a Kubernetes incident in an allowlisted namespace."""
         started = time.perf_counter()
+        logger.info("MCP tool started tool=analyze_incident")
         try:
             selected, report = await service.analyze(
                 namespace=namespace,
@@ -435,6 +539,7 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
     async def collect_evidence(namespace: str) -> dict[str, Any]:
         """Collect redacted evidence for an allowlisted namespace."""
         started = time.perf_counter()
+        logger.info("MCP tool started tool=collect_evidence")
         try:
             snapshot = await service.collect_evidence(namespace)
         except (
@@ -492,40 +597,118 @@ def create_app(
 ) -> FastAPI:
     """Create the RCAnnon ASGI application."""
     _configure_logging()
-    resolved_settings = Settings.from_env() if settings is None else settings
-    owns_service = service is None
-    shared_service = (
-        RCAnnonService(resolved_settings) if service is None else service
-    )
+    if settings is None:
+        try:
+            resolved_settings = Settings.from_env()
+        except ValueError:
+            logger.error(
+                "RCAnnon service startup failed stage=settings "
+                "error_type=ValueError"
+            )
+            raise
+        except Exception as exc:
+            logger.error(
+                "RCAnnon service startup failed stage=settings error_type=%s",
+                type(exc).__name__,
+            )
+            raise RuntimeError(
+                "RCAnnon service settings failed to load."
+            ) from None
+    else:
+        resolved_settings = settings
 
-    mcp_app: Any | None = None
-    if resolved_settings.enable_local_mcp:
-        mcp = _build_mcp(shared_service)
-        mcp_app = mcp.http_app(path="/mcp", stateless_http=True)
+    owns_service = service is None
+    try:
+        shared_service = (
+            RCAnnonService(resolved_settings) if service is None else service
+        )
+        mcp_app: Any | None = None
+        if resolved_settings.enable_local_mcp:
+            mcp = _build_mcp(shared_service)
+            mcp_app = mcp.http_app(path="/mcp", stateless_http=True)
+    except ConfigurationError as exc:
+        logger.error(
+            "RCAnnon service startup failed stage=initialization "
+            "error_type=%s",
+            type(exc).__name__,
+        )
+        raise ConfigurationError(str(exc)) from None
+    except Exception as exc:
+        logger.error(
+            "RCAnnon service startup failed stage=initialization "
+            "error_type=%s",
+            type(exc).__name__,
+        )
+        raise RuntimeError(
+            "RCAnnon service initialization failed."
+        ) from None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        async with AsyncExitStack() as stack:
+        stack = AsyncExitStack()
+        try:
             if mcp_app is not None:
                 await stack.enter_async_context(mcp_app.lifespan(app))
+        except Exception as exc:
+            logger.error(
+                "RCAnnon service startup failed stage=lifespan error_type=%s",
+                type(exc).__name__,
+            )
             try:
-                logger.info(
-                    "RCAnnon service started default_workflow=%s "
-                    "local_mcp_enabled=%s remote_ui_allowed=%s "
-                    "ui_loopback_publish=%s "
-                    "allowed_namespaces=%d kubeconfig_configured=%s",
-                    shared_service.get_default_workflow().value,
-                    resolved_settings.enable_local_mcp,
-                    resolved_settings.allow_remote_ui,
-                    resolved_settings.ui_loopback_publish,
-                    len(resolved_settings.allowed_namespaces),
-                    resolved_settings.rca_kubeconfig_file is not None,
+                await stack.aclose()
+            except Exception as close_exc:
+                logger.error(
+                    "RCAnnon service shutdown failed stage=lifespan "
+                    "error_type=%s",
+                    type(close_exc).__name__,
                 )
-                yield
-            finally:
-                if owns_service:
+            if isinstance(exc, ConfigurationError):
+                raise ConfigurationError(str(exc)) from None
+            raise RuntimeError("RCAnnon service startup failed.") from None
+
+        logger.info(
+            "RCAnnon service started default_workflow=%s "
+            "local_mcp_enabled=%s remote_ui_allowed=%s "
+            "ui_loopback_publish=%s allowed_namespaces=%d "
+            "kubeconfig_configured=%s api_token_configured=%s "
+            "openai_api_key_configured=%s",
+            shared_service.get_default_workflow().value,
+            resolved_settings.enable_local_mcp,
+            resolved_settings.allow_remote_ui,
+            resolved_settings.ui_loopback_publish,
+            len(resolved_settings.allowed_namespaces),
+            resolved_settings.rca_kubeconfig_file is not None,
+            bool(resolved_settings.rcannon_api_token),
+            bool(resolved_settings.openai_api_key),
+        )
+        try:
+            yield
+        finally:
+            shutdown_failed = False
+            if owns_service:
+                try:
                     await shared_service.close()
-                logger.info("RCAnnon service stopped")
+                except Exception as exc:
+                    shutdown_failed = True
+                    logger.error(
+                        "RCAnnon service shutdown failed "
+                        "stage=service_close error_type=%s",
+                        type(exc).__name__,
+                    )
+            try:
+                await stack.aclose()
+            except Exception as exc:
+                shutdown_failed = True
+                logger.error(
+                    "RCAnnon service shutdown failed stage=lifespan "
+                    "error_type=%s",
+                    type(exc).__name__,
+                )
+            if shutdown_failed:
+                raise RuntimeError(
+                    "RCAnnon service shutdown failed."
+                ) from None
+            logger.info("RCAnnon service stopped")
 
     app = FastAPI(
         title="RCAnnon",
@@ -534,12 +717,16 @@ def create_app(
         openapi_url=None,
         lifespan=lifespan,
     )
+    app.add_middleware(_UnexpectedErrorMiddleware)
 
     def require_bearer_auth(
         authorization: Annotated[str | None, Header()] = None,
     ) -> None:
         expected = resolved_settings.rcannon_api_token
         if not expected:
+            logger.error(
+                "Configuration check failed reason=api_token_not_configured"
+            )
             raise ConfigurationError("RCANNON_API_TOKEN is not configured.")
         if not authorization:
             raise UnauthorizedError("Unauthorized.")
@@ -642,8 +829,29 @@ def create_app(
             headers=_UI_JSON_HEADERS,
         )
 
+    def _log_ui_rejection(
+        request: Request, reason: str, started: float | None = None
+    ) -> None:
+        if started is None:
+            logger.warning(
+                "Browser UI request rejected path=%s status=403 reason=%s",
+                _route_path(request),
+                reason,
+            )
+        else:
+            logger.warning(
+                "Browser UI request rejected path=%s status=403 reason=%s "
+                "duration_ms=%.1f",
+                _route_path(request),
+                reason,
+                _duration_ms(started),
+            )
+
     def require_ui_access(
-        request: Request, *, require_same_origin: bool
+        request: Request,
+        *,
+        require_same_origin: bool,
+        started: float | None = None,
     ) -> None:
         allow_remote = resolved_settings.allow_remote_ui
         allow_bridge = resolved_settings.ui_loopback_publish
@@ -654,11 +862,7 @@ def create_app(
             or (allow_bridge and _is_bridge_client(client))
         )
         if not client_allowed:
-            logger.warning(
-                "Browser UI request rejected path=%s status=403 "
-                "reason=non_loopback_client",
-                _route_path(request),
-            )
+            _log_ui_rejection(request, "non_loopback_client", started)
             raise UIForbiddenError(
                 "Browser UI access is restricted to localhost."
             )
@@ -670,22 +874,14 @@ def create_app(
         if parsed_host is None or (
             not allow_remote and parsed_host[0] not in _LOCAL_HOSTS
         ):
-            logger.warning(
-                "Browser UI request rejected path=%s status=403 "
-                "reason=invalid_host",
-                _route_path(request),
-            )
+            _log_ui_rejection(request, "invalid_host", started)
             raise UIForbiddenError(
                 "Browser UI request has an invalid Host header."
             )
 
         origins = request.headers.getlist("origin")
         if len(origins) > 1:
-            logger.warning(
-                "Browser UI request rejected path=%s status=403 "
-                "reason=invalid_origin",
-                _route_path(request),
-            )
+            _log_ui_rejection(request, "invalid_origin", started)
             raise UIForbiddenError(
                 "Cross-origin browser UI request rejected."
             )
@@ -697,11 +893,7 @@ def create_app(
                 request_scheme=request.url.scheme,
                 allow_remote_ui=allow_remote,
             ):
-                logger.warning(
-                    "Browser UI request rejected path=%s status=403 "
-                    "reason=invalid_origin",
-                    _route_path(request),
-                )
+                _log_ui_rejection(request, "invalid_origin", started)
                 raise UIForbiddenError(
                     "Cross-origin browser UI request rejected."
                 )
@@ -710,11 +902,7 @@ def create_app(
                 len(fetch_sites) == 1
                 and fetch_sites[0].strip().lower() != "same-origin"
             ):
-                logger.warning(
-                    "Browser UI request rejected path=%s status=403 "
-                    "reason=invalid_fetch_site",
-                    _route_path(request),
-                )
+                _log_ui_rejection(request, "invalid_fetch_site", started)
                 raise UIForbiddenError(
                     "Cross-origin browser UI request rejected."
                 )
@@ -724,18 +912,18 @@ def create_app(
             request_scheme=request.url.scheme,
             allow_remote_ui=allow_remote,
         ):
-            logger.warning(
-                "Browser UI request rejected path=%s status=403 "
-                "reason=invalid_origin",
-                _route_path(request),
-            )
+            _log_ui_rejection(request, "invalid_origin", started)
             raise UIForbiddenError(
                 "Cross-origin browser UI request rejected."
             )
 
     @app.get("/", include_in_schema=False)
     async def ui_index(request: Request) -> HTMLResponse:
-        require_ui_access(request, require_same_origin=False)
+        started = time.perf_counter()
+        request.state.ui_started = started
+        require_ui_access(
+            request, require_same_origin=False, started=started
+        )
         document = render_ui_page(
             allowed_namespaces=resolved_settings.allowed_namespaces,
             workflows=shared_service.list_workflows(),
@@ -752,7 +940,11 @@ def create_app(
 
     @app.get("/ui/styles.css", include_in_schema=False)
     async def ui_styles(request: Request) -> Response:
-        require_ui_access(request, require_same_origin=False)
+        started = time.perf_counter()
+        request.state.ui_started = started
+        require_ui_access(
+            request, require_same_origin=False, started=started
+        )
         return Response(
             content=load_ui_asset("styles.css"),
             media_type="text/css; charset=utf-8",
@@ -761,7 +953,11 @@ def create_app(
 
     @app.get("/ui/app.js", include_in_schema=False)
     async def ui_script(request: Request) -> Response:
-        require_ui_access(request, require_same_origin=False)
+        started = time.perf_counter()
+        request.state.ui_started = started
+        require_ui_access(
+            request, require_same_origin=False, started=started
+        )
         return Response(
             content=load_ui_asset("app.js"),
             media_type="text/javascript; charset=utf-8",
@@ -770,13 +966,18 @@ def create_app(
 
     @app.post("/ui/analyze", include_in_schema=False)
     async def ui_analyze(request: Request) -> JSONResponse:
-        require_ui_access(request, require_same_origin=True)
+        started = time.perf_counter()
+        request.state.ui_started = started
+        require_ui_access(
+            request, require_same_origin=True, started=started
+        )
         if not _is_strict_json_content_type(
             request.headers.getlist("content-type")
         ):
             logger.warning(
                 "Browser UI request failed path=/ui/analyze status=415 "
-                "reason=unsupported_media_type"
+                "reason=unsupported_media_type duration_ms=%.1f",
+                _duration_ms(started),
             )
             raise UIMediaTypeError("Content-Type must be application/json.")
 
@@ -786,7 +987,8 @@ def create_app(
         except (UnicodeDecodeError, json.JSONDecodeError):
             logger.warning(
                 "Browser UI request failed path=/ui/analyze status=422 "
-                "reason=validation_failed"
+                "reason=validation_failed duration_ms=%.1f",
+                _duration_ms(started),
             )
             return JSONResponse(
                 status_code=422,
@@ -797,7 +999,8 @@ def create_app(
         if not isinstance(raw_payload, dict):
             logger.warning(
                 "Browser UI request failed path=/ui/analyze status=422 "
-                "reason=validation_failed"
+                "reason=validation_failed duration_ms=%.1f",
+                _duration_ms(started),
             )
             return JSONResponse(
                 status_code=422,
@@ -810,13 +1013,70 @@ def create_app(
         except ValidationError:
             logger.warning(
                 "Browser UI request failed path=/ui/analyze status=422 "
-                "reason=validation_failed"
+                "reason=validation_failed duration_ms=%.1f",
+                _duration_ms(started),
             )
             return JSONResponse(
                 status_code=422,
                 content={"detail": "Invalid request payload."},
                 headers=_UI_JSON_HEADERS,
             )
+
+        requested_workflow = (
+            parsed.workflow.value
+            if parsed.workflow is not None
+            else shared_service.get_default_workflow().value
+        )
+
+        if not parsed.namespace.strip():
+            if resolved_settings.allowed_namespaces:
+                logger.warning(
+                    "Browser UI request failed path=/ui/analyze status=422 "
+                    "reason=validation_failed duration_ms=%.1f",
+                    _duration_ms(started),
+                )
+                return JSONResponse(
+                    status_code=422,
+                    content={"detail": "Invalid request payload."},
+                    headers=_UI_JSON_HEADERS,
+                )
+            logger.info(
+                "Browser UI request started path=/ui/analyze workflow=%s",
+                requested_workflow,
+            )
+            if not resolved_settings.rcannon_api_token:
+                logger.error(
+                    "Configuration check failed "
+                    "reason=api_token_not_configured"
+                )
+                detail = "RCANNON_API_TOKEN is not configured."
+            elif shared_service.is_kubeconfig_missing():
+                logger.error(
+                    "Configuration check failed "
+                    "reason=kubeconfig_not_configured"
+                )
+                detail = "RCA_KUBECONFIG_FILE is not configured."
+            else:
+                logger.error(
+                    "Configuration check failed "
+                    "reason=allowed_namespaces_not_configured"
+                )
+                detail = "RCANNON_ALLOWED_NAMESPACES is not configured."
+            logger.error(
+                "Browser UI request failed path=/ui/analyze status=503 "
+                "reason=configuration_error duration_ms=%.1f",
+                _duration_ms(started),
+            )
+            return JSONResponse(
+                status_code=503,
+                content={"detail": detail},
+                headers=_UI_JSON_HEADERS,
+            )
+
+        logger.info(
+            "Browser UI request started path=/ui/analyze workflow=%s",
+            requested_workflow,
+        )
 
         upstream_payload: dict[str, Any] = {
             "namespace": parsed.namespace,
@@ -835,15 +1095,28 @@ def create_app(
             app=app,
             raise_app_exceptions=False,
         )
-        async with httpx.AsyncClient(
-            transport=transport,
-            base_url=_INTERNAL_API_BASE_URL,
-            follow_redirects=False,
-        ) as internal_client:
-            upstream = await internal_client.post(
-                "/api/analyze",
-                json=upstream_payload,
-                headers=dispatch_headers,
+        try:
+            async with httpx.AsyncClient(
+                transport=transport,
+                base_url=_INTERNAL_API_BASE_URL,
+                follow_redirects=False,
+            ) as internal_client:
+                upstream = await internal_client.post(
+                    "/api/analyze",
+                    json=upstream_payload,
+                    headers=dispatch_headers,
+                )
+        except Exception as exc:
+            logger.error(
+                "Browser UI request failed path=/ui/analyze status=500 "
+                "reason=unexpected_error error_type=%s duration_ms=%.1f",
+                type(exc).__name__,
+                _duration_ms(started),
+            )
+            return JSONResponse(
+                status_code=500,
+                content={"detail": "Internal server error."},
+                headers=_UI_JSON_HEADERS,
             )
 
         try:
@@ -852,6 +1125,36 @@ def create_app(
             response_body = {"detail": "Internal server error."}
         if not isinstance(response_body, dict):
             response_body = {"detail": "Internal server error."}
+
+        if 200 <= upstream.status_code < 300:
+            completed_workflow = (
+                response_body.get("workflow")
+                if isinstance(response_body.get("workflow"), str)
+                else requested_workflow
+            )
+            logger.info(
+                "Browser UI request completed path=/ui/analyze status=%d "
+                "workflow=%s duration_ms=%.1f",
+                upstream.status_code,
+                completed_workflow,
+                _duration_ms(started),
+            )
+        elif 400 <= upstream.status_code < 500:
+            logger.warning(
+                "Browser UI request failed path=/ui/analyze status=%d "
+                "reason=%s duration_ms=%.1f",
+                upstream.status_code,
+                _ui_status_reason(upstream.status_code),
+                _duration_ms(started),
+            )
+        else:
+            logger.error(
+                "Browser UI request failed path=/ui/analyze status=%d "
+                "reason=%s duration_ms=%.1f",
+                upstream.status_code,
+                _ui_status_reason(upstream.status_code),
+                _duration_ms(started),
+            )
 
         return JSONResponse(
             status_code=upstream.status_code,
@@ -892,6 +1195,12 @@ def create_app(
         response_model=AnalyzeResponse,
     )
     async def analyze(body: AnalyzeRequest) -> AnalyzeResponse:
+        requested_workflow = (
+            body.workflow.value
+            if body.workflow is not None
+            else shared_service.get_default_workflow().value
+        )
+        logger.info("REST analyze started workflow=%s", requested_workflow)
         started = time.perf_counter()
         selected, report = await shared_service.analyze(
             namespace=body.namespace,

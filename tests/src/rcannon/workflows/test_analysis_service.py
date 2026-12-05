@@ -344,3 +344,63 @@ def test_workflow_logging_execution_specialist_omission_and_redaction(
         "Traceback",
     ):
         assert forbidden not in joined
+
+
+def test_workflow_logging_partial_mas_and_report_parse_failures(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    reports = _load_agent_reports()
+    malformed_canary = "malformed-model-canary-321"
+
+    async def handler(kwargs):
+        system_prompt = kwargs["messages"][0]["content"]
+        if "You are the Kubernetes Configuration Specialist" in system_prompt:
+            return "{malformed", "stop"
+        if "You are the Kubernetes Networking Specialist" in system_prompt:
+            return json.dumps(reports["networking"]), "stop"
+        if "You are the Kubernetes Events Specialist" in system_prompt:
+            return json.dumps(reports["events"]), "stop"
+        if "You are the Kubernetes Telemetry Specialist" in system_prompt:
+            return json.dumps(reports["telemetry"]), "stop"
+        if "Report Synthesizer" in system_prompt:
+            return _valid_rca_payload("Partial MAS result"), "stop"
+        return json.dumps({"cause": malformed_canary}), "stop"
+
+    service = AnalysisService(_settings(), client=FakeOpenAIClient(handler))
+    incident = _load_incident()
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        result = asyncio.run(service.analyze(incident, workflow=Workflow.MAS))
+        assert isinstance(result, RCAReport)
+
+        with pytest.raises(WorkflowExecutionError):
+            asyncio.run(service.analyze(incident, workflow=Workflow.OPTIMAL))
+
+    async def bad_json_handler(kwargs):
+        return f"not-json-{malformed_canary}", "stop"
+
+    bad_json_service = AnalysisService(
+        _settings(), client=FakeOpenAIClient(bad_json_handler)
+    )
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with pytest.raises(WorkflowExecutionError):
+            asyncio.run(
+                bad_json_service.analyze(incident, workflow=Workflow.OPTIMAL)
+            )
+
+    records = [r for r in caplog.records if r.name.startswith("rcannon")]
+    for record in records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in records)
+
+    assert (
+        "MAS synthesizer running with partial specialists included=3 total=4"
+    ) in joined
+    assert (
+        "RCA report validation failed stage=optimal error_count="
+    ) in joined
+    assert "RCA report parse failed stage=optimal reason=invalid_json" in (
+        joined
+    )
+    assert malformed_canary not in joined

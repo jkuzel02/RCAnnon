@@ -443,6 +443,8 @@ def test_mcp_logging_outcomes_guard_rejections_and_redaction(
     joined = "\n".join(r.getMessage() for r in rcannon_records)
 
     assert "Local MCP request rejected status=403" in joined
+    assert "MCP tool started tool=collect_evidence" in joined
+    assert "MCP tool started tool=analyze_incident" in joined
     assert "MCP tool completed tool=list_workflows" in joined
     assert "MCP tool completed tool=collect_evidence" in joined
     assert "MCP tool completed tool=analyze_incident workflow=optimal" in (
