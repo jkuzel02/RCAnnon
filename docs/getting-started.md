@@ -68,4 +68,4 @@ kind delete cluster --name local
 
 `kind delete cluster --name local` deletes the entire `local` test cluster. Remove only `$HOME/.kube/rcannon-kind-local.kubeconfig` (and `.env` if created for this test), and leave your normal kubeconfig alone.
 
-See [REST API, Browser UI, and Local MCP Reference](api.md) for endpoints and error codes, and [Container Image and Compose Deployment](container-image.md) for full settings, Kind/MCP overlays, and troubleshooting.
+See [Using RCAnnon](usage.md) for the Browser UI walkthrough, REST API `curl` examples, and local MCP coding-agent guides, and [Container Image and Compose Deployment](container-image.md) for full settings, Kind/MCP overlays, and troubleshooting.

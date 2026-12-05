@@ -304,4 +304,4 @@ def test_getting_started_mentions_browser_ui_and_kubeconfig() -> None:
     assert "kubeconfig" in doc.lower()
     assert "incident" in doc.lower()
     assert "(container-image.md)" in doc
-    assert "(api.md)" in doc
+    assert "(usage.md)" in doc

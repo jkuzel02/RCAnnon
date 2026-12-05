@@ -1769,12 +1769,12 @@ def test_docs_cover_model_id_verification_and_compose_recreate() -> None:
     container_doc = (repo_root / "docs/container-image.md").read_text(
         encoding="utf-8"
     )
-    api_doc = (repo_root / "docs/api.md").read_text(encoding="utf-8")
+    usage_doc = (repo_root / "docs/usage.md").read_text(encoding="utf-8")
     plain_container_doc = container_doc.replace("`", "")
     troubleshooting = container_doc.split("## Troubleshooting", maxsplit=1)[1]
 
-    assert "invalid_model" in api_doc
-    assert "502" in api_doc
+    assert "invalid_model" in usage_doc
+    assert "502" in usage_doc
     assert "OPENAI_MODEL" in container_doc
     assert "/models" in container_doc
     assert "docker compose restart" in container_doc
@@ -1784,6 +1784,66 @@ def test_docs_cover_model_id_verification_and_compose_recreate() -> None:
     assert "--force-recreate" not in container_doc
     assert "\n  docker compose up -d\n" not in troubleshooting
     assert "\ndocker compose up -d\n" not in troubleshooting
+
+
+def test_usage_docs_structure_figures_and_coding_agents() -> None:
+    repo_root = Path(__file__).resolve().parents[3]
+    docs_dir = repo_root / "docs"
+
+    assert not (docs_dir / "api.md").exists()
+    usage_doc = (docs_dir / "usage.md").read_text(encoding="utf-8")
+
+    # Interface order: Browser UI -> REST API -> Local MCP.
+    browser_pos = usage_doc.index("## Browser UI")
+    api_pos = usage_doc.index("## REST API")
+    mcp_pos = usage_doc.index("## Local MCP")
+    assert browser_pos < api_pos < mcp_pos
+
+    # Browser UI screenshots exist and are embedded in docs/usage.md.
+    for figure in (
+        "figures/browser-ui-form.png",
+        "figures/browser-ui-report.png",
+        "figures/browser-ui-report-dark.png",
+    ):
+        assert figure in usage_doc
+        assert (docs_dir / figure).is_file()
+
+    # REST API section includes curl examples for core endpoints.
+    api_section = usage_doc[api_pos:mcp_pos]
+    assert "curl " in api_section
+    for endpoint in (
+        "/api/health",
+        "/api/workflows",
+        "/api/workflows/default",
+        "/api/analyze",
+    ):
+        assert endpoint in api_section
+
+    # Local MCP section links coding agents in order with OpenCode last.
+    mcp_section = usage_doc[mcp_pos:]
+    agent_files = (
+        "coding-agents/codex.md",
+        "coding-agents/claude-code.md",
+        "coding-agents/antigravity.md",
+        "coding-agents/mistral-vibe.md",
+        "coding-agents/opencode.md",
+    )
+    positions = [mcp_section.index(path) for path in agent_files]
+    assert positions == sorted(positions)
+    for rel_path in agent_files:
+        agent_doc = (docs_dir / rel_path).read_text(encoding="utf-8")
+        assert "http://127.0.0.1:8000/mcp" in agent_doc
+
+    # Cross-doc links point to usage.md instead of api.md.
+    for rel_doc in (
+        "README.md",
+        "docs/getting-started.md",
+        "docs/container-image.md",
+        "docs/architecture.md",
+    ):
+        text = (repo_root / rel_doc).read_text(encoding="utf-8")
+        assert "api.md" not in text
+        assert "usage.md" in text
 
 
 def test_ui_report_first_layout_summary_hierarchy_and_wrapping() -> None:
