@@ -117,3 +117,24 @@ def test_settings_kubeconfig_env_precedence(
 ) -> None:
     settings = Settings.from_env(env)
     assert settings.rca_kubeconfig_file == expected
+
+
+def test_settings_allow_local_test_token_without_kubeconfig() -> None:
+    settings = Settings.from_env({"RCANNON_API_TOKEN": "rcannon-local-test"})
+    assert settings.rcannon_api_token == "rcannon-local-test"
+    assert settings.rca_kubeconfig_file is None
+
+
+@pytest.mark.parametrize(
+    "kubeconfig_env",
+    [
+        {"RCA_KUBECONFIG_FILE": "/etc/rcannon/kubeconfig"},
+        {"KUBECONFIG_FILE": "/etc/rcannon/kubeconfig"},
+    ],
+)
+def test_settings_reject_local_test_token_with_kubeconfig(
+    kubeconfig_env: dict[str, str],
+) -> None:
+    env = {"RCANNON_API_TOKEN": "rcannon-local-test", **kubeconfig_env}
+    with pytest.raises(ValueError, match="RCANNON_API_TOKEN"):
+        Settings.from_env(env)

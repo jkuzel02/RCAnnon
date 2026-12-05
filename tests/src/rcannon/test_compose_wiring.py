@@ -85,8 +85,9 @@ def test_compose_default_wiring() -> None:
 
     env = svc["environment"]
     assert env["RCANNON_ENABLE_LOCAL_MCP"] == "false"
+    assert env["RCANNON_ALLOWED_NAMESPACES"] == "default"
     assert env["RCA_KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
-    assert env["KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
+    assert env["KUBECONFIG_FILE"] == ""
     assert env["OPENAI_BASE_URL"] == "https://api.openai.com/v1"
     assert env["OPENAI_MODEL"] == "gpt-4o-mini"
 
@@ -127,6 +128,7 @@ def test_compose_legacy_kubeconfig_fallback_and_overrides() -> None:
     svc = cfg["services"]["rcannon"]
     assert svc["image"] == "ghcr.io/jkuzel02/rcannon:latest"
     assert svc["user"] == "1000:1000"
+    assert svc["environment"]["KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
     assert svc["volumes"][0]["source"] == "/tmp/fake-kubeconfig"
 
 
@@ -149,7 +151,9 @@ def test_compose_minimal_openai_key_only() -> None:
     svc = cfg["services"]["rcannon"]
     svc_env = svc["environment"]
     assert svc_env["OPENAI_API_KEY"] == "sk-test-fake"
-    assert svc_env["RCANNON_API_TOKEN"] == ""
+    assert svc_env["RCANNON_API_TOKEN"] == "rcannon-local-test"
+    assert svc_env["RCA_KUBECONFIG_FILE"] == ""
+    assert svc_env["KUBECONFIG_FILE"] == ""
     assert svc_env["RCANNON_ALLOWED_NAMESPACES"] == ""
     assert svc_env["OPENAI_BASE_URL"] == "https://api.openai.com/v1"
     assert svc_env["OPENAI_MODEL"] == "gpt-4o-mini"
@@ -162,6 +166,17 @@ def test_compose_minimal_openai_key_only() -> None:
     )
     assert vol["target"] == "/etc/rcannon/kubeconfig"
     assert vol["read_only"] is True
+
+
+def test_compose_gates_allowed_namespaces_without_api_token() -> None:
+    env = _fake_compose_env(include_kubeconfig=False)
+    env.pop("RCANNON_API_TOKEN", None)
+    env["RCANNON_ALLOWED_NAMESPACES"] = "default"
+
+    cfg = _run_compose_config("compose.yaml", env=env)
+    svc_env = cfg["services"]["rcannon"]["environment"]
+    assert svc_env["RCANNON_API_TOKEN"] == "rcannon-local-test"
+    assert svc_env["RCANNON_ALLOWED_NAMESPACES"] == ""
 
 
 def test_compose_build_overlay_wiring() -> None:

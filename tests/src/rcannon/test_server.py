@@ -300,6 +300,51 @@ def test_missing_config_and_upstream_failures_sanitized() -> None:
         assert resp.status_code == 502
 
 
+def test_local_test_token_health_and_missing_kubeconfig_analyze() -> None:
+    calls = {"collect": 0, "analyze": 0}
+
+    def _counting_collector(**_kwargs: Any) -> dict[str, list[Any]]:
+        calls["collect"] += 1
+        return {}
+
+    class _CountingAnalysis:
+        async def analyze(self, *_args: Any, **_kwargs: Any) -> str:
+            calls["analyze"] += 1
+            return "should not run"
+
+        async def close(self) -> None:
+            return None
+
+    settings = Settings(
+        openai_api_key=None,
+        rca_kubeconfig_file=None,
+        allowed_namespaces=(),
+        rcannon_api_token="rcannon-local-test",
+    )
+    service = RCAnnonService(
+        settings,
+        analysis_service=_CountingAnalysis(),
+        collector=_counting_collector,
+    )
+    app = create_app(settings, service=service)
+    headers = {"Authorization": "Bearer rcannon-local-test"}
+    with TestClient(app) as client:
+        health = client.get("/api/health", headers=headers)
+        assert health.status_code == 200
+        assert health.json() == {"status": "ok"}
+
+        analyze = client.post(
+            "/api/analyze",
+            headers=headers,
+            json={"namespace": "kube-system", "incident": "Pod failing"},
+        )
+        assert analyze.status_code == 503
+        assert analyze.json() == {
+            "detail": "RCA_KUBECONFIG_FILE is not configured."
+        }
+    assert calls == {"collect": 0, "analyze": 0}
+
+
 def test_default_k8s_factory_uses_isolated_configuration(
     tmp_path: Path,
 ) -> None:

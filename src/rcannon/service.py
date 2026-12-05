@@ -111,6 +111,13 @@ class RCAnnonService:
         self._default_workflow = selected
         return selected
 
+    def _require_kubeconfig(self) -> None:
+        if (
+            self._settings.rca_kubeconfig_file is None
+            and self._k8s_factory is _default_k8s_factory
+        ):
+            raise ConfigurationError("RCA_KUBECONFIG_FILE is not configured.")
+
     def _authorize_namespace(self, namespace: str) -> None:
         if not is_kubernetes_namespace(namespace):
             raise InvalidInputError("Invalid Kubernetes namespace.")
@@ -133,6 +140,7 @@ class RCAnnonService:
         criteria: Iterable[str] | None = None,
     ) -> dict[str, list[Record]]:
         """Collect redacted evidence for an allowlisted namespace."""
+        self._require_kubeconfig()
         self._authorize_namespace(namespace)
         selected_criteria = (
             EVIDENCE_CRITERIA
@@ -176,6 +184,7 @@ class RCAnnonService:
         time_window: TimeWindow | dict[str, Any] | None = None,
     ) -> tuple[Workflow, str | RCAReport]:
         """Collect evidence and run the selected RCA workflow."""
+        self._require_kubeconfig()
         self._authorize_namespace(namespace)
         selected = (
             self._default_workflow
