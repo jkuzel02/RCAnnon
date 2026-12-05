@@ -205,3 +205,87 @@ def test_compose_local_mcp_overlay_wiring() -> None:
         "8000",
         "--no-proxy-headers",
     ]
+
+
+def test_dockerignore_and_packaging_include_src_assets() -> None:
+    dockerignore = (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8")
+    lines = [
+        line.strip()
+        for line in dockerignore.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert "*" in lines
+    assert "!src/" in lines
+    assert "!src/**" in lines
+    assert "!.env" not in lines
+    assert "!tests/" not in lines
+
+    dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY src ./src" in dockerfile
+    assert "uv sync --locked --no-dev --no-editable" in dockerfile
+
+    cfg = _run_compose_config("compose.yaml")
+    assert list(cfg["services"].keys()) == ["rcannon"]
+    ports = cfg["services"]["rcannon"]["ports"]
+    assert len(ports) == 1
+    assert ports[0]["host_ip"] == "127.0.0.1"
+    assert str(ports[0]["published"]) == "8000"
+    assert ports[0]["target"] == 8000
+
+
+def test_ci_compose_smoke_job_structure() -> None:
+    import yaml
+
+    workflow = yaml.safe_load(
+        (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    )
+    job = workflow["jobs"]["compose-smoke"]
+    steps = job["steps"]
+    step_names = [step.get("name", "") for step in steps]
+    run_blocks = [step.get("run", "") for step in steps if "run" in step]
+    combined_runs = "\n".join(run_blocks)
+
+    build_steps = [
+        step for step in steps
+        if "compose.build.yaml build" in step.get("run", "")
+    ]
+    assert len(build_steps) == 1
+    assert "--no-build" in combined_runs or "tests.compose_smoke.runner" in (
+        combined_runs
+    )
+
+    assert any(
+        "UI" in name and "REST" in name and "MCP" in name
+        for name in step_names
+    ), f"Expected named UI/REST/MCP default smoke step in {step_names}"
+    assert any(
+        "mock" in name.lower() and "mode" in name.lower()
+        for name in step_names
+    ), f"Expected named mock-provider all-mode step in {step_names}"
+    assert any(
+        "local overlay" in name.lower() and "mcp" in name.lower()
+        for name in step_names
+    ), f"Expected named local MCP overlay step in {step_names}"
+
+    assert job["env"]["RCANNON_SMOKE_UI_ANALYZE_PATH"] == "/ui/analyze"
+    assert "--skip-ui" not in combined_runs
+
+    for block in run_blocks:
+        if "python" in block:
+            assert "uv run --locked" in block
+
+
+def test_getting_started_mentions_browser_ui_and_kubeconfig() -> None:
+    doc = (REPO_ROOT / "docs/getting-started.md").read_text(encoding="utf-8")
+    assert "http://127.0.0.1:8000" in doc
+    assert "OPENAI_API_KEY" in doc
+    assert "RCANNON_API_TOKEN" in doc
+    assert "RCANNON_ALLOWED_NAMESPACES" in doc
+    assert "RCA_KUBECONFIG_FILE" in doc
+    assert "openssl rand -hex 32" in doc
+    assert "namespace" in doc.lower()
+    assert "workflow" in doc.lower()
+    assert "kubeconfig" in doc.lower()
+    assert "incident" in doc.lower()
+    assert "503" in doc
+    assert "demo" in doc.lower()

@@ -48,6 +48,8 @@ jobs:
         run: uv run --locked pytest tests/src/rcannon/test_mcp.py
       - name: Run compose wiring test
         run: uv run --locked pytest tests/src/rcannon/test_compose_wiring.py
+      - name: Run compose smoke offline test
+        run: uv run --locked pytest tests/compose_smoke/test_compose_smoke.py
       - name: Check Python style
         run: uv run --locked pycodestyle src/ tests/
 
@@ -57,67 +59,20 @@ jobs:
     env:
       OPENAI_API_KEY: sk-dummy-ci-smoke
       RCANNON_API_TOKEN: rcannon-ci-smoke-token
-      RCANNON_ALLOWED_NAMESPACES: default
+      RCANNON_ALLOWED_NAMESPACES: demo
+      RCANNON_SMOKE_UI_ANALYZE_PATH: /ui/analyze
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
-      - name: Create temporary dummy kubeconfig
-        run: |
-          kubeconfig_path="$(mktemp /tmp/rcannon-ci-kubeconfig.XXXXXX)"
-          cat <<'EOF' > "${kubeconfig_path}"
-          apiVersion: v1
-          kind: Config
-          clusters: []
-          contexts: []
-          users: []
-          EOF
-          chmod 644 "${kubeconfig_path}"
-          echo "RCA_KUBECONFIG_FILE=${kubeconfig_path}" >> "${GITHUB_ENV}"
       - name: Build default Compose image
         run: docker compose -f compose.yaml -f compose.build.yaml build
-      - name: Smoke default Compose service
-        run: |
-          docker compose -f compose.yaml -f compose.build.yaml up -d --no-build
-          for _ in $(seq 1 30); do
-            if curl --fail --silent --show-error --max-time 2 \
-              -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
-              http://127.0.0.1:8000/api/health; then
-              break
-            fi
-            sleep 1
-          done
-          curl --fail --silent --show-error --max-time 2 \
-            -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
-            http://127.0.0.1:8000/api/health
-          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 2 http://127.0.0.1:8000/mcp)"
-          test "${status}" = "404"
-      - name: Tear down default Compose service
-        run: docker compose -f compose.yaml -f compose.build.yaml down --remove-orphans
+      - name: Smoke default Compose service (UI, REST, missing kubeconfig, disabled MCP)
+        run: uv run --locked python -m tests.compose_smoke.runner default
+      - name: Verify all RCA modes through Compose with mock provider
+        run: uv run --locked python -m tests.compose_smoke.runner mock-all-modes
       - name: Smoke local overlay Compose service and MCP
-        run: |
-          docker compose -f compose.yaml -f compose.build.yaml -f compose.local-mcp.yaml up -d --no-build
-          for _ in $(seq 1 30); do
-            if curl --fail --silent --show-error --max-time 2 \
-              -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
-              http://127.0.0.1:8000/api/health; then
-              break
-            fi
-            sleep 1
-          done
-          curl --fail --silent --show-error --max-time 2 \
-            -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
-            http://127.0.0.1:8000/api/health
-          uv run --locked python -c "
-          import asyncio
-          from fastmcp import Client
-          async def main():
-              async with Client('http://127.0.0.1:8000/mcp') as client:
-                  res = await client.call_tool('list_workflows', {})
-                  assert res is not None
-          asyncio.run(main())
-          "
-      - name: Clean up Compose and dummy kubeconfig
+        run: uv run --locked python -m tests.compose_smoke.runner local-mcp
+      - name: Clean up Compose services
         if: always()
         run: |
           docker compose -f compose.yaml -f compose.build.yaml -f compose.local-mcp.yaml down --remove-orphans || true
-          rm -f "${RCA_KUBECONFIG_FILE}"

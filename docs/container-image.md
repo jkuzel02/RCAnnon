@@ -5,10 +5,10 @@ and pinned `uv` (`0.11.7`). Only the runtime virtual environment is copied into
 the final image, and `.dockerignore` uses an allowlist so `.env`, kubeconfig
 files, and test fixtures never enter the build context.
 
-RCAnnon ships the **backend service** (`src/`,
-`rcannon.server:create_app` on port `8000`): a bearer-authenticated **FastAPI**
-REST API at `/api` and an opt-in local **FastMCP** server at `/mcp`
-(Streamable HTTP).
+RCAnnon ships one **FastAPI** application (`src/`,
+`rcannon.server:create_app` on port `8000`): the browser UI at `/`, a
+bearer-authenticated REST API at `/api`, and an opt-in local **FastMCP**
+server at `/mcp` (Streamable HTTP).
 
 ## Configuration Reference
 
@@ -28,11 +28,17 @@ REST API at `/api` and an opt-in local **FastMCP** server at `/mcp`
 
 ## Configuration for Real Analysis
 
-To run real cluster analysis instead of the Quick Start container startup check:
+Without `RCA_KUBECONFIG_FILE`, `RCANNON_ALLOWED_NAMESPACES`, and a generated
+`RCANNON_API_TOKEN`, `docker compose up -d` confirms container startup and
+loads the UI only—no cluster evidence is collected, no demo report is
+generated, and analysis requests return `503`
+(`RCA_KUBECONFIG_FILE is not configured.`) or `403` (namespace not allowlisted).
+
+To run real cluster analysis:
 
 1. Set `RCA_KUBECONFIG_FILE` in `.env` to the **absolute path** of a dedicated, read-only kubeconfig (`chmod 0600`) scoped to your target namespaces (see [Standalone Read-Only Kubeconfig](#standalone-read-only-kubeconfig) or [Kind setup](../examples/k8s/README.md)).
 2. Set `RCANNON_ALLOWED_NAMESPACES` in `.env` to a comma-separated namespace allowlist (for example `demo,rca-01`).
-3. Export a unique `RCANNON_API_TOKEN` in your current shell (required to replace Compose's `rcannon-local-test` default before configuring `RCA_KUBECONFIG_FILE` or any remote use; without `RCA_KUBECONFIG_FILE`, `POST /api/analyze` returns `503` `RCA_KUBECONFIG_FILE is not configured.`). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
+3. Export a unique `RCANNON_API_TOKEN` in your current shell (required to replace Compose's `rcannon-local-test` default before configuring `RCA_KUBECONFIG_FILE` or any remote use). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
 
    ```sh
    export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
@@ -50,7 +56,7 @@ To run real cluster analysis instead of the Quick Start container startup check:
    curl -sf -H "Authorization: Bearer ${RCANNON_API_TOKEN}" http://127.0.0.1:8000/api/health
    ```
 
-6. Run an authenticated `/api/analyze` request:
+6. Run analysis in the browser UI at `http://127.0.0.1:8000` or send an authenticated `/api/analyze` request:
 
    ```sh
    curl -sf -X POST \
