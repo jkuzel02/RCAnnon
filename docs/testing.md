@@ -1,6 +1,12 @@
 # Testing
 
-## Prompt Tests
+RCAnnon separates **offline orchestration tests** (mocked model and collector behavior under `tests/src/`), **live prompt tests** (direct calls to an OpenAI-compatible model under `tests/src/rcannon/prompts/`), and the **opt-in manual benchmark** (live Kind cluster + live model under `tests/benchmarks/`).
+
+```sh
+uv run --locked pytest tests/src/rcannon/test_service.py tests/src/rcannon/test_server.py tests/src/rcannon/test_workflows.py
+```
+
+## Live Prompt Tests
 
 The prompt tests use the OpenAI Python SDK to call an OpenAI-compatible Chat Completions API.
 
@@ -36,10 +42,9 @@ Each specialist receives the full snapshot. Its test checks that the response ma
 uv run pytest tests/src/rcannon/prompts/mas
 ```
 
-An end-to-end test chaining live specialist responses is planned. See the
-[MAS prompt guide](prompts.md#multi-agent-system-mas).
+See the [MAS prompt guide](prompts.md#multi-agent-system-mas).
 
-## Same-Snapshot Scenario Benchmark (Opt-In)
+## Same-Snapshot Scenario Benchmark (Opt-In Manual)
 
 Deploy one scenario (`01`–`16`) manually at a time in Kind, then compare `base`, `optimal`, and `mas` using a single collected `IncidentContext` snapshot:
 

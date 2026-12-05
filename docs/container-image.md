@@ -5,10 +5,10 @@ and pinned `uv` (`0.11.7`). Only the runtime virtual environment is copied into
 the final image, and `.dockerignore` uses an allowlist so `.env`, kubeconfig
 files, and test fixtures never enter the build context.
 
-RCAnnon currently ships the **backend service only** (`src/`,
+RCAnnon ships the **backend service** (`src/`,
 `rcannon.server:create_app` on port `8000`): a bearer-authenticated **FastAPI**
 REST API at `/api` and an opt-in local **FastMCP** server at `/mcp`
-(Streamable HTTP). There is no browser UI yet.
+(Streamable HTTP).
 
 ## Configuration Reference
 
@@ -88,8 +88,7 @@ To run real cluster analysis instead of the Quick Start container startup check:
 
 - Pulls the published GHCR image (`ghcr.io/jkuzel02/rcannon:latest`; stock
   `compose.yaml` pulls on startup).
-- Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers`
-  (backend only; no browser UI yet).
+- Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers`.
 - Hard-disables `/mcp` (`RCANNON_ENABLE_LOCAL_MCP=false`). Remote deployments
   must use defaults and never expose `/mcp` on public ingress.
 - Mounts `${RCA_KUBECONFIG_FILE}` (or legacy `${KUBECONFIG_FILE}`, absolute

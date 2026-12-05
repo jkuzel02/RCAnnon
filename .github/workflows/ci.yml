@@ -28,28 +28,28 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
-      - name: Run configuration tests
+      - name: Run configuration test
         run: uv run --locked pytest tests/src/rcannon/test_config.py
-      - name: Run shared contract tests
+      - name: Run shared contracts test
         run: uv run --locked pytest tests/src/rcannon/test_contracts.py
-      - name: Run evidence collector tests
+      - name: Run evidence collector test
         run: uv run --locked pytest tests/src/rcannon/evidence
-      - name: Run workflow OpenAI adapter tests
+      - name: Run workflow OpenAI adapter test
         run: uv run --locked pytest tests/src/rcannon/workflows/test_openai_client.py
-      - name: Run workflow analysis service tests
+      - name: Run workflow analysis service test
         run: uv run --locked pytest tests/src/rcannon/workflows/test_analysis_service.py
-      - name: Run workflow analysis metrics tests
+      - name: Run workflow analysis metrics test
         run: uv run --locked pytest tests/src/rcannon/workflows/test_analysis_metrics.py
-      - name: Run offline benchmark runner tests
+      - name: Run offline benchmark runner test
         run: uv run --locked pytest tests/benchmarks/test_benchmark_offline.py
-      - name: Run server and service tests
+      - name: Run server and service test
         run: uv run --locked pytest tests/src/rcannon/test_server.py
-      - name: Run local MCP tests
+      - name: Run local MCP test
         run: uv run --locked pytest tests/src/rcannon/test_mcp.py
-      - name: Run compose wiring tests
+      - name: Run compose wiring test
         run: uv run --locked pytest tests/src/rcannon/test_compose_wiring.py
       - name: Check Python style
-        run: uv run --locked pycodestyle src tests
+        run: uv run --locked pycodestyle src/ tests/
 
   compose-smoke:
     name: Docker Compose smoke

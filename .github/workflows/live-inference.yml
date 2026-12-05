@@ -21,7 +21,7 @@ jobs:
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
       - name: Report skipped live inference tests when no API key is configured
         if: ${{ env.OPENAI_API_KEY == '' }}
-        run: echo 'Skipped live inference tests because OPENAI_API_KEY is not configured.'
+        run: echo 'Skipped live inference test because OPENAI_API_KEY is not configured.'
       - name: Run baseline prompt test
         if: ${{ env.OPENAI_API_KEY != '' }}
         run: uv run --locked pytest tests/src/rcannon/prompts/test_baseline.py
