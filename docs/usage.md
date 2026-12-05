@@ -21,8 +21,8 @@ Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The web U
    - **Baseline (`base`)** — single-pass plain-text analysis.
    - **Optimal (`optimal`)** — single-pass structured RCA report validated against a JSON schema.
    - **Multi-Agent System (`mas`)** — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report.
-3. Enter a short **Incident Description** summarizing the symptoms you observe.
-4. Click **Run Analysis**.
+3. Enter a short **Incident Description** summarizing the symptoms you observe (use `Shift+Enter` to insert a new line).
+4. Press `Enter` or click **Run Analysis** to start the analysis.
 
 ![RCAnnon Browser UI incident form](figures/browser-ui-form.png)
 
