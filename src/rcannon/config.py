@@ -15,6 +15,15 @@ DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 _BEARER_TOKEN = re.compile(r"[A-Za-z0-9._~+/-]+=*")
 
 
+def _parse_bool_env(raw: str, env_name: str) -> bool:
+    normalized = raw.lower()
+    if normalized in ("", "false", "0", "no", "off"):
+        return False
+    if normalized in ("true", "1", "yes", "on"):
+        return True
+    raise ValueError(f"{env_name} must be a boolean.")
+
+
 @dataclass(frozen=True)
 class Settings:
     openai_api_key: str | None = field(default=None, repr=False)
@@ -25,6 +34,12 @@ class Settings:
     rcannon_api_token: str | None = field(default=None, repr=False)
     default_workflow: Workflow = Workflow.OPTIMAL
     enable_local_mcp: bool = False
+    # Keep browser UI loopback-only unless an authenticating deployment
+    # gateway sits in front of RCAnnon and authenticates remote users.
+    allow_remote_ui: bool = False
+    # Allow private/bridge peers for local browser UI only when the
+    # container port is published exclusively on host loopback.
+    ui_loopback_publish: bool = False
 
     def __post_init__(self) -> None:
         if (
@@ -34,6 +49,14 @@ class Settings:
             raise ValueError(
                 "RCANNON_API_TOKEN must be replaced when "
                 "RCA_KUBECONFIG_FILE is configured."
+            )
+        if (
+            self.rcannon_api_token == "rcannon-local-test"
+            and self.allow_remote_ui
+        ):
+            raise ValueError(
+                "RCANNON_API_TOKEN must be replaced when "
+                "RCANNON_ALLOW_REMOTE_UI is enabled."
             )
 
     @classmethod
@@ -92,15 +115,18 @@ class Settings:
                 "RCANNON_DEFAULT_WORKFLOW must be base, optimal, or mas."
             ) from None
 
-        raw_mcp = read("RCANNON_ENABLE_LOCAL_MCP").lower()
-        if raw_mcp in ("", "false", "0", "no", "off"):
-            enable_local_mcp = False
-        elif raw_mcp in ("true", "1", "yes", "on"):
-            enable_local_mcp = True
-        else:
-            raise ValueError(
-                "RCANNON_ENABLE_LOCAL_MCP must be a boolean."
-            )
+        enable_local_mcp = _parse_bool_env(
+            read("RCANNON_ENABLE_LOCAL_MCP"),
+            "RCANNON_ENABLE_LOCAL_MCP",
+        )
+        allow_remote_ui = _parse_bool_env(
+            read("RCANNON_ALLOW_REMOTE_UI"),
+            "RCANNON_ALLOW_REMOTE_UI",
+        )
+        ui_loopback_publish = _parse_bool_env(
+            read("RCANNON_UI_LOOPBACK_PUBLISH"),
+            "RCANNON_UI_LOOPBACK_PUBLISH",
+        )
 
         return cls(
             openai_api_key=read("OPENAI_API_KEY") or None,
@@ -113,4 +139,6 @@ class Settings:
             rcannon_api_token=rcannon_api_token or None,
             default_workflow=default_workflow,
             enable_local_mcp=enable_local_mcp,
+            allow_remote_ui=allow_remote_ui,
+            ui_loopback_publish=ui_loopback_publish,
         )

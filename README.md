@@ -11,7 +11,7 @@
 
 ---
 
-RCAnnon runs Kubernetes root cause analysis from a Docker Compose host. Send an incident and an allowed namespace through the REST API or local MCP. RCAnnon collects evidence from the configured cluster and sends it to an OpenAI-compatible model.
+RCAnnon runs Kubernetes root cause analysis from a Docker Compose host. Send an incident and an allowed namespace through the browser UI, REST API, or local MCP. RCAnnon collects evidence from the configured cluster and sends it to an OpenAI-compatible model.
 
 Baseline returns plain text. Optimal and MAS return a report checked against a JSON schema. The same-snapshot benchmark can compare the three modes using one collection.
 
@@ -19,7 +19,7 @@ Baseline returns plain text. Optimal and MAS return a report checked against a J
 
 - [Getting Started](./docs/getting-started.md) — GHCR Compose quick start, `.env` and dedicated read-only kubeconfig setup.
 - [Container Image and Compose Deployment](./docs/container-image.md) — `compose.yaml`, `compose.build.yaml`, `compose.local-mcp.yaml`, and image verification.
-- [REST API and Local MCP Reference](./docs/api.md) — endpoints, methods, output modes, error codes, and `/mcp` tools.
+- [REST API, Browser UI, and Local MCP Reference](./docs/api.md) — endpoints, methods, output modes, error codes, and `/mcp` tools.
 - [Architecture](./docs/architecture.md) — `src/` service design, LangGraph workflows, and runtime flow.
 - [Testing](./docs/testing.md) — prompt tests and opt-in same-snapshot scenario benchmarks.
 

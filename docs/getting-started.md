@@ -1,34 +1,29 @@
 # Getting Started
 
-RCAnnon ships the **backend service** (`rcannon.server:create_app` on port `8000`): a bearer-authenticated **FastAPI** REST API at `/api` and an opt-in local **FastMCP** server at `/mcp` (Streamable HTTP).
+## Quick start
 
-## 1. Create `.env`
+1. Copy `.env.example` without overwriting an existing `.env`:
 
-Copy `.env.example` without overwriting an existing `.env`:
+   ```sh
+   [ -e .env ] || cp .env.example .env
+   ```
 
-```sh
-[ -e .env ] || cp .env.example .env
-```
+2. Set only `OPENAI_API_KEY` in `.env`.
 
-## 2. Configure `OPENAI_API_KEY`
+3. Start RCAnnon:
 
-Enter only `OPENAI_API_KEY` in `.env` (your OpenAI or OpenAI-compatible provider key).
+   ```sh
+   docker compose up -d
+   ```
 
-## 3. Start and Verify
+4. Open `http://127.0.0.1:8000` in your browser.
 
-Start the backend container and check its status:
+The page opens without a kubeconfig, but running a cluster analysis requires one.
 
-```sh
-docker compose up -d
-docker compose ps
-```
+## Run a cluster analysis
 
-This confirms container startup only; it does not verify `OPENAI_API_KEY` or RCA analysis.
+Before analyzing a cluster, configure your read-only kubeconfig, namespace allowlist, API token, UID/GID mapping, and provider settings using [Container Image and Compose Deployment](container-image.md).
 
-Optionally, verify local REST liveness using Compose's default loopback-only test token (`rcannon-local-test`, intended only for local Compose smoke checks without a cluster):
+Then open `http://127.0.0.1:8000`, choose a namespace and workflow (`base`, `optimal`, or `mas`), enter an incident description, and submit to view the report.
 
-```sh
-curl -sf -H "Authorization: Bearer rcannon-local-test" http://127.0.0.1:8000/api/health
-```
-
-For real cluster analysis, see [Configuration for Real Analysis](container-image.md#configuration-for-real-analysis). See [REST API and Local MCP Reference](api.md) for all endpoints and error codes, and [Container Image and Compose Deployment](container-image.md) for full configuration, Kind/MCP overlays, and troubleshooting.
+See [REST API, Browser UI, and Local MCP Reference](api.md) for endpoints and error codes, and [Container Image and Compose Deployment](container-image.md) for full settings, Kind/MCP overlays, and troubleshooting.
