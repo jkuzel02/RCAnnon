@@ -16,17 +16,13 @@ Enter only `OPENAI_API_KEY` in `.env` (your OpenAI or OpenAI-compatible provider
 
 ## 3. Start and Verify
 
-In one shell, generate a random session token, start the backend container, and verify the authenticated health endpoint:
+Start the backend container and check its status:
 
 ```sh
-export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
 docker compose up -d
+docker compose ps
 ```
 
-```sh
-curl -sf -H "Authorization: Bearer ${RCANNON_API_TOKEN}" http://127.0.0.1:8000/api/health
-```
-
-`/api/health` confirms service liveness only; it does not validate `OPENAI_API_KEY`.
+This confirms container startup only; it does not verify `OPENAI_API_KEY` or RCA analysis.
 
 For real cluster analysis, see [Configuration for Real Analysis](container-image.md#configuration-for-real-analysis). See [REST API and Local MCP Reference](api.md) for all endpoints and error codes, and [Container Image and Compose Deployment](container-image.md) for full configuration, Kind/MCP overlays, and troubleshooting.
