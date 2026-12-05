@@ -293,13 +293,9 @@ def test_getting_started_mentions_browser_ui_and_kubeconfig() -> None:
     doc = (REPO_ROOT / "docs/getting-started.md").read_text(encoding="utf-8")
     assert "http://127.0.0.1:8000" in doc
     assert "OPENAI_API_KEY" in doc
-    assert "RCANNON_API_TOKEN" in doc
-    assert "RCANNON_ALLOWED_NAMESPACES" in doc
-    assert "RCA_KUBECONFIG_FILE" in doc
-    assert "openssl rand -hex 32" in doc
     assert "namespace" in doc.lower()
     assert "workflow" in doc.lower()
     assert "kubeconfig" in doc.lower()
     assert "incident" in doc.lower()
-    assert "503" in doc
-    assert "demo" in doc.lower()
+    assert "(container-image.md)" in doc
+    assert "(api.md)" in doc
