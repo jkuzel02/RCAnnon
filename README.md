@@ -19,7 +19,7 @@ Baseline returns plain text. Optimal and MAS return a report checked against a J
 
 - [Getting Started](./docs/getting-started.md) — GHCR Compose quick start, `.env` and dedicated read-only kubeconfig setup.
 - [Container Image and Compose Deployment](./docs/container-image.md) — `compose.yaml`, `compose.build.yaml`, `compose.local-mcp.yaml`, and image verification.
-- [REST API, Browser UI, and Local MCP Reference](./docs/api.md) — endpoints, methods, output modes, error codes, and `/mcp` tools.
+- [Usage Guide](./docs/usage.md) — Browser UI walkthrough, REST API `curl` examples, and local MCP setup guides for coding agents.
 - [Architecture](./docs/architecture.md) — `src/` service design, LangGraph workflows, and runtime flow.
 - [Testing](./docs/testing.md) — prompt tests and opt-in same-snapshot scenario benchmarks.
 

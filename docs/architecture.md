@@ -1,6 +1,6 @@
 # RCAnnon Architecture
 
-RCAnnon is a Kubernetes root cause analysis (RCA) service under `src/`. It provides a single ASGI application (`rcannon.server:create_app`) on port `8000` with a bearer-authenticated FastAPI REST API (`/api`) and an opt-in local-only FastMCP server (`/mcp`), backed by three selectable LangGraph workflows (`base`, `optimal`, and `mas`). See [REST API and Local MCP Reference](api.md) for endpoint details.
+RCAnnon is a Kubernetes root cause analysis (RCA) service under `src/`. It provides a single ASGI application (`rcannon.server:create_app`) on port `8000` with a bearer-authenticated FastAPI REST API (`/api`) and an opt-in local-only FastMCP server (`/mcp`), backed by three selectable LangGraph workflows (`base`, `optimal`, and `mas`). See [Using RCAnnon](usage.md) for interface usage and examples.
 
 ```mermaid
 flowchart LR

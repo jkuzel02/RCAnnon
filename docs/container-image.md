@@ -208,7 +208,7 @@ errors, and tracebacks.
   when `RCANNON_API_TOKEN` is configured, `403` indicates the target namespace
   is not in `RCANNON_ALLOWED_NAMESPACES`, and `502`/`503` indicate unconfigured
   server token (`503`) or cluster/model provider failures. See
-  [REST API and Local MCP Reference](api.md).
+  [Using RCAnnon](usage.md).
 - **Check available model IDs (`OPENAI_MODEL` / `invalid_model`):** When
   analysis fails with HTTP `502` and `code: "invalid_model"`, the configured
   `OPENAI_MODEL` was rejected by the provider (for example, a typo such as
