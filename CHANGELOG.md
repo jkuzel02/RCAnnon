@@ -4,6 +4,24 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.9.0](https://github.com/jkuzel02/RCAnnon/compare/0.8.1...0.9.0) (2026-12-05)
+
+
+### Features
+
+* **ui:** give incident reports a focused reading layout ([117a73b](https://github.com/jkuzel02/RCAnnon/commit/117a73b26576f70b9e2473155378b0ce9610b322))
+* **ui:** give incident reports a focused reading layout ([a4650fa](https://github.com/jkuzel02/RCAnnon/commit/a4650fa1292603c516a178338348e4ce9523f429)), closes [#170](https://github.com/jkuzel02/RCAnnon/issues/170)
+
+
+### Bug Fixes
+
+* **logging:** timestamp application and Uvicorn events in UTC ([8b46169](https://github.com/jkuzel02/RCAnnon/commit/8b461691ee56533f0a1b573b8a8e9e179e490aa5))
+* **logging:** timestamp application and Uvicorn events in UTC ([3922740](https://github.com/jkuzel02/RCAnnon/commit/39227403183b51e59d2f72c02a688b27e22eddd5)), closes [#168](https://github.com/jkuzel02/RCAnnon/issues/168)
+* **provider:** explain rejected model configuration ([c97074a](https://github.com/jkuzel02/RCAnnon/commit/c97074ab2b7d0fc577b5c3724f80f787324d94e7))
+* **provider:** explain rejected model configuration ([d0837bd](https://github.com/jkuzel02/RCAnnon/commit/d0837bd5fc9ebbed1adf22ab9f43e44ef4feaa0e)), closes [#167](https://github.com/jkuzel02/RCAnnon/issues/167)
+* **ui:** use moon and sun actions for themes ([0c9ac92](https://github.com/jkuzel02/RCAnnon/commit/0c9ac92e6eb7c0ae9d5aff6ce24e8ef55e3d1900))
+* **ui:** use moon and sun actions for themes ([1fbe893](https://github.com/jkuzel02/RCAnnon/commit/1fbe89373bf38e637293530f5ca7a061865371dd)), closes [#169](https://github.com/jkuzel02/RCAnnon/issues/169)
+
 ## [0.8.1](https://github.com/jkuzel02/RCAnnon/compare/0.8.0...0.8.1) (2026-12-05)
 
 
