@@ -4,6 +4,14 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.10.0](https://github.com/jkuzel02/RCAnnon/compare/0.9.0...0.10.0) (2026-12-05)
+
+
+### Features
+
+* **ui:** submit incident analysis on Enter and newline on Shift+Enter ([b502032](https://github.com/jkuzel02/RCAnnon/commit/b5020325f188b35205f72643ca90f4141bd9a642))
+* **ui:** submit incident analysis on Enter and newline on Shift+Enter ([ce4b5c1](https://github.com/jkuzel02/RCAnnon/commit/ce4b5c1d6adbe1f21e0051e1b06a3bcaa0083e4a)), closes [#178](https://github.com/jkuzel02/RCAnnon/issues/178)
+
 ## [0.9.0](https://github.com/jkuzel02/RCAnnon/compare/0.8.1...0.9.0) (2026-12-05)
 
 
