@@ -10,11 +10,8 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <div>
-        <h1>RCAnnon</h1>
-      </div>
+      <h1 class="site-title">RCAnnon</h1>
       <div class="header-controls">
-        <span class="badge badge-neutral">Read-Only Collector</span>
         <button
           id="theme-toggle"
           type="button"
@@ -27,10 +24,45 @@
     </div>
   </header>
 
-  <main class="container">
+  <main class="container workspace">
     <!--RCANNON_NOTICES-->
 
-    <section class="panel" aria-labelledby="form-heading">
+    <section
+      id="incident-summary"
+      class="incident-summary"
+      aria-label="Analyzed incident"
+      hidden
+    >
+      <div class="summary-content">
+        <dl class="summary-meta">
+          <div class="summary-item">
+            <dt>Namespace</dt>
+            <dd id="summary-namespace" class="summary-value"></dd>
+          </div>
+          <div class="summary-item">
+            <dt>Workflow</dt>
+            <dd id="summary-workflow" class="summary-value"></dd>
+          </div>
+        </dl>
+        <p id="summary-incident" class="summary-incident"></p>
+      </div>
+      <div class="summary-actions">
+        <button
+          id="edit-incident-btn"
+          type="button"
+          class="btn-secondary"
+          aria-controls="input-panel"
+        >
+          Edit incident
+        </button>
+      </div>
+    </section>
+
+    <section
+      id="input-panel"
+      class="panel input-panel"
+      aria-labelledby="form-heading"
+    >
       <h2 id="form-heading">Analyze Incident</h2>
       <form id="analyze-form" novalidate>
         <div class="form-row">
@@ -45,13 +77,13 @@
           </div>
 
           <div class="field">
-            <label for="workflow">RCA Workflow</label>
+            <label for="workflow">Workflow</label>
             <select id="workflow" name="workflow" required>
               <!--RCANNON_WORKFLOW_OPTIONS-->
             </select>
             <p class="field-hint">
               Server default: <code><!--RCANNON_DEFAULT_WORKFLOW--></code>.
-              Changing this selector applies only to this analysis run.
+              Applies to this analysis run only.
             </p>
           </div>
         </div>
@@ -101,48 +133,45 @@
 
     <section
       id="report-panel"
-      class="panel"
+      class="panel report-panel"
       aria-labelledby="report-heading"
       aria-live="polite"
       hidden
     >
-      <div class="report-header">
-        <h2 id="report-heading">RCA Report</h2>
-        <div class="report-meta">
-          <span id="report-workflow" class="badge badge-accent"></span>
-          <span id="report-namespace" class="badge badge-neutral"></span>
-        </div>
-      </div>
+      <header class="report-header">
+        <h2 id="report-heading" tabindex="-1">Root Cause Analysis</h2>
+      </header>
 
-      <div id="baseline-report" hidden>
-        <h3>Baseline Report</h3>
+      <div id="baseline-report" class="baseline-report" hidden>
         <pre id="baseline-text" class="report-pre"></pre>
       </div>
 
-      <div id="structured-report" class="structured-grid" hidden>
-        <article class="report-section">
-          <h3>Cause</h3>
-          <p id="field-cause" class="report-text"></p>
+      <div id="structured-report" class="structured-report" hidden>
+        <article class="report-section report-section-cause">
+          <h3 class="section-label">Cause</h3>
+          <p id="field-cause" class="report-text report-cause-text"></p>
         </article>
 
-        <article class="report-section">
-          <h3>Causal Chain</h3>
-          <p id="field-causal-chain" class="report-text"></p>
+        <article class="report-section report-section-chain">
+          <h3 class="section-label">Causal Chain</h3>
+          <p id="field-causal-chain" class="report-text report-chain-text"></p>
         </article>
 
-        <article class="report-section">
-          <h3>Supporting Evidence</h3>
+        <article class="report-section report-section-evidence">
+          <h3 class="section-label">Supporting Evidence</h3>
           <ul id="field-supporting-evidence" class="evidence-list"></ul>
         </article>
 
-        <article class="report-section">
-          <h3>Remediation</h3>
-          <p id="field-remediation" class="report-text"></p>
+        <article class="report-section report-section-remediation">
+          <h3 class="section-label">Remediation</h3>
+          <p id="field-remediation" class="report-text report-remediation-text"></p>
         </article>
 
-        <article class="report-section">
-          <h3>Recovery Check</h3>
-          <p id="field-recovery-check" class="report-text"></p>
+        <article class="report-section report-section-recovery">
+          <h3 class="section-label">Recovery Check</h3>
+          <div class="report-recovery-box">
+            <p id="field-recovery-check" class="report-text report-recovery-text"></p>
+          </div>
         </article>
       </div>
     </section>

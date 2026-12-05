@@ -1481,3 +1481,71 @@ def test_ui_index_server_failure_logs_sanitized_status_and_duration(
     ) in joined
     assert render_canary not in joined
     assert "index-query-canary" not in joined
+
+
+def test_ui_report_first_layout_summary_hierarchy_and_wrapping() -> None:
+    settings = _settings()
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        page = client.get("/", headers={"Host": LOCAL_HOST})
+        assert page.status_code == 200
+        html = page.text
+        css = client.get("/ui/styles.css", headers={"Host": LOCAL_HOST}).text
+        js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
+
+    # Restrained header: no decorative feature badge, keep theme toggle.
+    assert "Read-Only Collector" not in html
+    assert 'id="theme-toggle"' in html
+
+    # Input visible initially; compact summary hidden until success.
+    assert 'id="input-panel"' in html
+    assert 'id="incident-summary"' in html
+    assert 'id="edit-incident-btn"' in html
+    assert "Edit incident" in html
+    assert 'id="summary-namespace"' in html
+    assert 'id="summary-workflow"' in html
+    assert 'id="summary-incident"' in html
+    assert 'id="error-panel"' in html
+    assert 'id="error-message"' in html
+
+    # No repeated workflow/namespace pill badges or duplicate title.
+    assert 'id="report-workflow"' not in html
+    assert 'id="report-namespace"' not in html
+    assert "<h3>Baseline Report</h3>" not in html
+
+    # Distinct hierarchy classes for all five structured sections.
+    for section_class in (
+        "report-section-cause",
+        "report-section-chain",
+        "report-section-evidence",
+        "report-section-remediation",
+        "report-section-recovery",
+    ):
+        assert section_class in html
+        assert f".{section_class}" in css
+
+    # Measured line length, restrained secondary button, hidden-state
+    # enforcement, responsive stacking, and non-clipping text wrapping.
+    assert "[hidden]" in css
+    assert "display: none !important" in css
+    assert "ch;" in css
+    assert ".btn-secondary" in css
+    assert "@media (max-width:" in css
+    assert "overflow-wrap: anywhere" in css
+    assert "min-width: 0" in css
+
+    # JS manages compact summary, Edit incident focus restoration, and
+    # safe DOM text updates without unsafe sinks.
+    assert "incident-summary" in js
+    assert "edit-incident-btn" in js
+    assert "incidentInput.focus()" in js
+    assert "summaryNamespace.textContent" in js
+    assert "summaryWorkflow.textContent" in js
+    assert "summaryIncident.textContent" in js
+    assert "innerHTML" not in js
