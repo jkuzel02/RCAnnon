@@ -2,13 +2,22 @@
 
 from dataclasses import dataclass
 import json
+import logging
 import math
+import time
 from typing import Any
 
 import httpx
 from openai import AsyncOpenAI, OpenAIError
 
 from rcannon.config import Settings
+
+
+logger = logging.getLogger(__name__)
+
+
+def _duration_ms(started: float) -> float:
+    return max(0.0, round((time.perf_counter() - started) * 1000.0, 1))
 
 
 class WorkflowError(Exception):
@@ -100,6 +109,7 @@ class OpenAICompatibleClient:
         if temperature is not None:
             options["temperature"] = temperature
 
+        started = time.perf_counter()
         try:
             response = await self._client.chat.completions.create(
                 model=self._model,
@@ -110,6 +120,12 @@ class OpenAICompatibleClient:
                 **options,
             )
         except (OpenAIError, json.JSONDecodeError) as exc:
+            logger.error(
+                "Model completion failed reason=provider_error "
+                "error_type=%s duration_ms=%.1f",
+                type(exc).__name__,
+                _duration_ms(started),
+            )
             # Never expose raw provider exceptions, prompts, or secrets.
             raise WorkflowExecutionError(
                 f"Model completion request failed ({type(exc).__name__})."
@@ -117,6 +133,11 @@ class OpenAICompatibleClient:
 
         choices = getattr(response, "choices", None)
         if not choices:
+            logger.warning(
+                "Model completion invalid reason=empty_choices "
+                "duration_ms=%.1f",
+                _duration_ms(started),
+            )
             raise WorkflowExecutionError(
                 "The model provider returned no completion choices."
             )
@@ -124,6 +145,11 @@ class OpenAICompatibleClient:
         choice = choices[0]
         finish_reason = getattr(choice, "finish_reason", None)
         if finish_reason != "stop":
+            logger.warning(
+                "Model completion invalid reason=abnormal_finish_reason "
+                "duration_ms=%.1f",
+                _duration_ms(started),
+            )
             raise WorkflowExecutionError(
                 "The model completion did not finish normally."
             )
@@ -131,6 +157,11 @@ class OpenAICompatibleClient:
         message = getattr(choice, "message", None)
         content = getattr(message, "content", None)
         if not isinstance(content, str) or not content.strip():
+            logger.warning(
+                "Model completion invalid reason=empty_content "
+                "duration_ms=%.1f",
+                _duration_ms(started),
+            )
             raise WorkflowExecutionError(
                 "The model provider returned empty content."
             )

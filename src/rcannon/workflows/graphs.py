@@ -1,6 +1,7 @@
 """In-memory LangGraph definitions for Baseline, Optimal, and MAS."""
 
 import json
+import logging
 import operator
 from typing import Annotated, Any, TypedDict
 
@@ -20,6 +21,9 @@ from rcannon.workflows.openai_client import (
     WorkflowExecutionError,
 )
 from rcannon.workflows.prompts import load_prompt
+
+
+logger = logging.getLogger(__name__)
 
 
 class BaselineState(TypedDict, total=False):
@@ -123,6 +127,7 @@ def build_mas_graph(client: OpenAICompatibleClient):
 
     async def run_specialist(
         *,
+        specialist_name: str,
         system_prompt: str,
         payload: dict[str, Any],
         schema_cls: type[BaseModel],
@@ -140,13 +145,24 @@ def build_mas_graph(client: OpenAICompatibleClient):
                 state_key: validated.model_dump(mode="json"),
                 "usages": [completion.usage],
             }
-        except (WorkflowExecutionError, ValidationError):
+        except (WorkflowExecutionError, ValidationError) as exc:
+            reason = (
+                "validation_error"
+                if isinstance(exc, ValidationError)
+                else "execution_error"
+            )
+            logger.warning(
+                "MAS specialist omitted specialist=%s reason=%s",
+                specialist_name,
+                reason,
+            )
             usage = completion.usage if completion is not None else None
             return {state_key: None, "usages": [usage]}
 
     async def run_config(state: MASState) -> dict[str, Any]:
         ctx = state["context"]
         return await run_specialist(
+            specialist_name="configuration",
             system_prompt=config_prompt,
             payload={"resources": ctx["resources"]},
             schema_cls=ConfigurationReport,
@@ -156,6 +172,7 @@ def build_mas_graph(client: OpenAICompatibleClient):
     async def run_network(state: MASState) -> dict[str, Any]:
         ctx = state["context"]
         return await run_specialist(
+            specialist_name="networking",
             system_prompt=network_prompt,
             payload={
                 "resources": ctx["resources"],
@@ -169,6 +186,7 @@ def build_mas_graph(client: OpenAICompatibleClient):
     async def run_events(state: MASState) -> dict[str, Any]:
         ctx = state["context"]
         return await run_specialist(
+            specialist_name="events",
             system_prompt=events_prompt,
             payload={"logs": ctx["logs"], "events": ctx["events"]},
             schema_cls=EventsReport,
@@ -178,6 +196,7 @@ def build_mas_graph(client: OpenAICompatibleClient):
     async def run_telemetry(state: MASState) -> dict[str, Any]:
         ctx = state["context"]
         return await run_specialist(
+            specialist_name="telemetry",
             system_prompt=telemetry_prompt,
             payload={
                 "metrics": ctx["metrics"],

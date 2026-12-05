@@ -1,7 +1,10 @@
 """Offline tests for the RCAnnon FastAPI server and shared service."""
 
 import asyncio
+import logging
 from pathlib import Path
+import subprocess
+import sys
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -548,3 +551,315 @@ def test_bearer_auth_case_insensitive_scheme() -> None:
             headers={"Authorization": "Basic test-secret-token"},
         )
         assert bad.status_code == 401
+
+
+def test_logging_lifecycle_rest_outcomes_and_no_duplicate_access_logs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    service = RCAnnonService(
+        _settings(),
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    app = create_app(_settings(), service=service)
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with TestClient(app) as client:
+            start_msgs = [
+                r.getMessage()
+                for r in caplog.records
+                if r.name == "rcannon.server"
+            ]
+            assert any(
+                "RCAnnon service started" in msg
+                and "default_workflow=optimal" in msg
+                and "local_mcp_enabled=False" in msg
+                and "allowed_namespaces=1" in msg
+                and "kubeconfig_configured=True" in msg
+                for msg in start_msgs
+            )
+
+            caplog.clear()
+            assert client.get(
+                "/api/health", headers=_auth_headers()
+            ).is_success
+            assert client.get(
+                "/api/workflows", headers=_auth_headers()
+            ).is_success
+            assert client.get(
+                "/api/workflows/default", headers=_auth_headers()
+            ).is_success
+            rcannon_routine = [
+                r for r in caplog.records if r.name.startswith("rcannon")
+            ]
+            assert rcannon_routine == []
+
+            caplog.clear()
+            upd = client.put(
+                "/api/workflows/default",
+                headers=_auth_headers(),
+                json={"workflow": "base"},
+            )
+            assert upd.status_code == 200
+            assert any(
+                r.name == "rcannon.server"
+                and r.levelno == logging.INFO
+                and "workflow=base" in r.getMessage()
+                for r in caplog.records
+            )
+
+            caplog.clear()
+            resp = client.post(
+                "/api/analyze",
+                headers=_auth_headers(),
+                json={
+                    "namespace": "demo",
+                    "incident": "Pod failing",
+                    "workflow": "optimal",
+                },
+            )
+            assert resp.status_code == 200
+            assert any(
+                r.name == "rcannon.service"
+                and r.levelno == logging.INFO
+                and "Evidence collection completed" in r.getMessage()
+                and "namespace=demo" in r.getMessage()
+                and "criteria=5" in r.getMessage()
+                and "records=2" in r.getMessage()
+                and "duration_ms=" in r.getMessage()
+                for r in caplog.records
+            )
+            assert any(
+                r.name == "rcannon.server"
+                and r.levelno == logging.INFO
+                and "REST analyze completed" in r.getMessage()
+                and "workflow=optimal" in r.getMessage()
+                and "duration_ms=" in r.getMessage()
+                for r in caplog.records
+            )
+
+            caplog.clear()
+            assert client.get("/api/health").status_code == 401
+            assert client.post(
+                "/api/analyze",
+                headers=_auth_headers(),
+                json={
+                    "namespace": "demo",
+                    "incident": "Pod failing",
+                    "extra": "nope",
+                },
+            ).status_code == 422
+            assert client.post(
+                "/api/analyze",
+                headers=_auth_headers(),
+                json={"namespace": "kube-system", "incident": "Pod failing"},
+            ).status_code == 403
+            assert client.post(
+                "/api/analyze",
+                headers=_auth_headers(),
+                json={"namespace": "BAD_NS", "incident": "Pod failing"},
+            ).status_code == 400
+
+            err_msgs = [
+                (r.levelno, r.getMessage())
+                for r in caplog.records
+                if r.name == "rcannon.server"
+            ]
+            assert any(
+                lvl == logging.WARNING
+                and "status=401" in msg
+                and "reason=unauthorized" in msg
+                for lvl, msg in err_msgs
+            )
+            assert any(
+                lvl == logging.WARNING
+                and "status=422" in msg
+                and "reason=validation_failed" in msg
+                for lvl, msg in err_msgs
+            )
+            assert any(
+                lvl == logging.WARNING
+                and "status=403" in msg
+                and "reason=namespace_denied" in msg
+                for lvl, msg in err_msgs
+            )
+            assert any(
+                lvl == logging.WARNING
+                and "status=400" in msg
+                and "reason=invalid_input" in msg
+                for lvl, msg in err_msgs
+            )
+
+        assert any(
+            r.name == "rcannon.server"
+            and r.levelno == logging.INFO
+            and "RCAnnon service stopped" in r.getMessage()
+            for r in caplog.records
+        )
+
+
+def test_logging_omits_sensitive_data_and_tracebacks(
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+) -> None:
+    from rcannon.service import _default_k8s_factory
+    from rcannon.workflows.openai_client import WorkflowError
+
+    api_key = "sk-log-canary-openai"
+    token = "tok-log-canary-bearer"
+    bad_token = "tok-log-canary-wrong"
+    incident = "incident-description-canary"
+    evidence_canary = "evidence-pod-secret-canary"
+    output_canary = "rca-output-report-canary"
+    raw_err_canary = "raw-upstream-error-canary"
+    kube_path = tmp_path / "canary-kubeconfig-path.yaml"
+    kube_path.write_text("kubeconfig-body-canary: [invalid", encoding="utf-8")
+
+    settings = _settings(
+        token=token,
+        api_key=api_key,
+        kubeconfig=kube_path,
+    )
+    ok_service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(result=output_canary),
+        collector=_fake_collector_factory(
+            snapshot={
+                "manifests": [{"kind": "Pod", "detail": evidence_canary}],
+                "events": [],
+                "logs": [],
+                "metrics": [],
+                "checks": [],
+            }
+        ),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    ok_app = create_app(settings, service=ok_service)
+
+    class _FailingAnalysis(_StubAnalysisService):
+        async def analyze(self, context: Any, *, workflow: Workflow) -> Any:
+            raise WorkflowError(raw_err_canary)
+
+    err_service = RCAnnonService(
+        settings,
+        analysis_service=_FailingAnalysis(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    err_app = create_app(settings, service=err_service)
+
+    no_kube_service = RCAnnonService(
+        _settings(token=token, api_key=api_key, kubeconfig=None),
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+    )
+    no_kube_app = create_app(
+        _settings(token=token, api_key=api_key, kubeconfig=None),
+        service=no_kube_service,
+    )
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with TestClient(ok_app) as client:
+            assert client.get(
+                "/api/health", headers=_auth_headers(bad_token)
+            ).status_code == 401
+            resp = client.post(
+                "/api/analyze",
+                headers=_auth_headers(token),
+                json={
+                    "namespace": "demo",
+                    "incident": incident,
+                    "workflow": "base",
+                },
+            )
+            assert resp.status_code == 200
+
+        with TestClient(err_app) as client:
+            resp = client.post(
+                "/api/analyze",
+                headers=_auth_headers(token),
+                json={"namespace": "demo", "incident": incident},
+            )
+            assert resp.status_code == 502
+
+        with TestClient(no_kube_app) as client:
+            resp = client.post(
+                "/api/analyze",
+                headers=_auth_headers(token),
+                json={"namespace": "demo", "incident": incident},
+            )
+            assert resp.status_code == 503
+
+        with pytest.raises(ConfigurationError):
+            _default_k8s_factory(kube_path)
+
+    rcannon_records = [
+        r for r in caplog.records if r.name.startswith("rcannon")
+    ]
+    assert rcannon_records
+    for record in rcannon_records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in rcannon_records)
+    assert "status=502" in joined
+    assert "status=503" in joined
+    assert "kubeconfig_load_failed" in joined
+    for forbidden in (
+        api_key,
+        token,
+        bad_token,
+        "canary-kubeconfig-path",
+        "kubeconfig-body-canary",
+        incident,
+        evidence_canary,
+        output_canary,
+        raw_err_canary,
+        "Traceback",
+    ):
+        assert forbidden not in joined
+
+
+def test_uvicorn_default_logging_shows_rcannon_info_without_duplicates(
+) -> None:
+    script = (
+        "import logging\n"
+        "import uvicorn.config\n"
+        "from fastapi.testclient import TestClient\n"
+        "from rcannon.config import Settings\n"
+        "from rcannon.server import create_app\n"
+        "cfg = uvicorn.config.Config(\n"
+        "    'rcannon.server:create_app', factory=True\n"
+        ")\n"
+        "cfg.configure_logging()\n"
+        "settings = Settings(rcannon_api_token='tok-test')\n"
+        "_ = create_app(settings)\n"
+        "app = create_app(settings)\n"
+        "access_logger = logging.getLogger('uvicorn.access')\n"
+        "assert len(access_logger.handlers) == 1\n"
+        "assert access_logger.propagate is False\n"
+        "assert len(logging.getLogger('rcannon').handlers) == 1\n"
+        "assert logging.getLogger().handlers == []\n"
+        "with TestClient(app) as client:\n"
+        "    headers = {'Authorization': 'Bearer tok-test'}\n"
+        "    assert client.get('/api/health', headers=headers).is_success\n"
+        "    resp = client.put(\n"
+        "        '/api/workflows/default',\n"
+        "        headers=headers,\n"
+        "        json={'workflow': 'base'},\n"
+        "    )\n"
+        "    assert resp.status_code == 200\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stderr.count("RCAnnon service started") == 1, result.stderr
+    assert result.stderr.count("RCAnnon service stopped") == 1, result.stderr
+    assert result.stderr.count(
+        "REST default workflow updated workflow=base"
+    ) == 1, result.stderr
+    assert "tok-test" not in result.stderr
+    assert "/api/health" not in result.stderr
