@@ -1,8 +1,11 @@
 """Offline tests for the local FastMCP server and locality guard."""
 
 import asyncio
+from contextlib import asynccontextmanager
+import json
 import logging
 from pathlib import Path
+import socket
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -10,6 +13,7 @@ from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 import httpx
 import pytest
+import uvicorn
 
 from rcannon.config import Settings
 from rcannon.contracts import IncidentContext, RCAReport, Workflow
@@ -465,3 +469,301 @@ def test_mcp_logging_outcomes_guard_rejections_and_redaction(
         "Traceback",
     ):
         assert forbidden not in joined
+
+
+class _WorkflowAwareStubAnalysisService:
+    async def analyze(
+        self,
+        context: IncidentContext,
+        workflow: Workflow | str | None = None,
+    ) -> str | RCAReport:
+        selected = Workflow.OPTIMAL if workflow is None else Workflow(workflow)
+        if selected is Workflow.BASE:
+            return "Baseline free-text RCA."
+        return RCAReport(
+            cause=f"Synthetic {selected.value} cause for {context.incident}.",
+            causal_chain="Pod startup failed -> ConfigMap key missing.",
+            supporting_evidence=["Pod api-0 failed in namespace demo."],
+            remediation="Add the missing ConfigMap key.",
+            recovery_check="Confirm pod api-0 becomes Ready.",
+        )
+
+    async def close(self) -> None:
+        return None
+
+
+@asynccontextmanager
+async def _run_loopback_server(app: Any):
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    sock.listen(128)
+    port = sock.getsockname()[1]
+    config = uvicorn.Config(
+        app,
+        host="127.0.0.1",
+        port=port,
+        log_level="error",
+        proxy_headers=False,
+    )
+    server = uvicorn.Server(config)
+    server.install_signal_handlers = lambda: None
+    task = asyncio.create_task(server.serve(sockets=[sock]))
+    try:
+        while not server.started:
+            if task.done():
+                await task
+            await asyncio.sleep(0.01)
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        await task
+        sock.close()
+
+
+def _parse_tool_payload(result: Any) -> dict[str, Any]:
+    if isinstance(getattr(result, "structured_content", None), dict):
+        return result.structured_content
+    return json.loads(result.content[0].text)
+
+
+def test_mcp_disposable_loopback_http_tools_default_off_and_guards() -> None:
+    from fastmcp.exceptions import ToolError
+
+    async def _run() -> None:
+        disabled_app = create_app(_settings(enable_local_mcp=False))
+        async with _run_loopback_server(disabled_app) as base_url:
+            async with httpx.AsyncClient(
+                base_url=base_url, trust_env=False
+            ) as client:
+                for method in ("POST", "GET", "DELETE"):
+                    resp = await client.request(method, "/mcp")
+                    assert resp.status_code == 404
+
+        service = RCAnnonService(
+            _settings(enable_local_mcp=True),
+            analysis_service=_WorkflowAwareStubAnalysisService(),
+            collector=_fake_collector,
+            k8s_client_factory=_fake_k8s_factory,
+        )
+        enabled_app = create_app(
+            _settings(enable_local_mcp=True), service=service
+        )
+        async with _run_loopback_server(enabled_app) as base_url:
+            mcp_url = f"{base_url}/mcp"
+            transport = StreamableHttpTransport(
+                mcp_url,
+                httpx_client_factory=lambda **kwargs: httpx.AsyncClient(
+                    trust_env=False, **kwargs
+                ),
+            )
+            async with Client(transport) as mcp_client:
+                tools = await mcp_client.list_tools()
+                assert sorted(tool.name for tool in tools) == [
+                    "analyze_incident",
+                    "collect_evidence",
+                    "list_workflows",
+                ]
+
+                workflows_payload = _parse_tool_payload(
+                    await mcp_client.call_tool("list_workflows", {})
+                )
+                assert workflows_payload == {
+                    "workflows": ["base", "optimal", "mas"],
+                    "default": "optimal",
+                }
+
+                evidence_payload = _parse_tool_payload(
+                    await mcp_client.call_tool(
+                        "collect_evidence", {"namespace": "demo"}
+                    )
+                )
+                assert evidence_payload == {
+                    "manifests": [{"kind": "Pod", "name": "api-0"}],
+                    "events": [],
+                    "logs": [],
+                    "metrics": [],
+                    "checks": [],
+                }
+
+                base_payload = _parse_tool_payload(
+                    await mcp_client.call_tool(
+                        "analyze_incident",
+                        {
+                            "namespace": "demo",
+                            "incident": "Pod failing",
+                            "workflow": "base",
+                        },
+                    )
+                )
+                assert base_payload == {
+                    "workflow": "base",
+                    "report": "Baseline free-text RCA.",
+                }
+
+                for mode in ("optimal", "mas"):
+                    rca_payload = _parse_tool_payload(
+                        await mcp_client.call_tool(
+                            "analyze_incident",
+                            {
+                                "namespace": "demo",
+                                "incident": "Pod failing",
+                                "workflow": mode,
+                            },
+                        )
+                    )
+                    assert rca_payload["workflow"] == mode
+                    report = RCAReport.model_validate(rca_payload["report"])
+                    assert mode in report.cause
+
+                with pytest.raises(ToolError):
+                    await mcp_client.call_tool(
+                        "analyze_incident",
+                        {
+                            "namespace": "kube-system",
+                            "incident": "Pod failing",
+                        },
+                    )
+
+                with pytest.raises(ToolError):
+                    await mcp_client.call_tool(
+                        "analyze_incident",
+                        {
+                            "namespace": "demo",
+                            "incident": "Pod failing",
+                            "workflow": "unknown",
+                        },
+                    )
+
+            async with httpx.AsyncClient(
+                base_url=base_url, trust_env=False
+            ) as client:
+                bad_host = await client.post(
+                    "/mcp",
+                    headers={"Host": "evil.example.com"},
+                    json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+                )
+                assert bad_host.status_code == 403
+
+                for origin in (
+                    "https://evil.example.com",
+                    "file://localhost",
+                    "null",
+                ):
+                    bad_origin = await client.post(
+                        "/mcp",
+                        headers={"Origin": origin},
+                        json={
+                            "jsonrpc": "2.0",
+                            "id": 1,
+                            "method": "tools/list",
+                        },
+                    )
+                    assert bad_origin.status_code == 403
+
+                ok_origin = await client.post(
+                    "/mcp",
+                    headers={
+                        "Origin": "http://localhost:3000",
+                        "Accept": "application/json, text/event-stream",
+                    },
+                    json={
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "initialize",
+                        "params": {
+                            "protocolVersion": "2025-03-26",
+                            "capabilities": {},
+                            "clientInfo": {
+                                "name": "rcannon-test",
+                                "version": "0.1.0",
+                            },
+                        },
+                    },
+                )
+                assert ok_origin.status_code == 200
+
+    asyncio.run(_run())
+
+
+def test_mcp_guard_ipv6_missing_host_and_analyze_masked_error() -> None:
+    from fastmcp.exceptions import ToolError
+
+    class _BoomAnalysisService(_StubAnalysisService):
+        async def analyze(
+            self,
+            context: IncidentContext,
+            workflow: Workflow | str | None = None,
+        ) -> str | RCAReport:
+            raise RuntimeError("secret-analysis-trace")
+
+    service = RCAnnonService(
+        _settings(enable_local_mcp=True),
+        analysis_service=_BoomAnalysisService(),
+        collector=_fake_collector,
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(_settings(enable_local_mcp=True), service=service)
+
+    with TestClient(app, client=("2001:db8::1", 12345)) as remote_v6:
+        resp = remote_v6.post(
+            "/mcp",
+            headers={"Host": "[::1]:8000"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        )
+        assert resp.status_code == 403
+
+    async def _run() -> None:
+        async with app.router.lifespan_context(app):
+            # Missing Host header must be rejected with 403.
+            statuses: list[int] = []
+
+            async def _receive() -> dict[str, Any]:
+                return {
+                    "type": "http.request",
+                    "body": b"",
+                    "more_body": False,
+                }
+
+            async def _send(message: dict[str, Any]) -> None:
+                if message["type"] == "http.response.start":
+                    statuses.append(message["status"])
+
+            await app(
+                {
+                    "type": "http",
+                    "asgi": {"version": "3.0"},
+                    "http_version": "1.1",
+                    "method": "POST",
+                    "scheme": "http",
+                    "path": "/mcp",
+                    "raw_path": b"/mcp",
+                    "query_string": b"",
+                    "headers": [],
+                    "client": ("127.0.0.1", 12345),
+                    "server": ("127.0.0.1", 8000),
+                },
+                _receive,
+                _send,
+            )
+            assert statuses == [403]
+
+            # IPv6 loopback client with [::1] Host is accepted, and
+            # unexpected analyze_incident errors are masked.
+            transport = StreamableHttpTransport(
+                "http://[::1]:8000/mcp",
+                httpx_client_factory=lambda **kwargs: httpx.AsyncClient(
+                    transport=httpx.ASGITransport(
+                        app=app, client=("::1", 12345)
+                    ),
+                    **kwargs,
+                ),
+            )
+            async with Client(transport) as mcp_client:
+                with pytest.raises(ToolError) as exc_info:
+                    await mcp_client.call_tool(
+                        "analyze_incident",
+                        {"namespace": "demo", "incident": "Pod failing"},
+                    )
+                assert "secret-analysis-trace" not in str(exc_info.value)
+
+    asyncio.run(_run())
