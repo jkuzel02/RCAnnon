@@ -46,6 +46,8 @@ jobs:
         run: uv run --locked pytest tests/src/rcannon/test_server.py
       - name: Run local MCP test
         run: uv run --locked pytest tests/src/rcannon/test_mcp.py
+      - name: Run browser UI test
+        run: uv run --locked pytest tests/src/rcannon/test_ui.py
       - name: Run compose wiring test
         run: uv run --locked pytest tests/src/rcannon/test_compose_wiring.py
       - name: Check Python style
