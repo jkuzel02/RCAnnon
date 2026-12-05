@@ -21,6 +21,7 @@ from .mock_upstream import (
 from .runner import (
     DEFAULT_UI_ANALYZE_PATH,
     _build_parser,
+    check_container_logs,
     check_mcp_disabled,
     check_rest_default,
     check_ui_all_modes,
@@ -366,3 +367,60 @@ def test_smoke_checks_rest_and_disabled_mcp() -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_smoke_checks_container_log_timestamps_and_sanitization() -> None:
+    valid_logs = "\n".join(
+        [
+            "2026-12-05T21:26:10.001Z INFO:     Started server process [1]",
+            (
+                "2026-12-05T21:26:10.010Z INFO rcannon.server: "
+                "RCAnnon service started default_workflow=optimal"
+            ),
+            (
+                "2026-12-05T21:26:10.020Z INFO:     "
+                "Application startup complete."
+            ),
+            (
+                "2026-12-05T21:26:10.100Z INFO:     "
+                '127.0.0.1:54321 - "GET /api/health HTTP/1.1" 200 OK'
+            ),
+        ]
+    )
+    check_container_logs(
+        valid_logs,
+        forbidden_secrets=("tok-secret-123", "sk-secret-456"),
+    )
+
+    missing_runtime_ts = valid_logs.replace(
+        "2026-12-05T21:26:10.020Z INFO:     Application startup complete.",
+        "INFO:     Application startup complete.",
+    )
+    with pytest.raises(AssertionError, match="Uvicorn runtime"):
+        check_container_logs(missing_runtime_ts)
+
+    missing_access_ts = valid_logs.replace(
+        "2026-12-05T21:26:10.100Z INFO:     ",
+        "INFO:     ",
+    )
+    with pytest.raises(AssertionError, match="Uvicorn access"):
+        check_container_logs(missing_access_ts)
+
+    missing_rcannon_ts = valid_logs.replace(
+        "2026-12-05T21:26:10.010Z INFO rcannon.server: ",
+        "INFO rcannon.server: ",
+    )
+    with pytest.raises(AssertionError, match="RCAnnon"):
+        check_container_logs(missing_rcannon_ts)
+
+    duplicate_rcannon = (
+        valid_logs
+        + "\n2026-12-05T21:26:10.011Z INFO rcannon.server: "
+        "RCAnnon service started default_workflow=optimal"
+    )
+    with pytest.raises(AssertionError, match="duplicate"):
+        check_container_logs(duplicate_rcannon)
+
+    leaked = valid_logs + "\n2026-12-05T21:26:10.200Z tok-secret-123"
+    with pytest.raises(AssertionError, match="secret"):
+        check_container_logs(leaked, forbidden_secrets=("tok-secret-123",))

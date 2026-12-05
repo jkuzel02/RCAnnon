@@ -20,6 +20,7 @@ from starlette.routing import Route
 
 from rcannon.config import Settings
 from rcannon.contracts import NonBlankText, RCAReport, TimeWindow, Workflow
+from rcannon.logging_config import RCANNON_LOG_FORMAT, UTCFormatter
 from rcannon.service import (
     ConfigurationError,
     InvalidInputError,
@@ -84,9 +85,7 @@ def _configure_logging(level: int = logging.INFO) -> logging.Logger:
         pkg_logger.setLevel(level)
     if not _has_active_handler(pkg_logger):
         handler = logging.StreamHandler()
-        handler.setFormatter(
-            logging.Formatter("%(levelname)s %(name)s: %(message)s")
-        )
+        handler.setFormatter(UTCFormatter(RCANNON_LOG_FORMAT))
         pkg_logger.addHandler(handler)
     return pkg_logger
 

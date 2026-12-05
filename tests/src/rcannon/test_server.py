@@ -1,10 +1,16 @@
 """Offline tests for the RCAnnon FastAPI server and shared service."""
 
 import asyncio
+from datetime import datetime, timezone
+from importlib import resources
+import json
 import logging
+import os
 from pathlib import Path
+import re
 import subprocess
 import sys
+import time
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -856,13 +862,321 @@ def test_uvicorn_default_logging_shows_rcannon_info_without_duplicates(
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert result.stderr.count("RCAnnon service started") == 1, result.stderr
-    assert result.stderr.count("RCAnnon service stopped") == 1, result.stderr
-    assert result.stderr.count(
-        "REST default workflow updated workflow=base"
-    ) == 1, result.stderr
+    utc_ts = re.compile(
+        r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z INFO rcannon\.server: "
+    )
+    started_lines = [
+        line for line in result.stderr.splitlines()
+        if "RCAnnon service started" in line
+    ]
+    stopped_lines = [
+        line for line in result.stderr.splitlines()
+        if "RCAnnon service stopped" in line
+    ]
+    updated_lines = [
+        line for line in result.stderr.splitlines()
+        if "REST default workflow updated workflow=base" in line
+    ]
+    assert len(started_lines) == 1, result.stderr
+    assert len(stopped_lines) == 1, result.stderr
+    assert len(updated_lines) == 1, result.stderr
+    for line in started_lines + stopped_lines + updated_lines:
+        assert utc_ts.match(line), line
     assert "tok-test" not in result.stderr
     assert "/api/health" not in result.stderr
+
+
+def test_utc_formatters_emit_iso8601_utc_z_regardless_of_timezone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from rcannon.logging_config import (
+        RCANNON_LOG_FORMAT,
+        UTCAccessFormatter,
+        UTCDefaultFormatter,
+        UTCFormatter,
+    )
+
+    monkeypatch.setenv("TZ", "EST+5")
+    if hasattr(time, "tzset"):
+        time.tzset()
+    try:
+        assert logging.Formatter.converter is time.localtime
+
+        def _record(
+            name: str,
+            msg: str,
+            args: tuple[Any, ...] = (),
+        ) -> logging.LogRecord:
+            rec = logging.LogRecord(
+                name=name,
+                level=logging.INFO,
+                pathname=__file__,
+                lineno=1,
+                msg=msg,
+                args=args,
+                exc_info=None,
+            )
+            rec.created = 1700000000.05
+            rec.msecs = 50.0
+            return rec
+
+        rcannon_fmt = UTCFormatter(RCANNON_LOG_FORMAT)
+        rcannon_line = rcannon_fmt.format(
+            _record("rcannon.server", "RCAnnon service started")
+        )
+        assert rcannon_line == (
+            "2023-11-14T22:13:20.050Z INFO rcannon.server: "
+            "RCAnnon service started"
+        )
+
+        custom_date_fmt = UTCFormatter(
+            RCANNON_LOG_FORMAT, datefmt="%Y-%m-%dT%H:%M:%SZ"
+        )
+        assert custom_date_fmt.format(
+            _record("rcannon.server", "ping")
+        ) == "2023-11-14T22:13:20Z INFO rcannon.server: ping"
+
+        default_fmt = UTCDefaultFormatter(
+            "%(asctime)s %(levelprefix)s %(message)s", use_colors=False
+        )
+        default_line = default_fmt.format(
+            _record("uvicorn.error", "Application startup complete.")
+        )
+        assert default_line == (
+            "2023-11-14T22:13:20.050Z INFO:     Application startup complete."
+        )
+
+        access_fmt = UTCAccessFormatter(
+            '%(asctime)s %(levelprefix)s %(client_addr)s - '
+            '"%(request_line)s" %(status_code)s',
+            use_colors=False,
+        )
+        access_line = access_fmt.format(
+            _record(
+                "uvicorn.access",
+                '%s - "%s %s HTTP/%s" %d',
+                ("127.0.0.1:54321", "GET", "/api/health", "1.1", 200),
+            )
+        )
+        assert access_line == (
+            "2023-11-14T22:13:20.050Z INFO:     "
+            '127.0.0.1:54321 - "GET /api/health HTTP/1.1" 200 OK'
+        )
+    finally:
+        monkeypatch.delenv("TZ", raising=False)
+        if hasattr(time, "tzset"):
+            time.tzset()
+
+
+def test_packaged_logging_json_formats_uvicorn_and_rcannon_utc_no_dups(
+) -> None:
+    resource = resources.files("rcannon").joinpath("logging.json")
+    assert resource.is_file()
+    parsed = json.loads(resource.read_text(encoding="utf-8"))
+    assert parsed["version"] == 1
+    assert parsed["disable_existing_loggers"] is False
+
+    script = (
+        "from importlib import resources\n"
+        "import logging\n"
+        "import uvicorn.config\n"
+        "from fastapi.testclient import TestClient\n"
+        "from rcannon.config import Settings\n"
+        "from rcannon.server import create_app\n"
+        "with resources.as_file(\n"
+        "    resources.files('rcannon').joinpath('logging.json')\n"
+        ") as cfg_path:\n"
+        "    cfg = uvicorn.config.Config(\n"
+        "        'rcannon.server:create_app',\n"
+        "        factory=True,\n"
+        "        log_config=str(cfg_path),\n"
+        "    )\n"
+        "    cfg.configure_logging()\n"
+        "settings = Settings(rcannon_api_token='tok-log-secret')\n"
+        "_ = create_app(settings)\n"
+        "app = create_app(settings)\n"
+        "assert len(logging.getLogger('uvicorn').handlers) == 1\n"
+        "assert len(logging.getLogger('uvicorn.access').handlers) == 1\n"
+        "assert len(logging.getLogger('rcannon').handlers) == 1\n"
+        "assert logging.getLogger('rcannon').propagate is False\n"
+        "assert logging.getLogger().handlers == []\n"
+        "logging.getLogger('uvicorn.error').info(\n"
+        "    'Application startup complete.'\n"
+        ")\n"
+        "logging.getLogger('uvicorn.access').info(\n"
+        "    '%s - \"%s %s HTTP/%s\" %d',\n"
+        "    '127.0.0.1:54321',\n"
+        "    'GET',\n"
+        "    '/api/health',\n"
+        "    '1.1',\n"
+        "    200,\n"
+        ")\n"
+        "with TestClient(app) as client:\n"
+        "    headers = {'Authorization': 'Bearer tok-log-secret'}\n"
+        "    assert client.get('/api/health', headers=headers).is_success\n"
+    )
+    env = os.environ.copy()
+    env["TZ"] = "EST+5"
+    before = datetime.now(timezone.utc)
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    after = datetime.now(timezone.utc)
+    assert result.returncode == 0, result.stderr
+
+    ts_prefix = re.compile(
+        r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z) (.+)$"
+    )
+    stderr_lines = [
+        line for line in result.stderr.splitlines() if line.strip()
+    ]
+    stdout_lines = [
+        line for line in result.stdout.splitlines() if line.strip()
+    ]
+    assert stderr_lines, result.stderr
+    assert stdout_lines, result.stdout
+
+    for line in stderr_lines + stdout_lines:
+        match = ts_prefix.match(line)
+        assert match is not None, f"Missing UTC ISO 8601 Z timestamp: {line!r}"
+        ts = datetime.fromisoformat(match.group(1))
+        assert ts.tzinfo == timezone.utc
+        assert (
+            before.timestamp() - 5 <= ts.timestamp() <= after.timestamp() + 5
+        )
+
+    assert result.stderr.count("Application startup complete.") == 1
+    assert result.stderr.count("RCAnnon service started") == 1
+    assert result.stderr.count("RCAnnon service stopped") == 1
+    assert any(
+        'GET /api/health HTTP/1.1" 200 OK' in line for line in stdout_lines
+    ), result.stdout
+    assert "tok-log-secret" not in result.stderr
+    assert "tok-log-secret" not in result.stdout
+
+
+def test_uvicorn_cli_resolves_uvicorn_log_config_env_var(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import importlib
+
+    from click.testing import CliRunner
+    import uvicorn.config
+
+    uvicorn_main = importlib.import_module("uvicorn.main")
+    captured: dict[str, Any] = {}
+
+    def _fake_run(app: Any, **kwargs: Any) -> None:
+        captured["app"] = app
+        captured.update(kwargs)
+
+    monkeypatch.setattr(uvicorn_main, "run", _fake_run)
+    cli_args = [
+        "rcannon.server:create_app",
+        "--factory",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000",
+        "--no-proxy-headers",
+    ]
+
+    with resources.as_file(
+        resources.files("rcannon").joinpath("logging.json")
+    ) as cfg_path:
+        result = CliRunner().invoke(
+            uvicorn_main.main,
+            cli_args,
+            env={"UVICORN_LOG_CONFIG": str(cfg_path)},
+        )
+        assert result.exit_code == 0, result.output
+        assert captured["app"] == "rcannon.server:create_app"
+        assert captured["factory"] is True
+        assert captured["log_config"] == str(cfg_path)
+
+    captured.clear()
+    fallback_result = CliRunner().invoke(
+        uvicorn_main.main,
+        cli_args,
+        env={},
+    )
+    assert fallback_result.exit_code == 0, fallback_result.output
+    assert captured["log_config"] == uvicorn.config.LOGGING_CONFIG
+
+
+def test_create_app_preserves_developer_custom_logging() -> None:
+    env = os.environ.copy()
+    env["TZ"] = "EST+5"
+
+    # Case 1: Custom root logging configured before create_app.
+    root_script = (
+        "import logging\n"
+        "from fastapi.testclient import TestClient\n"
+        "from rcannon.config import Settings\n"
+        "from rcannon.server import create_app\n"
+        "logging.basicConfig(\n"
+        "    level=logging.INFO,\n"
+        "    format='CUSTOM-ROOT %(levelname)s %(name)s %(message)s',\n"
+        ")\n"
+        "app = create_app(Settings(rcannon_api_token='tok-custom-root'))\n"
+        "assert logging.getLogger('rcannon').handlers == []\n"
+        "with TestClient(app) as client:\n"
+        "    assert client.get(\n"
+        "        '/api/health',\n"
+        "        headers={'Authorization': 'Bearer tok-custom-root'},\n"
+        "    ).is_success\n"
+    )
+    root_res = subprocess.run(
+        [sys.executable, "-c", root_script],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    assert root_res.returncode == 0, root_res.stderr
+    assert root_res.stderr.count(
+        "CUSTOM-ROOT INFO rcannon.server RCAnnon service started"
+    ) == 1, root_res.stderr
+    assert "tok-custom-root" not in root_res.stderr
+
+    # Case 2: Custom rcannon logger handler and WARNING level preserved.
+    pkg_script = (
+        "import logging\n"
+        "from fastapi.testclient import TestClient\n"
+        "from rcannon.config import Settings\n"
+        "from rcannon.server import create_app\n"
+        "pkg = logging.getLogger('rcannon')\n"
+        "pkg.setLevel(logging.WARNING)\n"
+        "pkg.propagate = False\n"
+        "handler = logging.StreamHandler()\n"
+        "handler.setFormatter(\n"
+        "    logging.Formatter('CUSTOM-PKG %(levelname)s %(message)s')\n"
+        ")\n"
+        "pkg.addHandler(handler)\n"
+        "app = create_app(Settings(rcannon_api_token='tok-custom-pkg'))\n"
+        "assert pkg.level == logging.WARNING\n"
+        "assert len(pkg.handlers) == 1\n"
+        "with TestClient(app) as client:\n"
+        "    assert client.get('/api/health').status_code == 401\n"
+    )
+    pkg_res = subprocess.run(
+        [sys.executable, "-c", pkg_script],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    assert pkg_res.returncode == 0, pkg_res.stderr
+    assert "RCAnnon service started" not in pkg_res.stderr
+    assert pkg_res.stderr.count(
+        "CUSTOM-PKG WARNING REST request failed path=/api/health "
+        "status=401 reason=unauthorized"
+    ) == 1, pkg_res.stderr
+    assert "tok-custom-pkg" not in pkg_res.stderr
 
 
 def test_logging_startup_and_shutdown_failures_sanitized(

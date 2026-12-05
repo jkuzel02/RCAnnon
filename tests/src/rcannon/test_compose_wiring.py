@@ -71,9 +71,13 @@ def test_dockerfile_wiring() -> None:
     assert "RCANNON_ENABLE_LOCAL_MCP=false" in dockerfile
     assert "RCANNON_UI_LOOPBACK_PUBLISH=true" not in dockerfile
     assert "RCA_KUBECONFIG_FILE=/etc/rcannon/kubeconfig" in dockerfile
+    assert "UVICORN_LOG_CONFIG=/app/logging.json" in dockerfile
+    assert "/app/src/rcannon/logging.json /app/logging.json" in dockerfile
     assert '"rcannon.server:create_app"' in dockerfile
     assert '"--factory"' in dockerfile
     assert '"--no-proxy-headers"' in dockerfile
+    assert '"--log-config"' not in dockerfile
+    assert '"/app/logging.json"' not in dockerfile
 
 
 def test_compose_default_wiring() -> None:
@@ -92,6 +96,7 @@ def test_compose_default_wiring() -> None:
     assert env["KUBECONFIG_FILE"] == ""
     assert env["OPENAI_BASE_URL"] == "https://api.openai.com/v1"
     assert env["OPENAI_MODEL"] == "gpt-4o-mini"
+    assert "UVICORN_LOG_CONFIG" not in env
 
     ports = svc["ports"]
     assert len(ports) == 1
@@ -207,6 +212,7 @@ def test_compose_local_mcp_overlay_wiring() -> None:
     svc = cfg["services"]["rcannon"]
     assert svc["environment"]["RCANNON_ENABLE_LOCAL_MCP"] == "true"
     assert svc["environment"]["RCANNON_UI_LOOPBACK_PUBLISH"] == "false"
+    assert "UVICORN_LOG_CONFIG" not in svc["environment"]
     assert svc["network_mode"] == "host"
     assert not svc.get("ports")
     assert svc["command"] == [
