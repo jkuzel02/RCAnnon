@@ -1,6 +1,6 @@
 # Getting Started
 
-RCAnnon currently ships the **backend service only** (`rcannon.server:create_app` on port `8000`): a bearer-authenticated **FastAPI** REST API at `/api` and an opt-in local **FastMCP** server at `/mcp` (Streamable HTTP). There is no browser UI yet.
+RCAnnon ships the **backend service** (`rcannon.server:create_app` on port `8000`): a bearer-authenticated **FastAPI** REST API at `/api` and an opt-in local **FastMCP** server at `/mcp` (Streamable HTTP).
 
 ## 1. Create `.env`
 

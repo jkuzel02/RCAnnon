@@ -20,19 +20,19 @@ The prompt demonstrates three cases: image pull failure, Service selector mismat
 
 ## Multi-Agent System (MAS)
 
-In the MAS workflow, the Configuration, Networking, Events, and Telemetry specialists analyze evidence from the same incident snapshot in parallel. The Report Synthesizer checks their findings against the full incident context and produces the final RCA.
+In the MAS workflow, the Configuration, Networking, Events, and Telemetry specialists analyze evidence from the same incident snapshot in parallel. The Report Synthesizer prompt asks the model to compare findings with available evidence and produce the final RCA.
 
 ![One incident snapshot feeds Configuration, Networking, Events, and Telemetry in parallel. The Report Synthesizer uses their reports and the full incident context to produce the final RCA.](diagrams/mas-workflow.svg)
 
-| Agent | Input fields | Responsibility |
+| Agent | Input fields | Fields analyzed |
 | --- | --- | --- |
-| [**Configuration Specialist**](../src/rcannon/prompts/mas/01-config.md) | `resources` | Audit workload manifests, probes, RBAC, and storage configuration, including PVCs, PVs, StorageClasses, and CSI driver references. |
-| [**Networking Specialist**](../src/rcannon/prompts/mas/02-network.md) | `resources`, `checks`, `flow_logs` | Trace traffic through Services, EndpointSlices, Ingress, Gateway API, CNI, and service meshes. Evaluate NetworkPolicy and use protocol evidence to distinguish resolution, transport, handshake, and application failures. |
-| [**Events Specialist**](../src/rcannon/prompts/mas/03-events.md) | `logs`, `events` | Correlate container logs and Kubernetes events to reconstruct startup, restart, scheduling, and volume failures. |
-| [**Telemetry Specialist**](../src/rcannon/prompts/mas/04-telemetry.md) | `metrics`, `time_window`, `resource_limits` | Assess CPU throttling, memory usage, scheduling capacity, and storage I/O or capacity when measured. |
-| [**Report Synthesizer**](../src/rcannon/prompts/mas/report-synthesizer.md) | `context`, `agent_reports` | Verify claims against raw evidence, reconcile conflicting findings, and produce the final RCA. Identify gaps when the cause cannot be determined. |
+| [**Configuration Specialist**](../src/rcannon/prompts/mas/01-config.md) | `resources` | Workload manifests, probes, and ConfigMap metadata in `resources` (storage/RBAC resources are not collected by the built-in collector). |
+| [**Networking Specialist**](../src/rcannon/prompts/mas/02-network.md) | `resources`, `checks`, `flow_logs` | Services, Pod network/readiness state, and status-based checks (`flow_logs` is an optional field unavailable with the built-in collector). |
+| [**Events Specialist**](../src/rcannon/prompts/mas/03-events.md) | `logs`, `events` | Container logs and Kubernetes events for startup, restart, scheduling, and volume messages. |
+| [**Telemetry Specialist**](../src/rcannon/prompts/mas/04-telemetry.md) | `metrics`, `time_window`, `resource_limits` | Pod CPU and memory metrics when available, `time_window`, and `resource_limits` (`resource_limits` is an optional field unavailable with the built-in collector). |
+| [**Report Synthesizer**](../src/rcannon/prompts/mas/report-synthesizer.md) | `context`, `agent_reports` | Compares specialist reports against `context` and produces the final RCA JSON shape. |
 
-Each specialist returns one JSON report with an `agent` identifier. In table order, those identifiers are `configuration`, `networking`, `events`, and `telemetry`. The Report Synthesizer accepts the available reports and the full incident context, which can include optional `flow_logs`. It can reach a diagnosis when some reports are missing if the raw evidence supports it.
+Each specialist returns one JSON report with an `agent` identifier. In table order, those identifiers are `configuration`, `networking`, `events`, and `telemetry`. The Report Synthesizer accepts the available reports and the full incident context, which can include optional `flow_logs` (unavailable with the built-in collector). It can reach a diagnosis when some reports are missing if the raw evidence supports it.
 
 ## Prompt Design Methodology
 

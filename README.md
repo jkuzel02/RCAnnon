@@ -2,9 +2,6 @@
 
 # RCAnnon
 
-**Out-of-Cluster AI Root Cause Analysis for Kubernetes**
-*Read-only. Blast-radius proof. Evidence-verified.*
-
 [![GHCR Container Image](https://img.shields.io/badge/GHCR-container%20image-2496ED?style=flat-square&logo=docker&logoColor=white)](./docs/container-image.md)
 [![Python and uv](https://img.shields.io/badge/Python-uv-3776AB?style=flat-square&logo=python&logoColor=white)](./pyproject.toml)
 [![LangGraph Workflows](https://img.shields.io/badge/LangGraph-agentic%20workflows-111827?style=flat-square)](./docs/architecture.md)
@@ -14,31 +11,13 @@
 
 ---
 
-**RCAnnon** runs off-cluster on an independent management host. It captures a **redacted, read-only Kubernetes evidence snapshot** once, freezes it under a **single SHA-256 hash**.
+RCAnnon runs Kubernetes root cause analysis from a Docker Compose host. Send an incident and an allowed namespace through the REST API or local MCP. RCAnnon collects evidence from the configured cluster and sends it to an OpenAI-compatible model.
 
-Currently three comparable LangGraph workflows (`base`, `optimal`, and parallel multi-agent `mas`) are being tested over **exactly same evidence**.
-
-| Common Pain Point | How RCAnnon Solves It |
-| --- | --- |
-| **In-cluster tools die during outages** | Runs independently on a **Docker Compose host** or inside a **separate management Kubernetes cluster**, with zero dependency on the target cluster's CNI, ingress, or monitoring stack. |
-| **Ad-hoc debugging leaks cluster secrets** | Enforces strict `get` / `list` read-only RBAC and allowlisted namespaces—**never reads `Secret` values, runs `pod exec`, or mutates resources**, and scrubs bearer tokens before storage or inference. |
-| **Agents invent causes over missing telemetry** | Deterministic claim validation in `mas` cross-checks cited `Kind/name` objects, logs, and metrics against the snapshot; missing signals surface honestly as `qualified` or `insufficient_evidence`. |
-
-> *"So I Can't Run RCAnnon Inside a Kubernetes Cluster?"* - Of course you can, it is packed as container like any other. Just run RCAnnon in a separate management cluster with read-only access to the target cluster. Otherwiese if RCAnnon runs in the target cluster, the same outage could take it down as well.
-
-## How It Works
-
-Submit an incident through an API call. RCAnnon analyzes Kubernetes evidence collected with read-only access and reports any gaps it detects.
-
-![Architecture overview](docs/diagrams/architecture.svg)
-
-To dive deeper into the architecture, see the [architecture guide](docs/architecture.md).
+Baseline returns plain text. Optimal and MAS return a report checked against a JSON schema. The same-snapshot benchmark can compare the three modes using one collection.
 
 ## Documentation
 
-Ready to try or deploy RCAnnon? Release `0.7.1` ships the backend REST API (`/api`) and opt-in local MCP server (`/mcp`); the browser UI is not included yet.
-
-- [Getting Started](./docs/getting-started.md) — GHCR Compose quick start, `.env` and dedicated read-only kubeconfig setup, and authenticated REST `curl` examples.
+- [Getting Started](./docs/getting-started.md) — GHCR Compose quick start, `.env` and dedicated read-only kubeconfig setup.
 - [Container Image and Compose Deployment](./docs/container-image.md) — `compose.yaml`, `compose.build.yaml`, `compose.local-mcp.yaml`, and image verification.
 - [REST API and Local MCP Reference](./docs/api.md) — endpoints, methods, output modes, error codes, and `/mcp` tools.
 - [Architecture](./docs/architecture.md) — `src/` service design, LangGraph workflows, and runtime flow.
