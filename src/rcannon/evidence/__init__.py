@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable, Mapping
 from datetime import date
+import logging
 import re
 from typing import Any
 
@@ -33,6 +34,7 @@ _PRIVATE_KEY = re.compile(
 )
 
 Record = dict[str, Any]
+logger = logging.getLogger(__name__)
 
 
 class EvidenceReadError(RuntimeError):
@@ -59,6 +61,11 @@ def _read(
             detail = f"HTTP {status}"
         else:
             detail = "request failed"
+        logger.error(
+            "Kubernetes evidence read failed category=%s detail=%s",
+            category,
+            detail,
+        )
         raise EvidenceReadError(f"Kubernetes {category}: {detail}") from None
 
 

@@ -1,5 +1,6 @@
 from importlib import import_module
 import json
+import logging
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
@@ -404,3 +405,34 @@ def test_collect_evidence_redacts_a_flag_value_without_hiding_next_arg(
     report = json.dumps(result)
     assert "canary" not in report
     assert "--legacy-export" in report
+
+
+def test_collect_evidence_logs_sanitized_read_error(
+    kubernetes_apis: tuple[Mock, Mock],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    service = import_module("rcannon.evidence")
+    core_api, custom_api = kubernetes_apis
+    error = RuntimeError("Bearer denied-log-canary")
+    error.status = 403
+    core_api.list_namespaced_event.side_effect = error
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with pytest.raises(service.EvidenceReadError):
+            service.collect_evidence(
+                namespace="payments",
+                criteria=("events",),
+                core_api=core_api,
+                custom_api=custom_api,
+            )
+
+    records = [r for r in caplog.records if r.name == "rcannon.evidence"]
+    assert records
+    for record in records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in records)
+    assert "category=events" in joined
+    assert "HTTP 403" in joined
+    assert "denied-log-canary" not in joined
+    assert "Bearer" not in joined

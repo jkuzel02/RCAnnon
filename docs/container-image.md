@@ -142,6 +142,36 @@ directly:
 uv run --locked --env-file .env uvicorn rcannon.server:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
+## Application logs
+
+View container logs—including `INFO`-level RCAnnon application logs and
+Uvicorn access logs—with:
+
+```sh
+docker compose logs rcannon
+```
+
+RCAnnon emits standard Python logs under `rcannon.*` for:
+
+- **Service lifecycle:** startup configuration flags (default workflow, local
+  MCP status, allowlisted namespace count, kubeconfig configured) and shutdown.
+- **REST API outcomes:** default workflow updates, `/api/analyze` completions
+  (workflow name and duration), and sanitized failures (`400`, `401`, `403`,
+  `422`, `502`, `503`).
+- **Local MCP outcomes:** locality guard rejections (`403`) and
+  `list_workflows`, `collect_evidence`, and `analyze_incident` completions or
+  sanitized failures with durations.
+- **Evidence collection:** allowlisted namespace collection completions
+  (criteria and record counts, duration) and sanitized Kubernetes read or
+  configuration failures.
+- **RCA workflow execution:** workflow start, completion (workflow name,
+  duration, token-usage status), MAS specialist omissions, and sanitized
+  model or workflow failures.
+
+Application logs omit credentials, authorization headers, kubeconfig paths and
+contents, prompts, incident descriptions, collected evidence, model output, raw
+errors, and tracebacks.
+
 ## Troubleshooting
 
 - **Confirm the resolved image before starting:**

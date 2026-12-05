@@ -2,7 +2,9 @@
 
 import asyncio
 from collections.abc import Callable, Iterable
+import logging
 from pathlib import Path
+import time
 from typing import Any
 
 from kubernetes import client as k8s_client
@@ -27,6 +29,13 @@ from rcannon.workflows import AnalysisService
 from rcannon.workflows.openai_client import WorkflowError
 
 
+logger = logging.getLogger(__name__)
+
+
+def _duration_ms(started: float) -> float:
+    return max(0.0, round((time.perf_counter() - started) * 1000.0, 1))
+
+
 class InvalidInputError(ValueError):
     """Raised when caller input fails validation."""
 
@@ -48,6 +57,9 @@ def _default_k8s_factory(
 ) -> tuple[Any, Any, Any]:
     """Load one configured kubeconfig and build read-only clients."""
     if rca_kubeconfig_file is None:
+        logger.error(
+            "Kubernetes client setup failed reason=kubeconfig_not_configured"
+        )
         raise ConfigurationError("RCA_KUBECONFIG_FILE is not configured.")
     try:
         configuration = k8s_client.Configuration()
@@ -62,7 +74,12 @@ def _default_k8s_factory(
             k8s_client.CustomObjectsApi(api_client),
             api_client,
         )
-    except Exception:
+    except Exception as exc:
+        logger.error(
+            "Kubernetes client setup failed reason=kubeconfig_load_failed "
+            "error_type=%s",
+            type(exc).__name__,
+        )
         raise ConfigurationError(
             "Failed to load the configured kubeconfig."
         ) from None
@@ -105,6 +122,7 @@ class RCAnnonService:
         try:
             selected = Workflow(workflow)
         except ValueError:
+            logger.warning("Default workflow update rejected")
             raise InvalidInputError(
                 "Workflow must be base, optimal, or mas."
             ) from None
@@ -116,12 +134,17 @@ class RCAnnonService:
             self._settings.rca_kubeconfig_file is None
             and self._k8s_factory is _default_k8s_factory
         ):
+            logger.error(
+                "Configuration check failed reason=kubeconfig_not_configured"
+            )
             raise ConfigurationError("RCA_KUBECONFIG_FILE is not configured.")
 
     def _authorize_namespace(self, namespace: str) -> None:
         if not is_kubernetes_namespace(namespace):
+            logger.warning("Namespace validation failed")
             raise InvalidInputError("Invalid Kubernetes namespace.")
         if namespace not in self._settings.allowed_namespaces:
+            logger.warning("Namespace access denied")
             raise NamespaceDeniedError(
                 "Namespace is not in the configured allowlist."
             )
@@ -130,6 +153,10 @@ class RCAnnonService:
         if self._analysis_service is not None:
             return self._analysis_service
         if not self._settings.openai_api_key:
+            logger.error(
+                "Configuration check failed "
+                "reason=openai_api_key_not_configured"
+            )
             raise ConfigurationError("OPENAI_API_KEY is not configured.")
         self._analysis_service = AnalysisService(self._settings)
         return self._analysis_service
@@ -148,6 +175,11 @@ class RCAnnonService:
             else tuple(dict.fromkeys(criteria))
         )
         if any(c not in EVIDENCE_CRITERIA for c in selected_criteria):
+            logger.warning(
+                "Evidence collection rejected namespace=%s "
+                "reason=invalid_criteria",
+                namespace,
+            )
             raise InvalidInputError("Invalid evidence request.")
 
         def _collect_once() -> dict[str, list[Record]]:
@@ -166,14 +198,56 @@ class RCAnnonService:
                 if callable(close_fn):
                     close_fn()
 
+        started = time.perf_counter()
         try:
-            return await asyncio.to_thread(_collect_once)
+            snapshot = await asyncio.to_thread(_collect_once)
+        except ConfigurationError:
+            raise
         except ValueError:
+            logger.warning(
+                "Evidence collection failed namespace=%s "
+                "reason=invalid_request duration_ms=%.1f",
+                namespace,
+                _duration_ms(started),
+            )
             raise InvalidInputError("Invalid evidence request.") from None
         except EvidenceReadError:
+            logger.error(
+                "Evidence collection failed namespace=%s "
+                "reason=upstream_read_error duration_ms=%.1f",
+                namespace,
+                _duration_ms(started),
+            )
             raise UpstreamError(
                 "Failed to collect Kubernetes evidence."
             ) from None
+        except Exception as exc:
+            logger.error(
+                "Evidence collection failed namespace=%s "
+                "reason=unexpected_error error_type=%s duration_ms=%.1f",
+                namespace,
+                type(exc).__name__,
+                _duration_ms(started),
+            )
+            raise
+        record_count = (
+            sum(
+                len(items)
+                for items in snapshot.values()
+                if isinstance(items, list)
+            )
+            if isinstance(snapshot, dict)
+            else 0
+        )
+        logger.info(
+            "Evidence collection completed namespace=%s criteria=%d "
+            "records=%d duration_ms=%.1f",
+            namespace,
+            len(selected_criteria),
+            record_count,
+            _duration_ms(started),
+        )
+        return snapshot
 
     async def analyze(
         self,
@@ -194,6 +268,12 @@ class RCAnnonService:
         try:
             IncidentContext(incident=incident, time_window=time_window)
         except ValidationError:
+            logger.warning(
+                "RCA analysis rejected namespace=%s workflow=%s "
+                "reason=invalid_input",
+                namespace,
+                selected.value,
+            )
             raise InvalidInputError(
                 "Invalid incident or time window."
             ) from None
@@ -206,16 +286,40 @@ class RCAnnonService:
                 **snapshot,
             )
         except ValidationError:
+            logger.error(
+                "RCA analysis failed namespace=%s workflow=%s "
+                "reason=invalid_evidence",
+                namespace,
+                selected.value,
+            )
             raise UpstreamError(
                 "Collected Kubernetes evidence is invalid."
             ) from None
 
+        started = time.perf_counter()
         try:
             result = await analysis_service.analyze(context, workflow=selected)
         except WorkflowError:
+            logger.error(
+                "RCA analysis failed namespace=%s workflow=%s "
+                "reason=workflow_error duration_ms=%.1f",
+                namespace,
+                selected.value,
+                _duration_ms(started),
+            )
             raise UpstreamError(
                 "RCA model analysis failed."
             ) from None
+        except Exception as exc:
+            logger.error(
+                "RCA analysis failed namespace=%s workflow=%s "
+                "reason=unexpected_error error_type=%s duration_ms=%.1f",
+                namespace,
+                selected.value,
+                type(exc).__name__,
+                _duration_ms(started),
+            )
+            raise
         return selected, result
 
     @staticmethod
@@ -223,6 +327,7 @@ class RCAnnonService:
         try:
             return Workflow(workflow)
         except ValueError:
+            logger.warning("Invalid workflow requested")
             raise InvalidInputError(
                 "Workflow must be base, optimal, or mas."
             ) from None

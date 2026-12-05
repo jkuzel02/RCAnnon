@@ -1,10 +1,12 @@
 """Stateless analysis service selecting Baseline, Optimal, or MAS."""
 
 from dataclasses import dataclass
+import logging
 import time
 from typing import Any, Literal
 
 import httpx
+from pydantic import ValidationError
 
 from rcannon.config import Settings
 from rcannon.contracts import IncidentContext, RCAReport, Workflow
@@ -16,7 +18,11 @@ from rcannon.workflows.graphs import (
 from rcannon.workflows.openai_client import (
     OpenAICompatibleClient,
     TokenUsage,
+    WorkflowError,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -94,22 +100,68 @@ class AnalysisService:
         workflow: Workflow | str | None = None,
     ) -> AnalysisMetricsResult:
         """Run the selected workflow and return output with metrics."""
-        selected = (
-            self._settings.default_workflow
-            if workflow is None
-            else Workflow(workflow)
-        )
-        validated_context = IncidentContext.model_validate(context)
+        try:
+            selected = (
+                self._settings.default_workflow
+                if workflow is None
+                else Workflow(workflow)
+            )
+        except ValueError:
+            logger.warning("RCA workflow rejected reason=invalid_workflow")
+            raise
+        try:
+            validated_context = IncidentContext.model_validate(context)
+        except ValidationError:
+            logger.warning(
+                "RCA workflow rejected workflow=%s reason=invalid_context",
+                selected.value,
+            )
+            raise
         context_payload = validated_context.model_dump(mode="json")
 
         graph = self._graphs[selected]
+        logger.info("RCA workflow started workflow=%s", selected.value)
         started = time.perf_counter()
-        output = await graph.ainvoke({"context": context_payload})
-        latency_ms = round((time.perf_counter() - started) * 1000.0, 3)
+        try:
+            output = await graph.ainvoke({"context": context_payload})
+        except WorkflowError as exc:
+            latency_ms = max(
+                0.0, round((time.perf_counter() - started) * 1000.0, 3)
+            )
+            logger.error(
+                "RCA workflow failed workflow=%s reason=workflow_error "
+                "error_type=%s duration_ms=%.1f",
+                selected.value,
+                type(exc).__name__,
+                latency_ms,
+            )
+            raise
+        except Exception as exc:
+            latency_ms = max(
+                0.0, round((time.perf_counter() - started) * 1000.0, 3)
+            )
+            logger.error(
+                "RCA workflow failed workflow=%s reason=unexpected_error "
+                "error_type=%s duration_ms=%.1f",
+                selected.value,
+                type(exc).__name__,
+                latency_ms,
+            )
+            raise
+        latency_ms = max(
+            0.0, round((time.perf_counter() - started) * 1000.0, 3)
+        )
 
         token_usage, usage_status = _aggregate_usage(output.get("usages", []))
         result_output: str | RCAReport = (
             output["result"] if selected == Workflow.BASE else output["report"]
+        )
+        logger.info(
+            "RCA workflow completed workflow=%s duration_ms=%.1f "
+            "usage_status=%s",
+            selected.value,
+            latency_ms,
+            usage_status,
         )
         return AnalysisMetricsResult(
             output=result_output,

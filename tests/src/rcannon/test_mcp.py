@@ -1,6 +1,7 @@
 """Offline tests for the local FastMCP server and locality guard."""
 
 import asyncio
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -335,3 +336,132 @@ def test_enable_local_mcp_env_flag_parsing(
     assert Settings.from_env().enable_local_mcp is True
     monkeypatch.setenv("RCANNON_ENABLE_LOCAL_MCP", "false")
     assert Settings.from_env().enable_local_mcp is False
+
+
+def test_mcp_logging_outcomes_guard_rejections_and_redaction(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from fastmcp.exceptions import ToolError
+
+    incident_canary = "mcp-incident-canary"
+    output_canary = "mcp-output-canary"
+    raw_err_canary = "mcp-raw-secret-canary"
+    bad_host = "evil-host-canary.example"
+    bad_origin = "https://evil-origin-canary.example"
+
+    class _CanaryAnalysis(_StubAnalysisService):
+        async def analyze(
+            self,
+            context: IncidentContext,
+            workflow: Workflow | str | None = None,
+        ) -> str | RCAReport:
+            return output_canary
+
+    service = RCAnnonService(
+        _settings(enable_local_mcp=True),
+        analysis_service=_CanaryAnalysis(),
+        collector=_fake_collector,
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(_settings(enable_local_mcp=True), service=service)
+
+    def _boom_collector(**_kwargs: Any) -> dict[str, list[Any]]:
+        raise RuntimeError(raw_err_canary)
+
+    boom_service = RCAnnonService(
+        _settings(enable_local_mcp=True),
+        analysis_service=_CanaryAnalysis(),
+        collector=_boom_collector,
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    boom_app = create_app(
+        _settings(enable_local_mcp=True), service=boom_service
+    )
+
+    async def _run() -> None:
+        async with app.router.lifespan_context(app):
+            transport = StreamableHttpTransport(
+                "http://127.0.0.1:8000/mcp",
+                httpx_client_factory=lambda **kwargs: httpx.AsyncClient(
+                    transport=httpx.ASGITransport(
+                        app=app, client=("127.0.0.1", 12345)
+                    ),
+                    **kwargs,
+                ),
+            )
+            async with Client(transport) as mcp_client:
+                await mcp_client.call_tool("list_workflows", {})
+                await mcp_client.call_tool(
+                    "collect_evidence", {"namespace": "demo"}
+                )
+                await mcp_client.call_tool(
+                    "analyze_incident",
+                    {"namespace": "demo", "incident": incident_canary},
+                )
+                with pytest.raises(ToolError):
+                    await mcp_client.call_tool(
+                        "collect_evidence", {"namespace": "kube-system"}
+                    )
+
+        async with boom_app.router.lifespan_context(boom_app):
+            transport = StreamableHttpTransport(
+                "http://127.0.0.1:8000/mcp",
+                httpx_client_factory=lambda **kwargs: httpx.AsyncClient(
+                    transport=httpx.ASGITransport(
+                        app=boom_app, client=("127.0.0.1", 12345)
+                    ),
+                    **kwargs,
+                ),
+            )
+            async with Client(transport) as mcp_client:
+                with pytest.raises(ToolError):
+                    await mcp_client.call_tool(
+                        "collect_evidence", {"namespace": "demo"}
+                    )
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with TestClient(app, client=("127.0.0.1", 12345)) as client:
+            assert client.post(
+                "/mcp", headers={"Host": bad_host}
+            ).status_code == 403
+            assert client.post(
+                "/mcp",
+                headers={"Host": "localhost:8000", "Origin": bad_origin},
+            ).status_code == 403
+        asyncio.run(_run())
+
+    rcannon_records = [
+        r for r in caplog.records if r.name.startswith("rcannon")
+    ]
+    for record in rcannon_records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in rcannon_records)
+
+    assert "Local MCP request rejected status=403" in joined
+    assert "MCP tool completed tool=list_workflows" in joined
+    assert "MCP tool completed tool=collect_evidence" in joined
+    assert "MCP tool completed tool=analyze_incident workflow=optimal" in (
+        joined
+    )
+    assert "MCP tool failed tool=collect_evidence reason=namespace_denied" in (
+        joined
+    )
+    assert (
+        "MCP tool failed tool=collect_evidence reason=unexpected_error "
+        "error_type=RuntimeError"
+    ) in joined
+
+    for forbidden in (
+        incident_canary,
+        output_canary,
+        raw_err_canary,
+        bad_host,
+        bad_origin,
+        "test-openai-key",
+        "test-secret-token",
+        "/tmp/fake-kubeconfig",
+        "api-0",
+        "Traceback",
+    ):
+        assert forbidden not in joined

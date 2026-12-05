@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -277,3 +278,69 @@ def test_concurrent_calls_have_no_cross_request_state() -> None:
     r1, r2 = asyncio.run(run())
     assert r1.cause == "Cause for incident-one"
     assert r2.cause == "Cause for incident-two"
+
+
+def test_workflow_logging_execution_specialist_omission_and_redaction(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    reports = _load_agent_reports()
+    incident_canary = "workflow-incident-canary"
+    output_canary = "workflow-output-canary"
+    bad_workflow_canary = "bad-workflow-secret-canary"
+
+    async def handler(kwargs):
+        system_prompt = kwargs["messages"][0]["content"]
+        if "You are the Kubernetes Configuration Specialist" in system_prompt:
+            return "{malformed", "stop"
+        if "You are the Kubernetes Networking Specialist" in system_prompt:
+            return json.dumps(reports["networking"]), "stop"
+        if "You are the Kubernetes Events Specialist" in system_prompt:
+            return json.dumps(reports["events"]), "stop"
+        if "You are the Kubernetes Telemetry Specialist" in system_prompt:
+            return json.dumps(reports["telemetry"]), "stop"
+        if "Report Synthesizer" in system_prompt:
+            return _valid_rca_payload(output_canary), "stop"
+        return "{not-json", "stop"
+
+    service = AnalysisService(_settings(), client=FakeOpenAIClient(handler))
+    incident = _load_incident().model_copy(
+        update={"incident": incident_canary}
+    )
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        result = asyncio.run(service.analyze(incident, workflow=Workflow.MAS))
+        assert isinstance(result, RCAReport)
+
+        with pytest.raises(ValueError):
+            asyncio.run(
+                service.analyze(incident, workflow=bad_workflow_canary)
+            )
+
+        with pytest.raises(WorkflowExecutionError):
+            asyncio.run(service.analyze(incident, workflow=Workflow.OPTIMAL))
+
+    rcannon_records = [
+        r for r in caplog.records if r.name.startswith("rcannon")
+    ]
+    for record in rcannon_records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in rcannon_records)
+
+    assert "RCA workflow started workflow=mas" in joined
+    assert "MAS specialist omitted specialist=configuration" in joined
+    assert "RCA workflow completed workflow=mas" in joined
+    assert "duration_ms=" in joined
+    assert "RCA workflow rejected reason=invalid_workflow" in joined
+    assert "RCA workflow failed workflow=optimal" in joined
+
+    for forbidden in (
+        "sk-test-secret",
+        incident_canary,
+        output_canary,
+        bad_workflow_canary,
+        "{malformed",
+        "{not-json",
+        "Traceback",
+    ):
+        assert forbidden not in joined

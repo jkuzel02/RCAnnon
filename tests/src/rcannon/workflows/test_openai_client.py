@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 
 import httpx
 import pytest
@@ -206,3 +207,73 @@ def test_programmer_runtime_error_propagates_from_injected_client() -> None:
             await client.complete(system_prompt="sys", user_prompt="usr")
 
     asyncio.run(run())
+
+
+def test_openai_client_logs_sanitized_failures(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret = "sk-client-log-canary"
+    prompt_secret = "prompt-client-log-canary"
+    finish_canary = "finish-reason-log-canary"
+
+    def err_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            500,
+            json={"error": {"message": f"bad {secret} {prompt_secret}"}},
+        )
+
+    def finish_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "cut"},
+                        "finish_reason": finish_canary,
+                    }
+                ]
+            },
+        )
+
+    async def run() -> None:
+        http_err = httpx.AsyncClient(
+            transport=httpx.MockTransport(err_handler)
+        )
+        async with OpenAICompatibleClient(
+            _settings(api_key=secret), http_client=http_err
+        ) as client:
+            with pytest.raises(WorkflowExecutionError):
+                await client.complete(
+                    system_prompt=prompt_secret, user_prompt="usr"
+                )
+        await http_err.aclose()
+
+        http_fin = httpx.AsyncClient(
+            transport=httpx.MockTransport(finish_handler)
+        )
+        async with OpenAICompatibleClient(
+            _settings(api_key=secret), http_client=http_fin
+        ) as client:
+            with pytest.raises(WorkflowExecutionError):
+                await client.complete(
+                    system_prompt=prompt_secret, user_prompt="usr"
+                )
+        await http_fin.aclose()
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        asyncio.run(run())
+
+    rcannon_records = [
+        r for r in caplog.records if r.name.startswith("rcannon")
+    ]
+    for record in rcannon_records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in rcannon_records)
+
+    assert "Model completion failed reason=provider_error" in joined
+    assert "Model completion invalid reason=abnormal_finish_reason" in joined
+    assert "duration_ms=" in joined
+    for forbidden in (secret, prompt_secret, finish_canary, "Traceback"):
+        assert forbidden not in joined

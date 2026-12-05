@@ -3,6 +3,8 @@
 from contextlib import AsyncExitStack, asynccontextmanager
 import hmac
 import ipaddress
+import logging
+import time
 from typing import Annotated, Any
 from urllib.parse import urlsplit
 
@@ -27,6 +29,57 @@ from rcannon.service import (
 
 
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+logger = logging.getLogger(__name__)
+
+
+def _has_active_handler(target: logging.Logger) -> bool:
+    current: logging.Logger | None = target
+    while current is not None:
+        if any(
+            not isinstance(handler, logging.NullHandler)
+            for handler in current.handlers
+        ):
+            return True
+        if not current.propagate:
+            break
+        current = current.parent
+    return False
+
+
+def _configure_logging(level: int = logging.INFO) -> logging.Logger:
+    """Ensure RCAnnon INFO logs appear under default ASGI servers."""
+    pkg_logger = logging.getLogger("rcannon")
+    if pkg_logger.level == logging.NOTSET:
+        pkg_logger.setLevel(level)
+    if not _has_active_handler(pkg_logger):
+        handler = logging.StreamHandler()
+        handler.setFormatter(
+            logging.Formatter("%(levelname)s %(name)s: %(message)s")
+        )
+        pkg_logger.addHandler(handler)
+    return pkg_logger
+
+
+def _duration_ms(started: float) -> float:
+    return max(0.0, round((time.perf_counter() - started) * 1000.0, 1))
+
+
+def _route_path(request: Request) -> str:
+    route = request.scope.get("route")
+    path = getattr(route, "path", None)
+    return path if isinstance(path, str) else "unknown"
+
+
+def _error_reason(exc: Exception) -> str:
+    if isinstance(exc, InvalidInputError):
+        return "invalid_input"
+    if isinstance(exc, NamespaceDeniedError):
+        return "namespace_denied"
+    if isinstance(exc, ConfigurationError):
+        return "configuration_error"
+    if isinstance(exc, UpstreamError):
+        return "upstream_error"
+    return "unexpected_error"
 
 
 class AnalyzeRequest(BaseModel):
@@ -109,6 +162,7 @@ class _LocalMCPGuardMiddleware:
             await self._app(scope, receive, send)
             return
         if scope_type == "websocket":
+            logger.warning("Local MCP websocket rejected code=1008")
             await send({"type": "websocket.close", "code": 1008})
             return
         if scope_type != "http":
@@ -122,13 +176,22 @@ class _LocalMCPGuardMiddleware:
                 hosts.append(value.decode("latin-1"))
             elif name == "origin":
                 origins.append(value.decode("latin-1"))
-        if (
-            len(hosts) != 1
-            or len(origins) > 1
-            or not _is_loopback_client(scope.get("client"))
-            or not _is_local_host_header(hosts[0])
-            or not _is_valid_local_origin(origins[0] if origins else None)
+
+        rejection_reason: str | None = None
+        if not _is_loopback_client(scope.get("client")):
+            rejection_reason = "non_loopback_client"
+        elif len(hosts) != 1 or not _is_local_host_header(hosts[0]):
+            rejection_reason = "invalid_host"
+        elif len(origins) > 1 or not _is_valid_local_origin(
+            origins[0] if origins else None
         ):
+            rejection_reason = "invalid_origin"
+
+        if rejection_reason is not None:
+            logger.warning(
+                "Local MCP request rejected status=403 reason=%s",
+                rejection_reason,
+            )
             response = JSONResponse(
                 status_code=403,
                 content={"detail": "MCP access is restricted to localhost."},
@@ -149,6 +212,7 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
         workflow: str | None = None,
     ) -> dict[str, Any]:
         """Analyze a Kubernetes incident in an allowlisted namespace."""
+        started = time.perf_counter()
         try:
             selected, report = await service.analyze(
                 namespace=namespace,
@@ -161,7 +225,33 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
             ConfigurationError,
             UpstreamError,
         ) as exc:
+            level = (
+                logging.ERROR
+                if isinstance(exc, (ConfigurationError, UpstreamError))
+                else logging.WARNING
+            )
+            logger.log(
+                level,
+                "MCP tool failed tool=analyze_incident reason=%s "
+                "duration_ms=%.1f",
+                _error_reason(exc),
+                _duration_ms(started),
+            )
             raise ToolError(str(exc)) from None
+        except Exception as exc:
+            logger.error(
+                "MCP tool failed tool=analyze_incident "
+                "reason=unexpected_error error_type=%s duration_ms=%.1f",
+                type(exc).__name__,
+                _duration_ms(started),
+            )
+            raise ToolError("Internal error.") from None
+        logger.info(
+            "MCP tool completed tool=analyze_incident workflow=%s "
+            "duration_ms=%.1f",
+            selected.value,
+            _duration_ms(started),
+        )
         serialized = (
             report.model_dump(mode="json")
             if isinstance(report, RCAReport)
@@ -172,23 +262,54 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
     @mcp.tool()
     def list_workflows() -> dict[str, Any]:
         """List available RCA workflows and the current default."""
+        default_workflow = service.get_default_workflow().value
+        logger.info(
+            "MCP tool completed tool=list_workflows default_workflow=%s",
+            default_workflow,
+        )
         return {
             "workflows": service.list_workflows(),
-            "default": service.get_default_workflow().value,
+            "default": default_workflow,
         }
 
     @mcp.tool()
     async def collect_evidence(namespace: str) -> dict[str, Any]:
         """Collect redacted evidence for an allowlisted namespace."""
+        started = time.perf_counter()
         try:
-            return await service.collect_evidence(namespace)
+            snapshot = await service.collect_evidence(namespace)
         except (
             InvalidInputError,
             NamespaceDeniedError,
             ConfigurationError,
             UpstreamError,
         ) as exc:
+            level = (
+                logging.ERROR
+                if isinstance(exc, (ConfigurationError, UpstreamError))
+                else logging.WARNING
+            )
+            logger.log(
+                level,
+                "MCP tool failed tool=collect_evidence reason=%s "
+                "duration_ms=%.1f",
+                _error_reason(exc),
+                _duration_ms(started),
+            )
             raise ToolError(str(exc)) from None
+        except Exception as exc:
+            logger.error(
+                "MCP tool failed tool=collect_evidence "
+                "reason=unexpected_error error_type=%s duration_ms=%.1f",
+                type(exc).__name__,
+                _duration_ms(started),
+            )
+            raise ToolError("Internal error.") from None
+        logger.info(
+            "MCP tool completed tool=collect_evidence duration_ms=%.1f",
+            _duration_ms(started),
+        )
+        return snapshot
 
     return mcp
 
@@ -203,6 +324,7 @@ def create_app(
     service: RCAnnonService | None = None,
 ) -> FastAPI:
     """Create the RCAnnon ASGI application."""
+    _configure_logging()
     resolved_settings = Settings.from_env() if settings is None else settings
     owns_service = service is None
     shared_service = (
@@ -220,10 +342,20 @@ def create_app(
             if mcp_app is not None:
                 await stack.enter_async_context(mcp_app.lifespan(app))
             try:
+                logger.info(
+                    "RCAnnon service started default_workflow=%s "
+                    "local_mcp_enabled=%s allowed_namespaces=%d "
+                    "kubeconfig_configured=%s",
+                    shared_service.get_default_workflow().value,
+                    resolved_settings.enable_local_mcp,
+                    len(resolved_settings.allowed_namespaces),
+                    resolved_settings.rca_kubeconfig_file is not None,
+                )
                 yield
             finally:
                 if owns_service:
                     await shared_service.close()
+                logger.info("RCAnnon service stopped")
 
     app = FastAPI(
         title="RCAnnon",
@@ -256,6 +388,10 @@ def create_app(
     async def handle_validation_error(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        logger.warning(
+            "REST request failed path=%s status=422 reason=validation_failed",
+            _route_path(request),
+        )
         return JSONResponse(
             status_code=422,
             content={"detail": "Invalid request payload."},
@@ -265,18 +401,30 @@ def create_app(
     async def handle_invalid_input(
         request: Request, exc: InvalidInputError
     ) -> JSONResponse:
+        logger.warning(
+            "REST request failed path=%s status=400 reason=invalid_input",
+            _route_path(request),
+        )
         return JSONResponse(status_code=400, content={"detail": str(exc)})
 
     @app.exception_handler(NamespaceDeniedError)
     async def handle_namespace_denied(
         request: Request, exc: NamespaceDeniedError
     ) -> JSONResponse:
+        logger.warning(
+            "REST request failed path=%s status=403 reason=namespace_denied",
+            _route_path(request),
+        )
         return JSONResponse(status_code=403, content={"detail": str(exc)})
 
     @app.exception_handler(UnauthorizedError)
     async def handle_unauthorized(
         request: Request, exc: UnauthorizedError
     ) -> JSONResponse:
+        logger.warning(
+            "REST request failed path=%s status=401 reason=unauthorized",
+            _route_path(request),
+        )
         return JSONResponse(
             status_code=401,
             content={"detail": "Unauthorized."},
@@ -287,12 +435,21 @@ def create_app(
     async def handle_configuration_error(
         request: Request, exc: ConfigurationError
     ) -> JSONResponse:
+        logger.error(
+            "REST request failed path=%s status=503 "
+            "reason=configuration_error",
+            _route_path(request),
+        )
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     @app.exception_handler(UpstreamError)
     async def handle_upstream_error(
         request: Request, exc: UpstreamError
     ) -> JSONResponse:
+        logger.error(
+            "REST request failed path=%s status=502 reason=upstream_error",
+            _route_path(request),
+        )
         return JSONResponse(status_code=502, content={"detail": str(exc)})
 
     auth_dep = [Depends(require_bearer_auth)]
@@ -317,6 +474,9 @@ def create_app(
         body: DefaultWorkflowRequest,
     ) -> dict[str, str]:
         selected = shared_service.set_default_workflow(body.workflow)
+        logger.info(
+            "REST default workflow updated workflow=%s", selected.value
+        )
         return {"workflow": selected.value}
 
     @app.post(
@@ -325,11 +485,17 @@ def create_app(
         response_model=AnalyzeResponse,
     )
     async def analyze(body: AnalyzeRequest) -> AnalyzeResponse:
+        started = time.perf_counter()
         selected, report = await shared_service.analyze(
             namespace=body.namespace,
             incident=body.incident,
             workflow=body.workflow,
             time_window=body.time_window,
+        )
+        logger.info(
+            "REST analyze completed workflow=%s duration_ms=%.1f",
+            selected.value,
+            _duration_ms(started),
         )
         return AnalyzeResponse(workflow=selected, report=report)
 
