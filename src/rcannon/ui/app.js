@@ -43,10 +43,11 @@
       return;
     }
     const isDark = getActiveTheme() === "dark";
-    themeToggle.setAttribute("aria-pressed", String(isDark));
-    themeToggle.title = isDark
+    const actionLabel = isDark
       ? "Switch to light mode"
       : "Switch to dark mode";
+    themeToggle.setAttribute("aria-label", actionLabel);
+    themeToggle.title = actionLabel;
   }
 
   const storedTheme = readStoredTheme();
