@@ -15,6 +15,10 @@ RCAnnon runs Kubernetes root cause analysis from a Docker Compose host. Send an 
 
 Baseline returns plain text. Optimal and MAS return a report checked against a JSON schema. The same-snapshot benchmark can compare the three modes using one collection.
 
+<div align="center">
+  <img src="./docs/figures/browser-ui-demo.gif" alt="RCAnnon Browser UI dark-mode demo" width="826" />
+</div>
+
 ## Documentation
 
 - [Getting Started](./docs/getting-started.md) — GHCR Compose quick start, `.env` and dedicated read-only kubeconfig setup.
