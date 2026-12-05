@@ -28,18 +28,29 @@ REST API at `/api` and an opt-in local **FastMCP** server at `/mcp`
 
 ## Configuration for Real Analysis
 
-To run real cluster analysis instead of the Quick Start liveness check:
+To run real cluster analysis instead of the Quick Start container startup check:
 
 1. Set `RCA_KUBECONFIG_FILE` in `.env` to the **absolute path** of a dedicated, read-only kubeconfig (`chmod 0600`) scoped to your target namespaces (see [Standalone Read-Only Kubeconfig](#standalone-read-only-kubeconfig) or [Kind setup](../examples/k8s/README.md)).
 2. Set `RCANNON_ALLOWED_NAMESPACES` in `.env` to a comma-separated namespace allowlist (for example `demo,rca-01`).
-3. Optionally persist a unique `RCANNON_API_TOKEN` in `.env` (`openssl rand -hex 32`) instead of exporting it per shell.
-4. Restart the container so Compose picks up the updated environment:
+3. Export a unique `RCANNON_API_TOKEN` in your current shell (required for REST; `/api` fails closed with `503` when unconfigured). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
+
+   ```sh
+   export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
+   ```
+
+4. Start or restart the container from the same shell so Compose picks up the updated environment:
 
    ```sh
    docker compose up -d
    ```
 
-5. Run an authenticated `/api/analyze` request:
+5. Verify the authenticated health endpoint (`/api/health` confirms service liveness only; it does not validate `OPENAI_API_KEY`):
+
+   ```sh
+   curl -sf -H "Authorization: Bearer ${RCANNON_API_TOKEN}" http://127.0.0.1:8000/api/health
+   ```
+
+6. Run an authenticated `/api/analyze` request:
 
    ```sh
    curl -sf -X POST \
