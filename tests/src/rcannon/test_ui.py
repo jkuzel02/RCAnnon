@@ -1912,3 +1912,37 @@ def test_ui_report_first_layout_summary_hierarchy_and_wrapping() -> None:
     assert "summaryWorkflow.textContent" in js
     assert "summaryIncident.textContent" in js
     assert "innerHTML" not in js
+
+
+def test_ui_incident_enter_submits_and_shift_enter_adds_newline() -> None:
+    repo_root = Path(__file__).resolve().parents[3]
+    settings = _settings()
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        page = client.get("/", headers={"Host": LOCAL_HOST})
+        assert page.status_code == 200
+        html = page.text
+        js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
+
+    # Keep the web UI clean without adding extra shortcut hint copy.
+    assert "Shift+Enter" not in html
+    assert "Shift + Enter" not in html
+
+    # Plain Enter submits; Shift+Enter keeps default newline behavior.
+    assert 'incidentInput.addEventListener("keydown"' in js
+    assert 'event.key !== "Enter"' in js
+    assert "event.shiftKey" in js
+    assert "event.isComposing" in js
+    assert "event.preventDefault()" in js
+    assert "requestSubmit" in js
+
+    # Document the keyboard shortcut in docs/usage.md.
+    usage_doc = (repo_root / "docs/usage.md").read_text(encoding="utf-8")
+    assert "Shift+Enter" in usage_doc
+    assert "Enter" in usage_doc

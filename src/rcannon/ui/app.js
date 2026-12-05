@@ -353,6 +353,28 @@
     });
   }
 
+  incidentInput.addEventListener("keydown", (event) => {
+    if (
+      event.key !== "Enter"
+      || event.shiftKey
+      || event.isComposing
+      || event.altKey
+      || event.ctrlKey
+      || event.metaKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
+    if (typeof form.requestSubmit === "function") {
+      form.requestSubmit(submitBtn);
+    } else {
+      submitBtn.click();
+    }
+  });
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (isSubmitting) {
