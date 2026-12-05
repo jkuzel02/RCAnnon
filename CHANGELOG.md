@@ -4,6 +4,14 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.8.1](https://github.com/jkuzel02/RCAnnon/compare/0.8.0...0.8.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ui:** log analysis attempts and add light and dark modes ([346861c](https://github.com/jkuzel02/RCAnnon/commit/346861ca1ea12027a49b0ab12eb3859df3cc44a2))
+* **ui:** log analysis attempts and add light and dark modes ([ce94ed6](https://github.com/jkuzel02/RCAnnon/commit/ce94ed6cf09fccac9c2ab4804f9e30a6817d6467))
+
 ## [0.8.0](https://github.com/jkuzel02/RCAnnon/compare/0.7.3...0.8.0) (2026-12-05)
 
 
