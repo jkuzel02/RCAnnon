@@ -1,0 +1,193 @@
+(() => {
+  "use strict";
+
+  const form = document.getElementById("analyze-form");
+  const namespaceSelect = document.getElementById("namespace");
+  const workflowSelect = document.getElementById("workflow");
+  const incidentInput = document.getElementById("incident");
+  const submitBtn = document.getElementById("submit-btn");
+
+  const pendingPanel = document.getElementById("pending-panel");
+  const pendingMessage = document.getElementById("pending-message");
+  const errorPanel = document.getElementById("error-panel");
+  const errorMessage = document.getElementById("error-message");
+  const reportPanel = document.getElementById("report-panel");
+  const reportWorkflow = document.getElementById("report-workflow");
+  const reportNamespace = document.getElementById("report-namespace");
+  const baselineReport = document.getElementById("baseline-report");
+  const baselineText = document.getElementById("baseline-text");
+  const structuredReport = document.getElementById("structured-report");
+  const fieldCause = document.getElementById("field-cause");
+  const fieldCausalChain = document.getElementById("field-causal-chain");
+  const fieldSupportingEvidence = document.getElementById(
+    "field-supporting-evidence"
+  );
+  const fieldRemediation = document.getElementById("field-remediation");
+  const fieldRecoveryCheck = document.getElementById("field-recovery-check");
+
+  if (!form) {
+    return;
+  }
+
+  let isSubmitting = false;
+
+  function showError(message) {
+    pendingPanel.hidden = true;
+    reportPanel.hidden = true;
+    errorMessage.textContent = message;
+    errorPanel.hidden = false;
+  }
+
+  function setPending(pending, workflowName) {
+    isSubmitting = pending;
+    const namespaceDisabledByConfig = namespaceSelect.options.length === 1
+      && namespaceSelect.options[0].value === "";
+
+    submitBtn.disabled = pending;
+    workflowSelect.disabled = pending;
+    incidentInput.disabled = pending;
+    namespaceSelect.disabled = pending || namespaceDisabledByConfig;
+
+    if (pending) {
+      submitBtn.textContent = "Analyzing...";
+      pendingMessage.textContent =
+        "Collecting read-only cluster evidence and running "
+        + workflowName
+        + " analysis...";
+      errorPanel.hidden = true;
+      reportPanel.hidden = true;
+      pendingPanel.hidden = false;
+      form.setAttribute("aria-busy", "true");
+    } else {
+      submitBtn.textContent = "Run Analysis";
+      pendingPanel.hidden = true;
+      form.removeAttribute("aria-busy");
+    }
+  }
+
+  function renderStructuredReport(report) {
+    if (
+      !report
+      || typeof report !== "object"
+      || typeof report.cause !== "string"
+      || typeof report.causal_chain !== "string"
+      || !Array.isArray(report.supporting_evidence)
+      || typeof report.remediation !== "string"
+      || typeof report.recovery_check !== "string"
+    ) {
+      showError("Server returned an unexpected structured report format.");
+      return false;
+    }
+
+    fieldCause.textContent = report.cause;
+    fieldCausalChain.textContent = report.causal_chain;
+    fieldRemediation.textContent = report.remediation;
+    fieldRecoveryCheck.textContent = report.recovery_check;
+
+    const evidenceItems = report.supporting_evidence.map((entry) => {
+      const li = document.createElement("li");
+      li.textContent = String(entry);
+      return li;
+    });
+    fieldSupportingEvidence.replaceChildren(...evidenceItems);
+
+    baselineReport.hidden = true;
+    structuredReport.hidden = false;
+    return true;
+  }
+
+  function renderReport(data, namespace) {
+    if (!data || typeof data !== "object" || typeof data.workflow !== "string") {
+      showError("Server returned an invalid analysis response.");
+      return;
+    }
+
+    reportWorkflow.textContent = "Workflow: " + data.workflow;
+    reportNamespace.textContent = "Namespace: " + namespace;
+
+    if (typeof data.report === "string") {
+      baselineText.textContent = data.report;
+      structuredReport.hidden = true;
+      baselineReport.hidden = false;
+    } else {
+      const ok = renderStructuredReport(data.report);
+      if (!ok) {
+        return;
+      }
+    }
+
+    errorPanel.hidden = true;
+    reportPanel.hidden = false;
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
+
+    const namespace = namespaceSelect.value.trim();
+    const incident = incidentInput.value.trim();
+    const workflow = workflowSelect.value.trim();
+
+    if (!namespace) {
+      const noAllowlist = namespaceSelect.options.length === 1
+        && namespaceSelect.options[0].value === "";
+      showError(
+        noAllowlist
+          ? "No allowlisted namespaces are configured "
+            + "(RCANNON_ALLOWED_NAMESPACES)."
+          : "Select an allowlisted namespace before running analysis."
+      );
+      return;
+    }
+    if (!incident) {
+      showError("Enter an incident description before running analysis.");
+      return;
+    }
+
+    setPending(true, workflow || "default");
+    try {
+      const response = await fetch("/ui/analyze", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({
+          namespace,
+          incident,
+          workflow,
+        }),
+      });
+
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch (_err) {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const detail = (
+          payload
+          && typeof payload === "object"
+          && typeof payload.detail === "string"
+        )
+          ? payload.detail
+          : "Request failed with status " + response.status + ".";
+        showError("HTTP " + response.status + ": " + detail);
+        return;
+      }
+
+      renderReport(payload, namespace);
+    } catch (_err) {
+      showError(
+        "Unable to reach the RCAnnon server. Verify the service is running."
+      );
+    } finally {
+      setPending(false, workflow || "default");
+    }
+  });
+})();

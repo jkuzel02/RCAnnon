@@ -69,6 +69,7 @@ def test_dockerfile_wiring() -> None:
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "UV_PYTHON_DOWNLOADS=never" in dockerfile
     assert "RCANNON_ENABLE_LOCAL_MCP=false" in dockerfile
+    assert "RCANNON_UI_LOOPBACK_PUBLISH=true" not in dockerfile
     assert "RCA_KUBECONFIG_FILE=/etc/rcannon/kubeconfig" in dockerfile
     assert '"rcannon.server:create_app"' in dockerfile
     assert '"--factory"' in dockerfile
@@ -85,11 +86,23 @@ def test_compose_default_wiring() -> None:
 
     env = svc["environment"]
     assert env["RCANNON_ENABLE_LOCAL_MCP"] == "false"
+    assert env["RCANNON_UI_LOOPBACK_PUBLISH"] == "true"
     assert env["RCANNON_ALLOWED_NAMESPACES"] == "default"
     assert env["RCA_KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
     assert env["KUBECONFIG_FILE"] == ""
     assert env["OPENAI_BASE_URL"] == "https://api.openai.com/v1"
     assert env["OPENAI_MODEL"] == "gpt-4o-mini"
+
+    ports = svc["ports"]
+    assert len(ports) == 1
+    assert ports[0]["host_ip"] == "127.0.0.1"
+    assert str(ports[0]["published"]) == "8000"
+    assert ports[0]["target"] == 8000
+
+    compose_header = (REPO_ROOT / "compose.yaml").read_text(
+        encoding="utf-8"
+    ).splitlines()[0]
+    assert "UI" in compose_header
 
     volumes = svc["volumes"]
     assert len(volumes) == 1
@@ -193,6 +206,7 @@ def test_compose_local_mcp_overlay_wiring() -> None:
     cfg = _run_compose_config("compose.yaml", "compose.local-mcp.yaml")
     svc = cfg["services"]["rcannon"]
     assert svc["environment"]["RCANNON_ENABLE_LOCAL_MCP"] == "true"
+    assert svc["environment"]["RCANNON_UI_LOOPBACK_PUBLISH"] == "false"
     assert svc["network_mode"] == "host"
     assert not svc.get("ports")
     assert svc["command"] == [

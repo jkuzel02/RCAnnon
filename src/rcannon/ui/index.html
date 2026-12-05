@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RCAnnon — Kubernetes Root Cause Analysis</title>
+  <link rel="stylesheet" href="/ui/styles.css">
+  <script src="/ui/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <h1>RCAnnon</h1>
+        <p class="subtitle">Stateless Kubernetes Root Cause Analysis</p>
+      </div>
+      <span class="badge badge-neutral">Read-Only Collector</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!--RCANNON_NOTICES-->
+
+    <section class="panel" aria-labelledby="form-heading">
+      <h2 id="form-heading">Analyze Incident</h2>
+      <form id="analyze-form" novalidate>
+        <div class="form-row">
+          <div class="field">
+            <label for="namespace">Namespace</label>
+            <select id="namespace" name="namespace" required<!--RCANNON_NAMESPACE_DISABLED-->>
+              <!--RCANNON_NAMESPACE_OPTIONS-->
+            </select>
+            <p class="field-hint">
+              Restricted to namespaces in <code>RCANNON_ALLOWED_NAMESPACES</code>.
+            </p>
+          </div>
+
+          <div class="field">
+            <label for="workflow">RCA Workflow</label>
+            <select id="workflow" name="workflow" required>
+              <!--RCANNON_WORKFLOW_OPTIONS-->
+            </select>
+            <p class="field-hint">
+              Server default: <code><!--RCANNON_DEFAULT_WORKFLOW--></code>.
+              Changing this selector applies only to this analysis run.
+            </p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="incident">Incident Description</label>
+          <textarea
+            id="incident"
+            name="incident"
+            rows="4"
+            required
+            placeholder="Describe the observed symptoms (for example, pods stuck in CrashLoopBackOff or service requests timing out)..."
+          ></textarea>
+        </div>
+
+        <div class="actions">
+          <button id="submit-btn" type="submit" class="btn-primary">
+            Run Analysis
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section
+      id="pending-panel"
+      class="panel panel-pending"
+      role="status"
+      aria-live="polite"
+      hidden
+    >
+      <div class="pending-inner">
+        <span class="spinner" aria-hidden="true"></span>
+        <p id="pending-message">Collecting evidence and running analysis...</p>
+      </div>
+    </section>
+
+    <section
+      id="error-panel"
+      class="panel panel-error"
+      role="alert"
+      aria-live="assertive"
+      hidden
+    >
+      <h2>Analysis Error</h2>
+      <p id="error-message"></p>
+    </section>
+
+    <section
+      id="report-panel"
+      class="panel"
+      aria-labelledby="report-heading"
+      aria-live="polite"
+      hidden
+    >
+      <div class="report-header">
+        <h2 id="report-heading">RCA Report</h2>
+        <div class="report-meta">
+          <span id="report-workflow" class="badge badge-accent"></span>
+          <span id="report-namespace" class="badge badge-neutral"></span>
+        </div>
+      </div>
+
+      <div id="baseline-report" hidden>
+        <h3>Baseline Report</h3>
+        <pre id="baseline-text" class="report-pre"></pre>
+      </div>
+
+      <div id="structured-report" class="structured-grid" hidden>
+        <article class="report-section">
+          <h3>Cause</h3>
+          <p id="field-cause" class="report-text"></p>
+        </article>
+
+        <article class="report-section">
+          <h3>Causal Chain</h3>
+          <p id="field-causal-chain" class="report-text"></p>
+        </article>
+
+        <article class="report-section">
+          <h3>Supporting Evidence</h3>
+          <ul id="field-supporting-evidence" class="evidence-list"></ul>
+        </article>
+
+        <article class="report-section">
+          <h3>Remediation</h3>
+          <p id="field-remediation" class="report-text"></p>
+        </article>
+
+        <article class="report-section">
+          <h3>Recovery Check</h3>
+          <p id="field-recovery-check" class="report-text"></p>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

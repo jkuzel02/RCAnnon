@@ -1,0 +1,105 @@
+"""Package-native HTML, CSS, and JS assets for the browser UI."""
+
+from collections.abc import Sequence
+from functools import lru_cache
+import html
+from importlib.resources import files
+
+from rcannon.contracts import Workflow
+
+
+_WORKFLOW_LABELS = {
+    Workflow.BASE.value: "Baseline (free text)",
+    Workflow.OPTIMAL.value: "Optimal (structured RCA)",
+    Workflow.MAS.value: "MAS (multi-agent structured RCA)",
+}
+
+
+@lru_cache(maxsize=8)
+def load_ui_asset(filename: str) -> str:
+    """Read a UTF-8 static asset from the rcannon.ui package."""
+    return files("rcannon.ui").joinpath(filename).read_text(encoding="utf-8")
+
+
+def render_ui_page(
+    *,
+    allowed_namespaces: Sequence[str],
+    workflows: Sequence[str],
+    default_workflow: Workflow,
+    kubeconfig_configured: bool,
+    api_token_configured: bool,
+) -> str:
+    """Render the stateless UI document with escaped server state."""
+    if allowed_namespaces:
+        namespace_options = "\n".join(
+            (
+                f'<option value="{html.escape(ns, quote=True)}">'
+                f"{html.escape(ns)}</option>"
+            )
+            for ns in allowed_namespaces
+        )
+        namespace_disabled = ""
+    else:
+        namespace_options = (
+            '<option value="" disabled selected>'
+            "No allowlisted namespaces configured</option>"
+        )
+        namespace_disabled = " disabled"
+
+    workflow_lines: list[str] = []
+    for name in workflows:
+        escaped_val = html.escape(name, quote=True)
+        label = html.escape(_WORKFLOW_LABELS.get(name, name))
+        selected_attr = " selected" if name == default_workflow.value else ""
+        workflow_lines.append(
+            f'<option value="{escaped_val}"{selected_attr}>{label}</option>'
+        )
+    workflow_options = "\n".join(workflow_lines)
+
+    notices: list[str] = []
+    if not kubeconfig_configured:
+        notices.append(
+            "RCA_KUBECONFIG_FILE is not configured. Configure a dedicated "
+            "read-only kubeconfig before running cluster analysis."
+        )
+    if not allowed_namespaces:
+        notices.append(
+            "RCANNON_ALLOWED_NAMESPACES is empty. Add at least one "
+            "Kubernetes namespace to the allowlist before running analysis."
+        )
+    if not api_token_configured:
+        notices.append(
+            "RCANNON_API_TOKEN is not configured on the server. Set a bearer "
+            "token before running analysis."
+        )
+
+    if notices:
+        items = "\n".join(
+            f"<li>{html.escape(message)}</li>" for message in notices
+        )
+        notices_html = (
+            '<section id="config-notices" class="panel panel-warning" '
+            'role="status" aria-live="polite">'
+            "<h2>Configuration Required</h2>"
+            f'<ul class="notice-list">{items}</ul>'
+            "</section>"
+        )
+    else:
+        notices_html = ""
+
+    template = load_ui_asset("index.html")
+    rendered = template.replace("<!--RCANNON_NOTICES-->", notices_html)
+    rendered = rendered.replace(
+        "<!--RCANNON_NAMESPACE_OPTIONS-->", namespace_options
+    )
+    rendered = rendered.replace(
+        "<!--RCANNON_NAMESPACE_DISABLED-->", namespace_disabled
+    )
+    rendered = rendered.replace(
+        "<!--RCANNON_WORKFLOW_OPTIONS-->", workflow_options
+    )
+    rendered = rendered.replace(
+        "<!--RCANNON_DEFAULT_WORKFLOW-->",
+        html.escape(default_workflow.value),
+    )
+    return rendered

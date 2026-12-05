@@ -1,0 +1,1146 @@
+"""Offline tests for the stateless same-origin RCAnnon browser UI."""
+
+from importlib.resources import files
+import asyncio
+import logging
+from pathlib import Path
+from typing import Any
+from unittest.mock import Mock
+
+from fastapi.testclient import TestClient
+import httpx
+import pytest
+
+from rcannon.config import Settings
+from rcannon.contracts import IncidentContext, RCAReport, Workflow
+from rcannon.evidence import EvidenceReadError
+from rcannon.server import create_app
+from rcannon.service import RCAnnonService
+from rcannon.ui import render_ui_page
+
+
+LOCAL_CLIENT = ("127.0.0.1", 12345)
+LOCAL_HOST = "127.0.0.1:8000"
+LOCAL_ORIGIN = "http://127.0.0.1:8000"
+
+
+def _settings(
+    *,
+    token: str | None = "ui-secret-bearer-token",
+    namespaces: tuple[str, ...] = ("demo", "rca-01"),
+    api_key: str | None = "ui-secret-openai-key",
+    kubeconfig: Path | None = Path("/tmp/ui-secret-kubeconfig.yaml"),
+    default_workflow: Workflow = Workflow.OPTIMAL,
+    allow_remote_ui: bool = False,
+    ui_loopback_publish: bool = False,
+    enable_local_mcp: bool = False,
+) -> Settings:
+    return Settings(
+        openai_api_key=api_key,
+        rca_kubeconfig_file=kubeconfig,
+        allowed_namespaces=namespaces,
+        rcannon_api_token=token,
+        default_workflow=default_workflow,
+        allow_remote_ui=allow_remote_ui,
+        ui_loopback_publish=ui_loopback_publish,
+        enable_local_mcp=enable_local_mcp,
+    )
+
+
+def _sample_report(label: str = "optimal") -> RCAReport:
+    return RCAReport(
+        cause=f"Missing ConfigMap key ({label})",
+        causal_chain=(
+            "Pod references missing key -> CreateContainerConfigError"
+        ),
+        supporting_evidence=[
+            "Pod event: Error: couldn't find key",
+            "ConfigMap app-cfg has 0 matching keys",
+        ],
+        remediation="Add the missing key to ConfigMap app-cfg.",
+        recovery_check="Pod reaches Running/Ready with 0 restarts.",
+    )
+
+
+class _StubAnalysisService:
+    def __init__(
+        self,
+        *,
+        result: str | RCAReport | None = None,
+        error: Exception | None = None,
+    ) -> None:
+        self.calls: list[tuple[IncidentContext, Workflow | str | None]] = []
+        self._result = result
+        self._error = error
+
+    async def analyze(
+        self,
+        context: IncidentContext,
+        workflow: Workflow | str | None = None,
+    ) -> str | RCAReport:
+        self.calls.append((context, workflow))
+        if self._error is not None:
+            raise self._error
+        if self._result is not None:
+            return self._result
+        if workflow == Workflow.BASE:
+            return "Baseline free-text RCA.\nLine 2 <script>alert(1)</script>"
+        if workflow == Workflow.MAS:
+            return _sample_report("mas")
+        return _sample_report("optimal")
+
+    async def close(self) -> None:
+        return None
+
+
+def _fake_collector_factory(
+    *,
+    snapshot: dict[str, list[dict[str, Any]]] | None = None,
+    error: Exception | None = None,
+    calls: list[str] | None = None,
+):
+    def _collect(
+        *,
+        namespace: str,
+        criteria: Any,
+        core_api: Any,
+        custom_api: Any,
+    ) -> dict[str, list[dict[str, Any]]]:
+        if calls is not None:
+            calls.append(namespace)
+        if error is not None:
+            raise error
+        if snapshot is not None:
+            return snapshot
+        return {
+            "manifests": [{"kind": "Pod", "name": "api-0"}],
+            "events": [{"reason": "BackOff"}],
+            "logs": [],
+            "metrics": [],
+            "checks": [],
+        }
+
+    return _collect
+
+
+def _fake_k8s_factory(
+    rca_kubeconfig_file: Path | None,
+) -> tuple[Any, Any, Any]:
+    return object(), object(), None
+
+
+def _local_headers(
+    *,
+    host: str = LOCAL_HOST,
+    origin: str | None = LOCAL_ORIGIN,
+    content_type: str | None = "application/json",
+    sec_fetch_site: str | None = "same-origin",
+) -> dict[str, str]:
+    headers: dict[str, str] = {"Host": host}
+    if origin is not None:
+        headers["Origin"] = origin
+    if content_type is not None:
+        headers["Content-Type"] = content_type
+    if sec_fetch_site is not None:
+        headers["Sec-Fetch-Site"] = sec_fetch_site
+    return headers
+
+
+def test_ui_serves_html_css_js_with_allowlist_and_default_workflow() -> None:
+    settings = _settings(default_workflow=Workflow.MAS)
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        page = client.get("/", headers={"Host": LOCAL_HOST})
+        assert page.status_code == 200
+        assert "text/html" in page.headers["content-type"]
+        assert page.headers["cache-control"] == "no-store"
+        assert page.headers["x-content-type-options"] == "nosniff"
+        assert page.headers["x-frame-options"] == "DENY"
+        csp = page.headers["content-security-policy"]
+        assert "script-src 'self'" in csp
+        assert "'unsafe-inline'" not in csp
+
+        html = page.text
+        assert '<option value="demo">demo</option>' in html
+        assert '<option value="rca-01">rca-01</option>' in html
+        assert '<option value="mas" selected>' in html
+        assert 'name="incident"' in html
+        assert 'href="/ui/styles.css"' in html
+        assert 'src="/ui/app.js"' in html
+        assert "type=\"password\"" not in html.lower()
+
+        css = client.get("/ui/styles.css", headers={"Host": LOCAL_HOST})
+        assert css.status_code == 200
+        assert "text/css" in css.headers["content-type"]
+        assert css.headers["x-content-type-options"] == "nosniff"
+
+        js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST})
+        assert js.status_code == 200
+        assert "javascript" in js.headers["content-type"]
+        assert js.headers["x-content-type-options"] == "nosniff"
+
+        # Switching process default via REST updates UI selection.
+        upd = client.put(
+            "/api/workflows/default",
+            headers={"Authorization": "Bearer ui-secret-bearer-token"},
+            json={"workflow": "base"},
+        )
+        assert upd.status_code == 200
+        refreshed = client.get("/", headers={"Host": LOCAL_HOST})
+        assert refreshed.status_code == 200
+        assert '<option value="base" selected>' in refreshed.text
+
+
+def test_ui_renders_missing_kubeconfig_and_empty_allowlist_notices() -> None:
+    settings = _settings(
+        kubeconfig=None,
+        namespaces=(),
+        token="rcannon-local-test",
+    )
+    app = create_app(settings)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        page = client.get("/", headers={"Host": LOCAL_HOST})
+        assert page.status_code == 200
+        assert "RCA_KUBECONFIG_FILE" in page.text
+        assert "RCANNON_ALLOWED_NAMESPACES" in page.text
+
+
+def test_ui_analyze_all_modes_and_preserves_process_default() -> None:
+    stub = _StubAnalysisService()
+    settings = _settings(default_workflow=Workflow.OPTIMAL)
+    service = RCAnnonService(
+        settings,
+        analysis_service=stub,
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    auth = {"Authorization": "Bearer ui-secret-bearer-token"}
+
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        # Baseline mode returns free text.
+        base_resp = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={
+                "namespace": "demo",
+                "incident": "Pod failing",
+                "workflow": "base",
+            },
+        )
+        assert base_resp.status_code == 200, base_resp.text
+        base_data = base_resp.json()
+        assert base_data["workflow"] == "base"
+        assert isinstance(base_data["report"], str)
+        assert "Baseline free-text RCA." in base_data["report"]
+
+        # Optimal mode returns all five structured fields.
+        opt_resp = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={
+                "namespace": "demo",
+                "incident": "Pod failing",
+                "workflow": "optimal",
+            },
+        )
+        assert opt_resp.status_code == 200, opt_resp.text
+        opt_data = opt_resp.json()
+        assert opt_data["workflow"] == "optimal"
+        assert set(opt_data["report"].keys()) == {
+            "cause",
+            "causal_chain",
+            "supporting_evidence",
+            "remediation",
+            "recovery_check",
+        }
+
+        # MAS mode returns all five structured fields.
+        mas_resp = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={
+                "namespace": "rca-01",
+                "incident": "DNS lookup failing",
+                "workflow": "mas",
+            },
+        )
+        assert mas_resp.status_code == 200, mas_resp.text
+        mas_data = mas_resp.json()
+        assert mas_data["workflow"] == "mas"
+        assert mas_data["report"]["cause"] == "Missing ConfigMap key (mas)"
+        assert set(mas_data["report"].keys()) == {
+            "cause",
+            "causal_chain",
+            "supporting_evidence",
+            "remediation",
+            "recovery_check",
+        }
+
+        # UI submissions must not mutate process-local default workflow.
+        default_check = client.get("/api/workflows/default", headers=auth)
+        assert default_check.status_code == 200
+        assert default_check.json() == {"workflow": "optimal"}
+
+        # Omitting workflow uses current process default workflow.
+        upd = client.put(
+            "/api/workflows/default",
+            headers=auth,
+            json={"workflow": "base"},
+        )
+        assert upd.status_code == 200
+        default_run = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert default_run.status_code == 200
+        assert default_run.json()["workflow"] == "base"
+
+
+def test_ui_dispatch_attaches_configured_bearer_and_ignores_client_auth(
+) -> None:
+    seen_api_auth: list[str | None] = []
+    settings = _settings(token="server-configured-bearer-token")
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+
+    @app.middleware("http")
+    async def _capture_api_auth(request, call_next):
+        if request.url.path == "/api/analyze":
+            seen_api_auth.append(request.headers.get("authorization"))
+        return await call_next(request)
+
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        headers = _local_headers()
+        headers["Authorization"] = "Bearer attacker-supplied-token"
+        resp = client.post(
+            "/ui/analyze",
+            headers=headers,
+            json={
+                "namespace": "demo",
+                "incident": "Pod failing",
+                "workflow": "optimal",
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        assert seen_api_auth == ["Bearer server-configured-bearer-token"]
+        assert "server-configured-bearer-token" not in resp.text
+        assert "www-authenticate" not in resp.headers
+
+
+def test_ui_unconfigured_token_and_missing_kubeconfig_errors() -> None:
+    no_token_app = create_app(_settings(token=None))
+    with TestClient(no_token_app, client=LOCAL_CLIENT) as client:
+        resp = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert resp.status_code == 503
+        assert resp.json() == {
+            "detail": "RCANNON_API_TOKEN is not configured."
+        }
+
+    no_kube_settings = _settings(
+        kubeconfig=None,
+        namespaces=(),
+        token="rcannon-local-test",
+    )
+    no_kube_service = RCAnnonService(
+        no_kube_settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+    )
+    no_kube_app = create_app(no_kube_settings, service=no_kube_service)
+    with TestClient(no_kube_app, client=LOCAL_CLIENT) as client:
+        resp = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert resp.status_code == 503
+        assert resp.json() == {
+            "detail": "RCA_KUBECONFIG_FILE is not configured."
+        }
+
+
+def test_ui_denied_namespace_and_upstream_error() -> None:
+    calls: list[str] = []
+    settings = _settings(namespaces=("demo",))
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(calls=calls),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        denied = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={"namespace": "kube-system", "incident": "Pod failing"},
+        )
+        assert denied.status_code == 403
+        assert calls == []
+
+        bad_ns = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={"namespace": "BAD_NS", "incident": "Pod failing"},
+        )
+        assert bad_ns.status_code == 400
+        assert calls == []
+
+    err_service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(
+            error=EvidenceReadError("Kubernetes pods: HTTP 500")
+        ),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    err_app = create_app(settings, service=err_service)
+    with TestClient(err_app, client=LOCAL_CLIENT) as client:
+        failed = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert failed.status_code == 502
+        assert "HTTP 500" not in failed.text
+
+
+def test_ui_rejects_invalid_content_type_and_payloads() -> None:
+    settings = _settings()
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        # Strict JSON content-type enforcement.
+        for bad_ct in (
+            None,
+            "text/plain",
+            "application/x-www-form-urlencoded",
+            "multipart/form-data",
+            "application/json; charset=iso-8859-1",
+        ):
+            resp = client.post(
+                "/ui/analyze",
+                headers=_local_headers(content_type=bad_ct),
+                content=b'{"namespace":"demo","incident":"Pod failing"}',
+            )
+            assert resp.status_code == 415
+
+        # charset=utf-8 is accepted.
+        ok = client.post(
+            "/ui/analyze",
+            headers=_local_headers(
+                content_type="application/json; charset=utf-8"
+            ),
+            content=b'{"namespace":"demo","incident":"Pod failing"}',
+        )
+        assert ok.status_code == 200
+
+        # Malformed JSON and non-object JSON rejected cleanly.
+        for raw in (
+            b"{invalid-canary-secret",
+            b'["canary-secret"]',
+            b'"canary-secret"',
+            b"123",
+            b"null",
+        ):
+            resp = client.post(
+                "/ui/analyze",
+                headers=_local_headers(),
+                content=raw,
+            )
+            assert resp.status_code == 422
+            assert "canary-secret" not in resp.text
+
+        # Extra fields, invalid workflow, and blank incident rejected.
+        for payload in (
+            {
+                "namespace": "demo",
+                "incident": "Pod failing",
+                "resources": [{"secret": "canary-secret"}],
+            },
+            {
+                "namespace": "demo",
+                "incident": "   ",
+            },
+            {
+                "namespace": "demo",
+                "incident": "Pod failing",
+                "workflow": "unknown",
+            },
+            {
+                "namespace": "",
+                "incident": "Pod failing",
+            },
+        ):
+            resp = client.post(
+                "/ui/analyze",
+                headers=_local_headers(),
+                json=payload,
+            )
+            assert resp.status_code == 422
+            assert "canary-secret" not in resp.text
+
+
+def test_ui_local_by_default_blocks_remote_and_cross_origin() -> None:
+    calls: list[str] = []
+    settings = _settings(allow_remote_ui=False)
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(calls=calls),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+
+    # Remote client cannot read UI or trigger analysis even with spoofed
+    # localhost headers and X-Forwarded-For.
+    with TestClient(app, client=("10.0.0.5", 12345)) as remote:
+        spoofed = {
+            "Host": LOCAL_HOST,
+            "Origin": LOCAL_ORIGIN,
+            "X-Forwarded-For": "127.0.0.1",
+            "Content-Type": "application/json",
+            "Sec-Fetch-Site": "same-origin",
+        }
+        assert remote.get("/", headers={"Host": LOCAL_HOST}).status_code == 403
+        assert (
+            remote.get("/ui/styles.css", headers={"Host": LOCAL_HOST})
+            .status_code
+            == 403
+        )
+        assert (
+            remote.get("/ui/app.js", headers={"Host": LOCAL_HOST}).status_code
+            == 403
+        )
+        assert (
+            remote.post(
+                "/ui/analyze",
+                headers=spoofed,
+                json={"namespace": "demo", "incident": "Pod failing"},
+            ).status_code
+            == 403
+        )
+    assert calls == []
+
+    # Local client rejected on bad Host, missing/bad Origin, or
+    # cross-site Sec-Fetch-Site.
+    with TestClient(app, client=LOCAL_CLIENT) as local:
+        assert (
+            local.get("/", headers={"Host": "evil.example.com"}).status_code
+            == 403
+        )
+        # Missing Origin on POST.
+        assert (
+            local.post(
+                "/ui/analyze",
+                headers=_local_headers(origin=None),
+                json={"namespace": "demo", "incident": "Pod failing"},
+            ).status_code
+            == 403
+        )
+        # Cross-origin, host-, port-, or scheme-mismatched Origin.
+        for bad_origin in (
+            "https://evil.example.com",
+            "http://localhost:8000",
+            "http://127.0.0.1:9999",
+            "https://127.0.0.1:8000",
+            "null",
+            "http://127.0.0.1:8000/path",
+        ):
+            resp = local.post(
+                "/ui/analyze",
+                headers=_local_headers(origin=bad_origin),
+                json={"namespace": "demo", "incident": "Pod failing"},
+            )
+            assert resp.status_code == 403, bad_origin
+
+        # Cross-site Sec-Fetch-Site rejected.
+        for bad_fetch_site in ("cross-site", "same-site", "none"):
+            resp = local.post(
+                "/ui/analyze",
+                headers=_local_headers(sec_fetch_site=bad_fetch_site),
+                json={"namespace": "demo", "incident": "Pod failing"},
+            )
+            assert resp.status_code == 403, bad_fetch_site
+    assert calls == []
+
+    # IPv6 loopback with matching Host and Origin succeeds.
+    with TestClient(app, client=("::1", 12345)) as ipv6_local:
+        ok = ipv6_local.post(
+            "/ui/analyze",
+            headers=_local_headers(
+                host="[::1]:8000",
+                origin="http://[::1]:8000",
+            ),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert ok.status_code == 200, ok.text
+
+
+def test_ui_gateway_mode_allows_remote_same_origin_and_blocks_cross_origin(
+) -> None:
+    settings = _settings(allow_remote_ui=True)
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=("10.0.0.5", 12345)) as gateway_client:
+        page = gateway_client.get(
+            "/", headers={"Host": "rcannon.example.com"}
+        )
+        assert page.status_code == 200
+
+        # HTTPS gateway terminating TLS in front of HTTP app.
+        ok = gateway_client.post(
+            "/ui/analyze",
+            headers=_local_headers(
+                host="rcannon.example.com",
+                origin="https://rcannon.example.com",
+            ),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert ok.status_code == 200, ok.text
+
+        # Cross-origin still rejected even in gateway mode.
+        cross = gateway_client.post(
+            "/ui/analyze",
+            headers=_local_headers(
+                host="rcannon.example.com",
+                origin="https://evil.example.com",
+            ),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert cross.status_code == 403
+
+        # Missing Origin still rejected in gateway mode.
+        missing = gateway_client.post(
+            "/ui/analyze",
+            headers=_local_headers(
+                host="rcannon.example.com",
+                origin=None,
+            ),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert missing.status_code == 403
+
+
+def test_ui_no_credential_exposure_in_assets_responses_or_logs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = "canary-bearer-token-999"
+    api_key = "sk-canary-openai-key-999"
+    kube_path = Path("/tmp/canary-kubeconfig-999.yaml")
+    evidence_canary = "canary-pod-secret-999"
+    incident_canary = "canary-incident-text-999"
+
+    core_api = Mock()
+    core_api.api_client.sanitize_for_serialization.side_effect = (
+        lambda obj: obj
+    )
+    core_api.list_namespaced_pod.return_value.items = [{
+        "metadata": {"name": "web-1", "namespace": "demo"},
+        "spec": {
+            "containers": [{
+                "name": "app",
+                "env": [{"name": "API_TOKEN", "value": evidence_canary}],
+            }]
+        },
+        "status": {"phase": "Running"},
+    }]
+    core_api.list_namespaced_event.return_value.items = []
+    core_api.list_namespaced_service.return_value.items = []
+    core_api.list_namespaced_endpoints.return_value.items = []
+    core_api.list_namespaced_persistent_volume_claim.return_value.items = []
+    core_api.list_namespaced_config_map.return_value.items = []
+    core_api.list_namespaced_resource_quota.return_value.items = []
+    core_api.list_namespaced_limit_range.return_value.items = []
+    core_api.read_namespaced_pod_log.return_value = (
+        f"Authorization: Bearer {evidence_canary}\n"
+    )
+    custom_api = Mock()
+    custom_api.list_namespaced_custom_object.return_value = {"items": []}
+    api_client = Mock()
+
+    seen_contexts: list[IncidentContext] = []
+
+    class _CapturingAnalysis(_StubAnalysisService):
+        async def analyze(
+            self,
+            context: IncidentContext,
+            workflow: Workflow | str | None = None,
+        ) -> str | RCAReport:
+            seen_contexts.append(context)
+            return await super().analyze(context, workflow=workflow)
+
+    settings = _settings(
+        token=token,
+        api_key=api_key,
+        kubeconfig=kube_path,
+    )
+    service = RCAnnonService(
+        settings,
+        analysis_service=_CapturingAnalysis(),
+        k8s_client_factory=lambda _k: (core_api, custom_api, api_client),
+    )
+    app = create_app(settings, service=service)
+
+    with caplog.at_level(logging.INFO, logger="rcannon"):
+        with TestClient(app, client=LOCAL_CLIENT) as client:
+            responses = [
+                client.get("/", headers={"Host": LOCAL_HOST}),
+                client.get("/ui/styles.css", headers={"Host": LOCAL_HOST}),
+                client.get("/ui/app.js", headers={"Host": LOCAL_HOST}),
+                client.post(
+                    "/ui/analyze",
+                    headers=_local_headers(),
+                    json={
+                        "namespace": "demo",
+                        "incident": incident_canary,
+                        "workflow": "optimal",
+                    },
+                ),
+            ]
+            for resp in responses:
+                assert resp.status_code == 200
+                for secret in (
+                    token,
+                    api_key,
+                    str(kube_path),
+                    evidence_canary,
+                ):
+                    assert secret not in resp.text
+                    for header_val in resp.headers.values():
+                        assert secret not in header_val
+
+    assert len(seen_contexts) == 1
+    assert evidence_canary not in seen_contexts[0].model_dump_json()
+
+    joined_logs = "\n".join(
+        r.getMessage() for r in caplog.records if r.name.startswith("rcannon")
+    )
+    for forbidden in (
+        token,
+        api_key,
+        str(kube_path),
+        evidence_canary,
+        incident_canary,
+    ):
+        assert forbidden not in joined_logs
+
+
+def test_ui_assets_enforce_safe_dom_rendering_and_five_fields() -> None:
+    ui_pkg = files("rcannon.ui")
+    html = ui_pkg.joinpath("index.html").read_text(encoding="utf-8")
+    js = ui_pkg.joinpath("app.js").read_text(encoding="utf-8")
+    css = ui_pkg.joinpath("styles.css").read_text(encoding="utf-8")
+
+    assert css.strip()
+    assert "<script>" not in html.lower()
+    assert "onerror=" not in html.lower()
+    assert "onclick=" not in html.lower()
+
+    for unsafe_sink in (
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "new Function",
+    ):
+        assert unsafe_sink not in js
+
+    assert "textContent" in js
+    for field_name in (
+        "cause",
+        "causal_chain",
+        "supporting_evidence",
+        "remediation",
+        "recovery_check",
+    ):
+        assert field_name in js
+
+
+def test_ui_rejects_duplicate_headers_bad_get_origin_and_gateway_ports(
+) -> None:
+    local_settings = _settings(allow_remote_ui=False)
+    local_service = RCAnnonService(
+        local_settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    local_app = create_app(local_settings, service=local_service)
+
+    gw_settings = _settings(allow_remote_ui=True)
+    gw_service = RCAnnonService(
+        gw_settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    gw_app = create_app(gw_settings, service=gw_service)
+
+    async def _run() -> None:
+        transport = httpx.ASGITransport(app=local_app, client=LOCAL_CLIENT)
+        async with httpx.AsyncClient(
+            transport=transport, base_url=LOCAL_ORIGIN
+        ) as client:
+            # Duplicate Host -> 403.
+            dup_host = await client.get(
+                "/",
+                headers=[("host", LOCAL_HOST), ("host", "localhost:8000")],
+            )
+            assert dup_host.status_code == 403
+
+            # Cross-origin Origin on GET -> 403.
+            bad_get_origin = await client.get(
+                "/",
+                headers={
+                    "host": LOCAL_HOST,
+                    "origin": "https://evil.example.com",
+                },
+            )
+            assert bad_get_origin.status_code == 403
+
+            # Duplicate Origin -> 403.
+            dup_origin = await client.post(
+                "/ui/analyze",
+                headers=[
+                    ("host", LOCAL_HOST),
+                    ("origin", LOCAL_ORIGIN),
+                    ("origin", LOCAL_ORIGIN),
+                    ("content-type", "application/json"),
+                ],
+                content=b'{"namespace":"demo","incident":"Pod failing"}',
+            )
+            assert dup_origin.status_code == 403
+
+            # Duplicate Sec-Fetch-Site -> 403.
+            dup_fetch = await client.post(
+                "/ui/analyze",
+                headers=[
+                    ("host", LOCAL_HOST),
+                    ("origin", LOCAL_ORIGIN),
+                    ("sec-fetch-site", "same-origin"),
+                    ("sec-fetch-site", "same-origin"),
+                    ("content-type", "application/json"),
+                ],
+                content=b'{"namespace":"demo","incident":"Pod failing"}',
+            )
+            assert dup_fetch.status_code == 403
+
+            # Duplicate Content-Type -> 415.
+            dup_ct = await client.post(
+                "/ui/analyze",
+                headers=[
+                    ("host", LOCAL_HOST),
+                    ("origin", LOCAL_ORIGIN),
+                    ("content-type", "application/json"),
+                    ("content-type", "application/json"),
+                ],
+                content=b'{"namespace":"demo","incident":"Pod failing"}',
+            )
+            assert dup_ct.status_code == 415
+
+        gw_transport = httpx.ASGITransport(
+            app=gw_app, client=("10.0.0.5", 12345)
+        )
+        async with httpx.AsyncClient(
+            transport=gw_transport, base_url="http://rcannon.example.com"
+        ) as gw_client:
+            # Explicit gateway port must match Origin port.
+            ok_port = await gw_client.post(
+                "/ui/analyze",
+                headers={
+                    "host": "rcannon.example.com:8443",
+                    "origin": "https://rcannon.example.com:8443",
+                    "content-type": "application/json",
+                },
+                content=b'{"namespace":"demo","incident":"Pod failing"}',
+            )
+            assert ok_port.status_code == 200
+
+            bad_port = await gw_client.post(
+                "/ui/analyze",
+                headers={
+                    "host": "rcannon.example.com:8443",
+                    "origin": "https://rcannon.example.com:9443",
+                    "content-type": "application/json",
+                },
+                content=b'{"namespace":"demo","incident":"Pod failing"}',
+            )
+            assert bad_port.status_code == 403
+
+            nondefault_port = await gw_client.post(
+                "/ui/analyze",
+                headers={
+                    "host": "rcannon.example.com",
+                    "origin": "https://rcannon.example.com:9443",
+                    "content-type": "application/json",
+                },
+                content=b'{"namespace":"demo","incident":"Pod failing"}',
+            )
+            assert nondefault_port.status_code == 403
+
+    asyncio.run(_run())
+
+
+def test_ui_missing_openai_key_unexpected_error_and_html_escaping() -> None:
+    no_key_settings = _settings(api_key=None)
+    no_key_service = RCAnnonService(
+        no_key_settings,
+        analysis_service=None,
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    no_key_app = create_app(no_key_settings, service=no_key_service)
+    with TestClient(no_key_app, client=LOCAL_CLIENT) as client:
+        resp = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert resp.status_code == 503
+        assert resp.json() == {"detail": "OPENAI_API_KEY is not configured."}
+
+    class _ExplodingAnalysis(_StubAnalysisService):
+        async def analyze(
+            self,
+            context: IncidentContext,
+            workflow: Workflow | str | None = None,
+        ) -> str | RCAReport:
+            raise RuntimeError("secret-internal-crash-canary")
+
+    boom_settings = _settings(token="secret-bearer-canary")
+    boom_service = RCAnnonService(
+        boom_settings,
+        analysis_service=_ExplodingAnalysis(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    boom_app = create_app(boom_settings, service=boom_service)
+    with TestClient(boom_app, client=LOCAL_CLIENT) as client:
+        resp = client.post(
+            "/ui/analyze",
+            headers=_local_headers(),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        )
+        assert resp.status_code == 500
+        assert resp.json() == {"detail": "Internal server error."}
+        assert "secret-internal-crash-canary" not in resp.text
+        assert "secret-bearer-canary" not in resp.text
+
+    rendered = render_ui_page(
+        allowed_namespaces=('demo"><script>alert(1)</script>',),
+        workflows=["base", "optimal", "mas"],
+        default_workflow=Workflow.OPTIMAL,
+        kubeconfig_configured=True,
+        api_token_configured=True,
+    )
+    assert "<script>alert(1)</script>" not in rendered
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
+
+
+def test_ui_default_settings_deny_docker_bridge_peer() -> None:
+    calls: list[str] = []
+    settings = _settings(allow_remote_ui=False, ui_loopback_publish=False)
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(calls=calls),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+
+    for bridge_peer in (("172.17.0.1", 43210), ("172.18.0.1", 43210)):
+        with TestClient(app, client=bridge_peer) as bridge:
+            assert bridge.get(
+                "/",
+                headers={
+                    "Host": LOCAL_HOST,
+                    "X-Forwarded-For": "127.0.0.1",
+                },
+            ).status_code == 403
+            assert bridge.get(
+                "/ui/styles.css", headers={"Host": LOCAL_HOST}
+            ).status_code == 403
+            assert bridge.get(
+                "/ui/app.js", headers={"Host": LOCAL_HOST}
+            ).status_code == 403
+            headers = _local_headers()
+            headers["X-Forwarded-For"] = "127.0.0.1"
+            assert bridge.post(
+                "/ui/analyze",
+                headers=headers,
+                json={"namespace": "demo", "incident": "Pod failing"},
+            ).status_code == 403
+    assert calls == []
+
+
+def test_ui_loopback_publish_allows_bridge_and_keeps_guards_and_mcp() -> None:
+    calls: list[str] = []
+    settings = _settings(
+        allow_remote_ui=False,
+        ui_loopback_publish=True,
+        enable_local_mcp=True,
+    )
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(calls=calls),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+
+    # Bridge peers succeed with exact loopback Host and same-origin
+    # Origin, including ephemeral host ports (-p 127.0.0.1::8000).
+    for peer, host, origin in (
+        (("172.17.0.1", 41000), "127.0.0.1:8000", "http://127.0.0.1:8000"),
+        (("172.18.0.1", 41001), "127.0.0.1:32768", "http://127.0.0.1:32768"),
+        (("192.168.65.1", 41002), "localhost:8000", "http://localhost:8000"),
+        (("fd00::1", 41003), "[::1]:8000", "http://[::1]:8000"),
+        (
+            ("::ffff:172.17.0.1", 41004),
+            "127.0.0.1:8000",
+            "http://127.0.0.1:8000",
+        ),
+        (LOCAL_CLIENT, LOCAL_HOST, LOCAL_ORIGIN),
+    ):
+        with TestClient(app, client=peer) as client:
+            assert client.get("/", headers={"Host": host}).status_code == 200
+            assert client.get(
+                "/ui/styles.css", headers={"Host": host}
+            ).status_code == 200
+            assert client.get(
+                "/ui/app.js", headers={"Host": host}
+            ).status_code == 200
+            resp = client.post(
+                "/ui/analyze",
+                headers=_local_headers(host=host, origin=origin),
+                json={"namespace": "demo", "incident": "Pod failing"},
+            )
+            assert resp.status_code == 200, (peer, resp.text)
+
+    calls.clear()
+
+    # Public/non-bridge peers remain denied even with spoofed headers.
+    for public_peer in (("203.0.113.5", 42000), ("8.8.8.8", 42001)):
+        with TestClient(app, client=public_peer) as remote:
+            spoofed = _local_headers()
+            spoofed["X-Forwarded-For"] = "127.0.0.1"
+            assert remote.get(
+                "/",
+                headers={
+                    "Host": LOCAL_HOST,
+                    "X-Forwarded-For": "127.0.0.1",
+                },
+            ).status_code == 403
+            assert remote.post(
+                "/ui/analyze",
+                headers=spoofed,
+                json={"namespace": "demo", "incident": "Pod failing"},
+            ).status_code == 403
+
+    # Bridge peer still enforces exact loopback Host, same-origin
+    # Origin, Sec-Fetch-Site, and ignores forwarded headers.
+    with TestClient(app, client=("172.17.0.1", 43000)) as bridge:
+        for bad_host in (
+            "rcannon.example.com",
+            "172.17.0.2:8000",
+            "evil.example.com",
+        ):
+            assert bridge.get(
+                "/",
+                headers={
+                    "Host": bad_host,
+                    "X-Forwarded-Host": LOCAL_HOST,
+                },
+            ).status_code == 403
+            bad_post = _local_headers(
+                host=bad_host,
+                origin=f"http://{bad_host}",
+            )
+            bad_post["X-Forwarded-Host"] = LOCAL_HOST
+            assert bridge.post(
+                "/ui/analyze",
+                headers=bad_post,
+                json={"namespace": "demo", "incident": "Pod failing"},
+            ).status_code == 403
+
+        # Cross-origin Origin on GET rejected.
+        assert bridge.get(
+            "/",
+            headers={
+                "Host": LOCAL_HOST,
+                "Origin": "https://evil.example.com",
+            },
+        ).status_code == 403
+
+        # Missing Origin on POST rejected.
+        assert bridge.post(
+            "/ui/analyze",
+            headers=_local_headers(origin=None),
+            json={"namespace": "demo", "incident": "Pod failing"},
+        ).status_code == 403
+
+        # Mismatched host, port, or scheme (ignoring forwarded proto).
+        for bad_origin in (
+            "https://evil.example.com",
+            "http://localhost:8000",
+            "http://127.0.0.1:9999",
+            "https://127.0.0.1:8000",
+            "null",
+        ):
+            headers = _local_headers(origin=bad_origin)
+            headers["X-Forwarded-Proto"] = "https"
+            assert bridge.post(
+                "/ui/analyze",
+                headers=headers,
+                json={"namespace": "demo", "incident": "Pod failing"},
+            ).status_code == 403, bad_origin
+
+        # Cross-site Sec-Fetch-Site rejected.
+        for bad_site in ("cross-site", "same-site", "none"):
+            assert bridge.post(
+                "/ui/analyze",
+                headers=_local_headers(sec_fetch_site=bad_site),
+                json={"namespace": "demo", "incident": "Pod failing"},
+            ).status_code == 403, bad_site
+
+        # MCP remains strictly loopback-only and rejects bridge peers.
+        mcp_resp = bridge.post(
+            "/mcp",
+            headers={
+                "Host": LOCAL_HOST,
+                "X-Forwarded-For": "127.0.0.1",
+            },
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        )
+        assert mcp_resp.status_code == 403
+
+    assert calls == []

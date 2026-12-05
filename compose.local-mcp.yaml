@@ -6,6 +6,7 @@ services:
     ports: !reset []
     environment:
       RCANNON_ENABLE_LOCAL_MCP: "true"
+      RCANNON_UI_LOOPBACK_PUBLISH: "false"
     command:
       - uvicorn
       - rcannon.server:create_app
