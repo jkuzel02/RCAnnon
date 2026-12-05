@@ -44,7 +44,7 @@ To run real cluster analysis:
    export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
    ```
 
-4. Start or restart the container from the same shell so Compose picks up the updated environment:
+4. For the default `compose.yaml` deployment, start the container from the same shell so Compose picks up the updated environment (if you launch with overlays such as `compose.local-mcp.yaml` for Kind, rerun the same `docker compose up -d` command with the same `-f` files instead of an unqualified command):
 
    ```sh
    docker compose up -d
@@ -209,3 +209,28 @@ errors, and tracebacks.
   is not in `RCANNON_ALLOWED_NAMESPACES`, and `502`/`503` indicate unconfigured
   server token (`503`) or cluster/model provider failures. See
   [REST API and Local MCP Reference](api.md).
+- **Check available model IDs (`OPENAI_MODEL` / `invalid_model`):** When
+  analysis fails with HTTP `502` and `code: "invalid_model"`, the configured
+  `OPENAI_MODEL` was rejected by the provider (for example, a typo such as
+  `oss-gpt-120b` instead of `gpt-oss-120b`). Query your provider's
+  OpenAI-compatible `/models` endpoint to confirm the exact model IDs available
+  to your key, then update `OPENAI_MODEL` in `.env` or your shell environment:
+
+  ```sh
+  curl -sf -H "Authorization: Bearer ${OPENAI_API_KEY}" "${OPENAI_BASE_URL}/models"
+  ```
+
+- **Reapply Compose configuration after changing `.env` or exported variables:**
+  `docker compose restart` restarts the existing container with its original
+  environment and does **not** pick up changes to `.env` or exported variables
+  such as `OPENAI_MODEL`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`, or
+  `RCANNON_ALLOWED_NAMESPACES`. Rerun the same `docker compose up -d` command
+  with the same `-f` files used to launch it so Compose recreates the
+  container with the updated environment. Do not run an unqualified
+  `docker compose up -d` when using overlays—for example, it drops the Kind
+  `compose.local-mcp.yaml` overlay. When running with the local Kind & MCP
+  overlay, rerun:
+
+  ```sh
+  RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+  ```

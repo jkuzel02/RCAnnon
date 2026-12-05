@@ -166,7 +166,21 @@
       hidden
     >
       <h2>Analysis Error</h2>
-      <p id="error-message"></p>
+      <p id="error-message" class="error-cause"></p>
+      <p id="error-next-step" class="error-next-step" hidden></p>
+      <details id="error-details" class="error-details" hidden>
+        <summary>Technical details</summary>
+        <dl class="error-meta">
+          <div id="error-status-row" hidden>
+            <dt>HTTP Status</dt>
+            <dd><code id="error-status"></code></dd>
+          </div>
+          <div id="error-code-row" hidden>
+            <dt>Error Code</dt>
+            <dd><code id="error-code"></code></dd>
+          </div>
+        </dl>
+      </details>
     </section>
 
     <section

@@ -1736,3 +1736,119 @@ def test_lifecycle_exceptions_do_not_leak_raw_errors_to_uvicorn(
         assert secret not in close_tb
         for event in close_events:
             assert secret not in str(event.get("message", ""))
+
+
+def test_rest_analyze_model_selection_error_vs_generic_upstream_502(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import httpx
+
+    from rcannon.workflows import AnalysisService
+
+    api_key = "sk-rest-model-secret-canary"
+    token = "tok-rest-model-bearer-canary"
+    raw_canary = "raw-einfra-provider-canary"
+    bad_model = "oss-gpt-120b"
+
+    def bad_model_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            json={
+                "error": {
+                    "message": (
+                        f"Invalid model name passed in model={bad_model}. "
+                        f"Secret {api_key} {raw_canary}"
+                    ),
+                    "type": "None",
+                    "param": "None",
+                    "code": "400",
+                }
+            },
+        )
+
+    def generic_err_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            500,
+            json={
+                "error": {"message": f"upstream crash {api_key} {raw_canary}"}
+            },
+        )
+
+    bad_settings = Settings(
+        openai_api_key=api_key,
+        openai_base_url="https://example.invalid/v1",
+        openai_model=bad_model,
+        rca_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
+        allowed_namespaces=("demo",),
+        rcannon_api_token=token,
+    )
+    http_bad = httpx.AsyncClient(
+        transport=httpx.MockTransport(bad_model_handler)
+    )
+    bad_analysis = AnalysisService(bad_settings, http_client=http_bad)
+    bad_service = RCAnnonService(
+        bad_settings,
+        analysis_service=bad_analysis,
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    bad_app = create_app(bad_settings, service=bad_service)
+
+    http_gen = httpx.AsyncClient(
+        transport=httpx.MockTransport(generic_err_handler)
+    )
+    gen_analysis = AnalysisService(bad_settings, http_client=http_gen)
+    gen_service = RCAnnonService(
+        bad_settings,
+        analysis_service=gen_analysis,
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    gen_app = create_app(bad_settings, service=gen_service)
+
+    try:
+        with caplog.at_level(logging.INFO, logger="rcannon"):
+            with TestClient(bad_app) as client:
+                resp = client.post(
+                    "/api/analyze",
+                    headers=_auth_headers(token),
+                    json={"namespace": "demo", "incident": "Pod failing"},
+                )
+                assert resp.status_code == 502
+                body = resp.json()
+                assert body["code"] == "invalid_model"
+                assert "OPENAI_MODEL" in body["detail"]
+                assert "docker compose up -d" in body["detail"]
+                assert "same -f files" in body["detail"]
+                assert "--force-recreate" not in body["detail"]
+                for forbidden in (api_key, token, raw_canary, bad_model):
+                    assert forbidden not in resp.text
+
+            with TestClient(gen_app) as client:
+                resp = client.post(
+                    "/api/analyze",
+                    headers=_auth_headers(token),
+                    json={"namespace": "demo", "incident": "Pod failing"},
+                )
+                assert resp.status_code == 502
+                assert resp.json() == {"detail": "RCA model analysis failed."}
+                for forbidden in (api_key, token, raw_canary, bad_model):
+                    assert forbidden not in resp.text
+    finally:
+        asyncio.run(http_bad.aclose())
+        asyncio.run(http_gen.aclose())
+
+    records = [r for r in caplog.records if r.name.startswith("rcannon")]
+    for record in records:
+        assert record.exc_info is None
+        assert record.exc_text is None
+    joined = "\n".join(r.getMessage() for r in records)
+    assert (
+        "REST request failed path=/api/analyze status=502 reason=invalid_model"
+    ) in joined
+    assert (
+        "REST request failed path=/api/analyze status=502 "
+        "reason=upstream_error"
+    ) in joined
+    for forbidden in (api_key, token, raw_canary, bad_model, "Traceback"):
+        assert forbidden not in joined

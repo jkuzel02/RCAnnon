@@ -19,6 +19,7 @@ from rcannon.workflows.openai_client import (
     OpenAICompatibleClient,
     TokenUsage,
     WorkflowExecutionError,
+    WorkflowModelSelectionError,
 )
 from rcannon.workflows.prompts import load_prompt
 
@@ -164,6 +165,8 @@ def build_mas_graph(client: OpenAICompatibleClient):
                 state_key: validated.model_dump(mode="json"),
                 "usages": [completion.usage],
             }
+        except WorkflowModelSelectionError:
+            raise
         except (WorkflowExecutionError, ValidationError) as exc:
             reason = (
                 "validation_error"
