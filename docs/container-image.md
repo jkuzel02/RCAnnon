@@ -150,12 +150,24 @@ uv run --locked --env-file .env uvicorn rcannon.server:create_app --factory --ho
 
 ## Application logs
 
-View container logs—including `INFO`-level RCAnnon application logs and
-Uvicorn access logs—with:
+View container logs—including `INFO`-level RCAnnon operational logs and
+default Uvicorn runtime and access logs—with:
 
 ```sh
 docker compose logs rcannon
 ```
+
+In both the default container image (`Dockerfile`) and the local MCP overlay
+(`compose.local-mcp.yaml`), the image sets
+`UVICORN_LOG_CONFIG=/app/logging.json` so Uvicorn loads the packaged
+`/app/logging.json` (`src/rcannon/logging.json`) configuration via its
+`UVICORN` environment variable prefix without passing `--log-config` in `CMD`
+or Compose overrides. Both RCAnnon operational logs (`rcannon.*`) and default
+Uvicorn runtime and access logs include UTC ISO 8601 timestamps with a trailing
+`Z` (for example, `2026-12-05T21:26:10.123Z`). When running locally without
+`UVICORN_LOG_CONFIG` or `--log-config`, RCAnnon applies the same UTC ISO 8601
+formatter to `rcannon.*` only when no active logging handler is already
+configured, preserving custom developer logging setups.
 
 RCAnnon emits standard Python logs under `rcannon.*` for:
 

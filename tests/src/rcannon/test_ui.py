@@ -1,5 +1,6 @@
 """Offline tests for the stateless same-origin RCAnnon browser UI."""
 
+from html.parser import HTMLParser
 from importlib.resources import files
 import asyncio
 import logging
@@ -1146,6 +1147,74 @@ def test_ui_loopback_publish_allows_bridge_and_keeps_guards_and_mcp() -> None:
     assert calls == []
 
 
+class _ThemeToggleParser(HTMLParser):
+    """Extract the #theme-toggle button inside .site-header."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._in_header = False
+        self._header_depth = 0
+        self._in_button = False
+        self._button_depth = 0
+        self._current_svg: dict[str, Any] | None = None
+        self.found_in_header = False
+        self.button_attrs: dict[str, str | None] = {}
+        self.button_text: list[str] = []
+        self.svgs: list[dict[str, Any]] = []
+
+    def handle_starttag(
+        self, tag: str, attrs: list[tuple[str, str | None]]
+    ) -> None:
+        attr_map = dict(attrs)
+        if tag == "header":
+            classes = (attr_map.get("class") or "").split()
+            if "site-header" in classes:
+                self._in_header = True
+                self._header_depth = 1
+                return
+        elif self._in_header:
+            self._header_depth += 1
+
+        if (
+            self._in_header
+            and not self._in_button
+            and tag == "button"
+            and attr_map.get("id") == "theme-toggle"
+        ):
+            self._in_button = True
+            self._button_depth = 1
+            self.found_in_header = True
+            self.button_attrs = attr_map
+            return
+
+        if self._in_button:
+            self._button_depth += 1
+            if tag == "svg":
+                self._current_svg = {
+                    "attrs": attr_map,
+                    "children": [],
+                }
+                self.svgs.append(self._current_svg)
+            elif self._current_svg is not None:
+                self._current_svg["children"].append((tag, attr_map))
+
+    def handle_endtag(self, tag: str) -> None:
+        if self._in_button:
+            if tag == "svg" and self._current_svg is not None:
+                self._current_svg = None
+            self._button_depth -= 1
+            if self._button_depth == 0:
+                self._in_button = False
+        if self._in_header:
+            self._header_depth -= 1
+            if self._header_depth == 0:
+                self._in_header = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_button:
+            self.button_text.append(data)
+
+
 def test_ui_preserves_removed_subtitle_and_exposes_accessible_theme_toggle(
 ) -> None:
     settings = _settings()
@@ -1162,25 +1231,74 @@ def test_ui_preserves_removed_subtitle_and_exposes_accessible_theme_toggle(
         csp = page.headers["content-security-policy"]
         assert "script-src 'self'" in csp
         assert "style-src 'self'" in csp
+        assert "img-src 'self'" in csp
         assert "'unsafe-inline'" not in csp
+        assert "data:" not in csp
 
         html = page.text
         assert "Stateless Kubernetes Root Cause Analysis" not in html
-        assert 'id="theme-toggle"' in html
-        assert 'type="button"' in html
-        assert 'aria-pressed=' in html
+        assert "Dark mode" not in html
+
+        parser = _ThemeToggleParser()
+        parser.feed(html)
+        assert parser.found_in_header is True
+        assert parser.button_attrs.get("id") == "theme-toggle"
+        assert parser.button_attrs.get("type") == "button"
+        assert "btn-theme" in (
+            parser.button_attrs.get("class") or ""
+        ).split()
+        assert (
+            parser.button_attrs.get("aria-label") == "Switch to dark mode"
+        )
+        assert parser.button_attrs.get("title") == "Switch to dark mode"
+        assert "aria-pressed" not in parser.button_attrs
+        assert "style" not in parser.button_attrs
+        assert "".join(parser.button_text).strip() == ""
+
+        assert len(parser.svgs) == 2
+        by_role: dict[str, dict[str, Any]] = {}
+        for svg in parser.svgs:
+            attrs = svg["attrs"]
+            assert attrs.get("aria-hidden") == "true"
+            assert attrs.get("focusable") == "false"
+            assert "style" not in attrs
+            classes = (attrs.get("class") or "").split()
+            if "theme-icon-moon" in classes:
+                by_role["moon"] = svg
+            elif "theme-icon-sun" in classes:
+                by_role["sun"] = svg
+
+        assert set(by_role.keys()) == {"moon", "sun"}
+        moon_tags = [tag for tag, _ in by_role["moon"]["children"]]
+        sun_tags = [tag for tag, _ in by_role["sun"]["children"]]
+        assert "path" in moon_tags
+        assert "circle" in sun_tags
+        assert sun_tags.count("line") >= 8
 
         css = client.get("/ui/styles.css", headers={"Host": LOCAL_HOST}).text
         assert "prefers-color-scheme: dark" in css
         assert '[data-theme="dark"]' in css
         assert '[data-theme="light"]' in css
+        assert ".btn-theme:focus-visible" in css
+        assert ".theme-icon-moon" in css
+        assert ".theme-icon-sun" in css
+        assert ':root[data-theme="dark"] .theme-icon-moon' in css
+        assert ':root[data-theme="dark"] .theme-icon-sun' in css
+        assert ':root[data-theme="light"] .theme-icon-moon' in css
+        assert ':root[data-theme="light"] .theme-icon-sun' in css
+        assert ':root:not([data-theme="light"]) .theme-icon-moon' in css
+        assert ':root:not([data-theme="light"]) .theme-icon-sun' in css
+        assert "aria-pressed" not in css
 
         js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
         assert "theme-toggle" in js
         assert "prefers-color-scheme: dark" in js
         assert "localStorage" in js
-        assert "aria-pressed" in js
         assert "dataset.theme" in js
+        assert "aria-label" in js
+        assert "Switch to light mode" in js
+        assert "Switch to dark mode" in js
+        assert "aria-pressed" not in js
 
 
 def test_ui_empty_allowlist_and_no_kubeconfig_return_logged_config_error(
@@ -1666,3 +1784,71 @@ def test_docs_cover_model_id_verification_and_compose_recreate() -> None:
     assert "--force-recreate" not in container_doc
     assert "\n  docker compose up -d\n" not in troubleshooting
     assert "\ndocker compose up -d\n" not in troubleshooting
+
+
+def test_ui_report_first_layout_summary_hierarchy_and_wrapping() -> None:
+    settings = _settings()
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        page = client.get("/", headers={"Host": LOCAL_HOST})
+        assert page.status_code == 200
+        html = page.text
+        css = client.get("/ui/styles.css", headers={"Host": LOCAL_HOST}).text
+        js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
+
+    # Restrained header: no decorative feature badge, keep theme toggle.
+    assert "Read-Only Collector" not in html
+    assert 'id="theme-toggle"' in html
+
+    # Input visible initially; compact summary hidden until success.
+    assert 'id="input-panel"' in html
+    assert 'id="incident-summary"' in html
+    assert 'id="edit-incident-btn"' in html
+    assert "Edit incident" in html
+    assert 'id="summary-namespace"' in html
+    assert 'id="summary-workflow"' in html
+    assert 'id="summary-incident"' in html
+    assert 'id="error-panel"' in html
+    assert 'id="error-message"' in html
+
+    # No repeated workflow/namespace pill badges or duplicate title.
+    assert 'id="report-workflow"' not in html
+    assert 'id="report-namespace"' not in html
+    assert "<h3>Baseline Report</h3>" not in html
+
+    # Distinct hierarchy classes for all five structured sections.
+    for section_class in (
+        "report-section-cause",
+        "report-section-chain",
+        "report-section-evidence",
+        "report-section-remediation",
+        "report-section-recovery",
+    ):
+        assert section_class in html
+        assert f".{section_class}" in css
+
+    # Measured line length, restrained secondary button, hidden-state
+    # enforcement, responsive stacking, and non-clipping text wrapping.
+    assert "[hidden]" in css
+    assert "display: none !important" in css
+    assert "ch;" in css
+    assert ".btn-secondary" in css
+    assert "@media (max-width:" in css
+    assert "overflow-wrap: anywhere" in css
+    assert "min-width: 0" in css
+
+    # JS manages compact summary, Edit incident focus restoration, and
+    # safe DOM text updates without unsafe sinks.
+    assert "incident-summary" in js
+    assert "edit-incident-btn" in js
+    assert "incidentInput.focus()" in js
+    assert "summaryNamespace.textContent" in js
+    assert "summaryWorkflow.textContent" in js
+    assert "summaryIncident.textContent" in js
+    assert "innerHTML" not in js

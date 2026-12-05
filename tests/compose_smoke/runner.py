@@ -7,6 +7,7 @@ import asyncio
 from collections.abc import Sequence
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
@@ -31,6 +32,9 @@ DEFAULT_TOKEN = "rcannon-ci-smoke-token"
 DEFAULT_OPENAI_KEY = "sk-dummy-ci-smoke"
 DEFAULT_NAMESPACE = "demo"
 DEFAULT_INCIDENT = "Invoice worker pod fails to start"
+_UTC_ISO_TS_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z "
+)
 
 
 def _origin_for_base_url(base_url: str) -> str:
@@ -383,6 +387,69 @@ def check_local_mcp_enabled(base_url: str) -> None:
     asyncio.run(_run())
 
 
+def check_container_logs(
+    log_text: str,
+    *,
+    forbidden_secrets: Sequence[str] = (),
+) -> None:
+    """Verify UTC ISO 8601 Z timestamps and sanitization in logs."""
+    _assert_no_secrets(log_text, forbidden_secrets)
+    lines = [line for line in log_text.splitlines() if line.strip()]
+
+    runtime_lines = [
+        line for line in lines if "Application startup complete." in line
+    ]
+    if not runtime_lines or not all(
+        _UTC_ISO_TS_RE.match(line) for line in runtime_lines
+    ):
+        raise AssertionError(
+            "Expected UTC ISO 8601 Z timestamp on Uvicorn runtime logs."
+        )
+
+    access_lines = [
+        line for line in lines if '"GET /api/health HTTP/' in line
+    ]
+    if not access_lines or not all(
+        _UTC_ISO_TS_RE.match(line) for line in access_lines
+    ):
+        raise AssertionError(
+            "Expected UTC ISO 8601 Z timestamp on Uvicorn access logs."
+        )
+
+    rcannon_started = [
+        line for line in lines if "RCAnnon service started" in line
+    ]
+    if len(rcannon_started) > 1:
+        raise AssertionError(
+            "Detected duplicate RCAnnon startup log lines in container logs."
+        )
+    if not rcannon_started or not all(
+        _UTC_ISO_TS_RE.match(line) for line in rcannon_started
+    ):
+        raise AssertionError(
+            "Expected UTC ISO 8601 Z timestamp on RCAnnon operational logs."
+        )
+
+
+def _capture_service_logs(
+    compose_files: Sequence[Path],
+    service: str,
+    *,
+    env: dict[str, str],
+) -> str:
+    result = subprocess.run(
+        _compose_cmd(
+            compose_files, "logs", "--no-color", "--no-log-prefix", service
+        ),
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout + result.stderr
+
+
 def _compose_cmd(
     compose_files: Sequence[Path],
     *args: str,
@@ -527,6 +594,8 @@ def run_default_smoke(
                     namespace=DEFAULT_NAMESPACE,
                     forbidden_secrets=secrets,
                 )
+        logs = _capture_service_logs(compose_files, "rcannon", env=env)
+        check_container_logs(logs, forbidden_secrets=secrets)
     except Exception:
         _run_compose(compose_files, "logs", env=env, check=False)
         raise
@@ -686,6 +755,8 @@ def run_local_mcp_smoke(*, skip_ui: bool = False) -> None:
             if not skip_ui:
                 check_ui_get(DEFAULT_BASE_URL, forbidden_secrets=secrets)
             check_local_mcp_enabled(DEFAULT_BASE_URL)
+            logs = _capture_service_logs(compose_files, "rcannon", env=env)
+            check_container_logs(logs, forbidden_secrets=secrets)
         except Exception:
             _run_compose(compose_files, "logs", env=env, check=False)
             raise

@@ -28,12 +28,14 @@ RUN groupadd --gid "${RCANNON_GID}" rcannon \
 WORKDIR /app
 
 COPY --from=builder --chown=rcannon:rcannon /app/.venv /app/.venv
+COPY --from=builder --chown=rcannon:rcannon --chmod=0644 /app/src/rcannon/logging.json /app/logging.json
 
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     RCANNON_ENABLE_LOCAL_MCP=false \
-    RCA_KUBECONFIG_FILE=/etc/rcannon/kubeconfig
+    RCA_KUBECONFIG_FILE=/etc/rcannon/kubeconfig \
+    UVICORN_LOG_CONFIG=/app/logging.json
 
 USER rcannon
 

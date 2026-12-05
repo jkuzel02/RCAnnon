@@ -43,10 +43,11 @@
       return;
     }
     const isDark = getActiveTheme() === "dark";
-    themeToggle.setAttribute("aria-pressed", String(isDark));
-    themeToggle.title = isDark
+    const actionLabel = isDark
       ? "Switch to light mode"
       : "Switch to dark mode";
+    themeToggle.setAttribute("aria-label", actionLabel);
+    themeToggle.title = actionLabel;
   }
 
   const storedTheme = readStoredTheme();
@@ -75,6 +76,13 @@
     });
   }
 
+  const inputPanel = document.getElementById("input-panel");
+  const incidentSummary = document.getElementById("incident-summary");
+  const summaryNamespace = document.getElementById("summary-namespace");
+  const summaryWorkflow = document.getElementById("summary-workflow");
+  const summaryIncident = document.getElementById("summary-incident");
+  const editIncidentBtn = document.getElementById("edit-incident-btn");
+
   const form = document.getElementById("analyze-form");
   const namespaceSelect = document.getElementById("namespace");
   const workflowSelect = document.getElementById("workflow");
@@ -92,8 +100,7 @@
   const errorCodeRow = document.getElementById("error-code-row");
   const errorCode = document.getElementById("error-code");
   const reportPanel = document.getElementById("report-panel");
-  const reportWorkflow = document.getElementById("report-workflow");
-  const reportNamespace = document.getElementById("report-namespace");
+  const reportHeading = document.getElementById("report-heading");
   const baselineReport = document.getElementById("baseline-report");
   const baselineText = document.getElementById("baseline-text");
   const structuredReport = document.getElementById("structured-report");
@@ -202,6 +209,10 @@
 
     pendingPanel.hidden = true;
     reportPanel.hidden = true;
+    if (incidentSummary && inputPanel) {
+      incidentSummary.hidden = true;
+      inputPanel.hidden = false;
+    }
     errorMessage.textContent = info.cause;
 
     if (errorNextStep) {
@@ -296,16 +307,14 @@
     return true;
   }
 
-  function renderReport(data, namespace) {
+  function renderReport(data, namespace, incident) {
     if (!data || typeof data !== "object" || typeof data.workflow !== "string") {
       showError("Server returned an invalid analysis response.");
       return;
     }
 
-    reportWorkflow.textContent = "Workflow: " + data.workflow;
-    reportNamespace.textContent = "Namespace: " + namespace;
-
     if (typeof data.report === "string") {
+      reportHeading.textContent = "Baseline Report";
       baselineText.textContent = data.report;
       structuredReport.hidden = true;
       baselineReport.hidden = false;
@@ -314,10 +323,34 @@
       if (!ok) {
         return;
       }
+      reportHeading.textContent = "Root Cause Analysis";
+    }
+
+    if (
+      incidentSummary
+      && inputPanel
+      && summaryNamespace
+      && summaryWorkflow
+      && summaryIncident
+    ) {
+      summaryNamespace.textContent = namespace;
+      summaryWorkflow.textContent = data.workflow;
+      summaryIncident.textContent = incident;
+      inputPanel.hidden = true;
+      incidentSummary.hidden = false;
     }
 
     errorPanel.hidden = true;
     reportPanel.hidden = false;
+    reportHeading.focus();
+  }
+
+  if (editIncidentBtn && incidentSummary && inputPanel) {
+    editIncidentBtn.addEventListener("click", () => {
+      incidentSummary.hidden = true;
+      inputPanel.hidden = false;
+      incidentInput.focus();
+    });
   }
 
   form.addEventListener("submit", async (event) => {
@@ -373,7 +406,7 @@
         return;
       }
 
-      renderReport(payload, namespace);
+      renderReport(payload, namespace, incident);
     } catch (_err) {
       showError({
         cause: "Unable to reach the RCAnnon server.",
