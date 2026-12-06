@@ -1,12 +1,16 @@
 # Container Image and Compose Deployment
 
+Container and Docker Compose deployment is one option for running RCAnnon
+alongside standalone Python (`uv` + `uvicorn`) and in-cluster Kubernetes
+deployment (see [Getting Started](getting-started.md)).
+
 RCAnnon ships a multi-stage `Dockerfile` based on `python:3.14-slim-bookworm`
 and pinned `uv` (`0.11.7`). Only the runtime virtual environment is copied into
 the final image, and `.dockerignore` uses an allowlist so `.env`, kubeconfig
 files, and test fixtures never enter the build context.
 
 RCAnnon ships one **FastAPI** application (`src/`,
-`rcannon.server:create_app` on port `8000`): the browser UI at `/`, a
+`rcannon.server:create_app` on port `8000`): the Web UI at `/`, a
 bearer-authenticated REST API at `/api`, and an opt-in local **FastMCP**
 server at `/mcp` (Streamable HTTP).
 
@@ -56,7 +60,7 @@ To run real cluster analysis:
    curl -sf -H "Authorization: Bearer ${RCANNON_API_TOKEN}" http://127.0.0.1:8000/api/health
    ```
 
-6. Run analysis in the browser UI at `http://127.0.0.1:8000` or send an authenticated `/api/analyze` request:
+6. Run analysis in the Web UI at `http://127.0.0.1:8000` or send an authenticated `/api/analyze` request:
 
    ```sh
    curl -sf -X POST \

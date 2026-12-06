@@ -295,7 +295,7 @@ def test_ci_compose_smoke_job_structure() -> None:
             assert "uv run --locked" in block
 
 
-def test_getting_started_mentions_browser_ui_and_kubeconfig() -> None:
+def test_getting_started_mentions_web_ui_and_kubeconfig() -> None:
     doc = (REPO_ROOT / "docs/getting-started.md").read_text(encoding="utf-8")
     assert "http://127.0.0.1:8000" in doc
     assert "OPENAI_API_KEY" in doc
@@ -327,3 +327,33 @@ def test_testing_doc_paths_and_pyproject_dx_settings() -> None:
         encoding="utf-8"
     )
     assert "Docker Desktop" in getting_started
+
+
+def test_docs_cover_standalone_compose_and_kubernetes_deployments() -> None:
+    getting_started = (REPO_ROOT / "docs/getting-started.md").read_text(
+        encoding="utf-8"
+    )
+    assert "uvicorn rcannon.server:create_app --factory" in getting_started
+    assert "uv run --locked" in getting_started
+    assert "docker compose up -d" in getting_started
+    assert "Kubernetes" in getting_started
+    assert "RCANNON_ENABLE_LOCAL_MCP=false" in getting_started
+
+    architecture = (REPO_ROOT / "docs/architecture.md").read_text(
+        encoding="utf-8"
+    )
+    assert "standalone" in architecture.lower()
+    assert "kubernetes" in architecture.lower()
+    assert "diagrams/architecture.svg" in architecture
+    assert "diagrams/architecture.drawio" in architecture
+    assert (REPO_ROOT / "docs/diagrams/architecture.svg").is_file()
+    assert (REPO_ROOT / "docs/diagrams/architecture.drawio").is_file()
+    arch_svg = (REPO_ROOT / "docs/diagrams/architecture.svg").read_text(
+        encoding="utf-8"
+    )
+    assert "Web UI" in arch_svg
+    assert "Quick · Balanced · Deep" in arch_svg
+    assert "OpenTelemetry" not in arch_svg
+
+    usage = (REPO_ROOT / "docs/usage.md").read_text(encoding="utf-8")
+    assert "uvicorn rcannon.server:create_app --factory" in usage

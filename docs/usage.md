@@ -2,15 +2,15 @@
 
 RCAnnon exposes three interfaces on port `8000`, all backed by the same read-only Kubernetes evidence collector and LangGraph workflows (`base`, `optimal`, and `mas`):
 
-1. [Browser UI](#browser-ui) — stateless run-and-view web interface at `/`.
+1. [Web UI](#web-ui) — stateless run-and-view web interface at `/`.
 2. [REST API](#rest-api) — bearer-authenticated HTTP API under `/api` for scripts and integrations.
 3. [Local MCP](#local-mcp) — opt-in loopback Streamable HTTP server under `/mcp` for local coding agents.
 
-For installation, `.env` settings, and Docker Compose launch commands, see [Getting Started](getting-started.md) and [Container Image and Compose Deployment](container-image.md).
+For installation, `.env` settings, and standalone Python, Docker Compose, or Kubernetes launch commands, see [Getting Started](getting-started.md) and [Container Image and Compose Deployment](container-image.md).
 
 ---
 
-## Browser UI
+## Web UI
 
 Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The web UI is stateless (no login or saved report history) and runs one incident analysis at a time.
 
@@ -24,7 +24,7 @@ Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The web U
 3. Enter a short **Incident Description** summarizing the symptoms you observe (use `Shift+Enter` to insert a new line).
 4. Press `Enter` or click **Run Analysis** to start the analysis.
 
-![RCAnnon Browser UI incident form](figures/browser-ui-form.png)
+![RCAnnon Web UI incident form](figures/web-ui-form.png)
 
 ### 2. Read the report and rerun if needed
 
@@ -35,9 +35,9 @@ After the analysis finishes, the form collapses into a compact summary bar at th
 - Click **Edit incident** in the top summary bar to reopen the prefilled form and run another analysis while keeping the last report visible.
 - Use the moon/sun button in the top-right corner to toggle between light and dark themes; your choice is stored locally in the browser.
 
-![RCAnnon Browser UI structured RCA report in light mode](figures/browser-ui-report.png)
+![RCAnnon Web UI structured RCA report in light mode](figures/web-ui-report.png)
 
-![RCAnnon Browser UI structured RCA report in dark mode](figures/browser-ui-report-dark.png)
+![RCAnnon Web UI structured RCA report in dark mode](figures/web-ui-report-dark.png)
 
 ### 3. Handling errors in the browser
 
@@ -163,7 +163,7 @@ curl -sS -X POST \
 | `400` | Invalid input (for example, an invalid workflow name or time window). Fix the request payload. |
 | `401` | Missing or invalid bearer token. Check `Authorization: Bearer <RCANNON_API_TOKEN>`. |
 | `403` | Target namespace is not in `RCANNON_ALLOWED_NAMESPACES`, or a browser/MCP request came from a non-loopback or untrusted `Host`/`Origin`. |
-| `415` | Browser UI submission without strict `Content-Type: application/json`. |
+| `415` | Web UI submission without strict `Content-Type: application/json`. |
 | `422` | Request body failed schema validation (for example, missing required fields or unknown keys). |
 | `502` | Upstream Kubernetes API or model provider failure. When the provider confirms `OPENAI_MODEL` is invalid or unavailable, the response keeps HTTP `502` and includes `"code": "invalid_model"` alongside a safe configuration hint. Unrelated upstream failures return `{"detail": "..."}` without a `code` field. |
 | `503` | Missing or invalid server configuration (for example, `RCANNON_API_TOKEN`, `OPENAI_API_KEY`, or kubeconfig not configured). |
@@ -175,12 +175,20 @@ curl -sS -X POST \
 RCAnnon includes an opt-in local FastMCP server over Streamable HTTP at `http://127.0.0.1:8000/mcp` so local coding agents can collect redacted Kubernetes evidence and run RCA directly from your terminal or editor.
 
 - **Disabled by default:** `/mcp` returns `404` unless `RCANNON_ENABLE_LOCAL_MCP=true`. Keep `/mcp` disabled in remote deployments and never expose it through public ingress.
-- **How to enable locally:** Launch RCAnnon with the local MCP Compose overlay (see [Container Image and Compose Deployment](container-image.md)):
+- **How to enable locally:**
+  - **Standalone Python (`uv`):**
 
-  ```sh
-  RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" \
-    docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
-  ```
+    ```sh
+    RCANNON_ENABLE_LOCAL_MCP=true uv run --locked uvicorn rcannon.server:create_app --factory \
+      --host 127.0.0.1 --port 8000 --no-proxy-headers
+    ```
+
+  - **Docker Compose (Linux):** Launch RCAnnon with the local MCP Compose overlay (see [Container Image and Compose Deployment](container-image.md)):
+
+    ```sh
+    RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" \
+      docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+    ```
 
 - **Proxy note:** If your shell sets `HTTP_PROXY` or `HTTPS_PROXY`, export `NO_PROXY=127.0.0.1,localhost,::1` so your coding agent connects directly to loopback instead of sending `127.0.0.1` through the proxy.
 
