@@ -1874,8 +1874,10 @@ def test_usage_docs_structure_figures_and_coding_agents() -> None:
         assert "api.md" not in text
         assert "usage.md" in text
 
-    # README embeds the dark-mode Browser UI demo GIF.
+    # README embeds the logo and dark-mode Browser UI demo GIF.
     readme = (repo_root / "README.md").read_text(encoding="utf-8")
+    assert "docs/figures/rcannon-logo.png" in readme
+    assert (docs_dir / "figures/rcannon-logo.png").is_file()
     assert "docs/figures/browser-ui-demo.gif" in readme
     assert (docs_dir / "figures/browser-ui-demo.gif").is_file()
 
@@ -2287,3 +2289,49 @@ def test_ui_supporting_evidence_table_and_expand_toggle_assets() -> None:
         ".evidence-expand-btn",
     ):
         assert selector in css
+
+
+def test_ui_header_logo_favicon_and_evidence_expand_threshold() -> None:
+    settings = _settings()
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        page = client.get("/", headers={"Host": LOCAL_HOST})
+        assert page.status_code == 200
+        html = page.text
+        css = client.get("/ui/styles.css", headers={"Host": LOCAL_HOST}).text
+        js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
+
+        logo = client.get("/ui/logo.png", headers={"Host": LOCAL_HOST})
+        assert logo.status_code == 200
+        assert logo.headers["content-type"] == "image/png"
+        assert logo.headers["cache-control"] == "no-store"
+        assert logo.headers["x-content-type-options"] == "nosniff"
+        assert logo.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+    with TestClient(app, client=("198.51.100.10", 54321)) as remote_client:
+        denied = remote_client.get(
+            "/ui/logo.png", headers={"Host": LOCAL_HOST}
+        )
+        assert denied.status_code == 403
+
+    assert '<link rel="icon" type="image/png" href="/ui/logo.png">' in html
+    assert 'class="site-brand"' in html
+    assert 'class="site-logo"' in html
+    assert 'src="/ui/logo.png"' in html
+    assert ".site-brand" in css
+    assert ".site-logo" in css
+
+    # Only collapse excerpts with a substantial hidden remainder and
+    # keep the Show more/Show less button on its own left-aligned line.
+    assert "EVIDENCE_EXCERPT_MIN_HIDDEN" in js
+    btn_block = css.split(".evidence-expand-btn {", maxsplit=1)[1].split(
+        "}", maxsplit=1
+    )[0]
+    assert "display: block;" in btn_block
+    assert "margin-left" not in btn_block
