@@ -346,6 +346,17 @@
         }
       }
 
+      // Safe line break: <br>, <br/>, <br /> (all other HTML stays literal)
+      if (ch === "<") {
+        const brMatch = /^<br\s*\/?>/i.exec(source.slice(index));
+        if (brMatch) {
+          flushPlain();
+          fragment.appendChild(document.createElement("br"));
+          index += brMatch[0].length;
+          continue;
+        }
+      }
+
       // Safe link: [label](url)
       if (allowLinks && ch === "[") {
         const closeBracket = source.indexOf("]", index + 1);
@@ -427,7 +438,80 @@
     return fragment;
   }
 
-  function isMarkdownBlockStarter(line) {
+  function splitTableRow(line) {
+    const trimmed = String(line ?? "").trim();
+    if (!trimmed || trimmed.indexOf("|") === -1) {
+      return null;
+    }
+    let body = trimmed;
+    if (body.startsWith("|")) {
+      body = body.slice(1);
+    }
+    if (body.endsWith("|") && !body.endsWith("\\|")) {
+      body = body.slice(0, -1);
+    }
+    const cells = [];
+    let current = "";
+    let inCode = false;
+    for (let idx = 0; idx < body.length; idx += 1) {
+      const ch = body[idx];
+      if (ch === "\\" && body[idx + 1] === "|") {
+        current += "|";
+        idx += 1;
+        continue;
+      }
+      if (ch === "`") {
+        inCode = !inCode;
+        current += ch;
+        continue;
+      }
+      if (ch === "|" && !inCode) {
+        cells.push(current.trim());
+        current = "";
+        continue;
+      }
+      current += ch;
+    }
+    cells.push(current.trim());
+    return cells;
+  }
+
+  function parseTableAlignments(line, expectedCount) {
+    const cells = splitTableRow(line);
+    if (!cells || cells.length !== expectedCount) {
+      return null;
+    }
+    const alignments = [];
+    for (let idx = 0; idx < cells.length; idx += 1) {
+      const cell = cells[idx];
+      if (!/^:?-{1,}:?$/.test(cell)) {
+        return null;
+      }
+      if (cell.startsWith(":") && cell.endsWith(":")) {
+        alignments.push("center");
+      } else if (cell.endsWith(":")) {
+        alignments.push("right");
+      } else if (cell.startsWith(":")) {
+        alignments.push("left");
+      } else {
+        alignments.push("");
+      }
+    }
+    return alignments;
+  }
+
+  function isTableStart(line, nextLine) {
+    if (typeof nextLine !== "string") {
+      return false;
+    }
+    const headers = splitTableRow(line);
+    if (!headers || headers.length === 0) {
+      return false;
+    }
+    return parseTableAlignments(nextLine, headers.length) !== null;
+  }
+
+  function isMarkdownBlockStarter(line, nextLine) {
     return (
       /^\s*```/.test(line)
       || /^#{1,6}\s+/.test(line)
@@ -435,6 +519,7 @@
       || /^\s*>\s?/.test(line)
       || /^\s*[-*+]\s+/.test(line)
       || /^\s*\d+\.\s+/.test(line)
+      || isTableStart(line, nextLine)
     );
   }
 
@@ -537,12 +622,73 @@
         continue;
       }
 
+      // GFM pipe table
+      if (isTableStart(line, lines[i + 1])) {
+        const headers = splitTableRow(line);
+        const alignments = parseTableAlignments(lines[i + 1], headers.length);
+        i += 2;
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "report-table-wrap";
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        const headRow = document.createElement("tr");
+
+        headers.forEach((cellText, colIdx) => {
+          const th = document.createElement("th");
+          if (alignments[colIdx] === "center") {
+            th.className = "report-table-align-center";
+          } else if (alignments[colIdx] === "right") {
+            th.className = "report-table-align-right";
+          }
+          th.appendChild(renderInlineMarkdown(cellText));
+          headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        while (
+          i < lines.length
+          && lines[i].trim()
+          && lines[i].indexOf("|") !== -1
+          && !/^\s*```/.test(lines[i])
+          && !/^#{1,6}\s+/.test(lines[i])
+          && !/^\s*>\s?/.test(lines[i])
+        ) {
+          const rowCells = splitTableRow(lines[i]);
+          if (!rowCells) {
+            break;
+          }
+          const tr = document.createElement("tr");
+          for (let colIdx = 0; colIdx < headers.length; colIdx += 1) {
+            const td = document.createElement("td");
+            if (alignments[colIdx] === "center") {
+              td.className = "report-table-align-center";
+            } else if (alignments[colIdx] === "right") {
+              td.className = "report-table-align-right";
+            }
+            td.appendChild(renderInlineMarkdown(rowCells[colIdx] ?? ""));
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+          i += 1;
+        }
+
+        if (tbody.childNodes.length > 0) {
+          table.appendChild(tbody);
+        }
+        wrapper.appendChild(table);
+        fragment.appendChild(wrapper);
+        continue;
+      }
+
       // Paragraph
       const paraLines = [];
       while (
         i < lines.length
         && lines[i].trim()
-        && !isMarkdownBlockStarter(lines[i])
+        && !isMarkdownBlockStarter(lines[i], lines[i + 1])
       ) {
         paraLines.push(lines[i]);
         i += 1;

@@ -2163,3 +2163,46 @@ def test_ui_safe_markdown_report_rendering_assets_and_csp() -> None:
         ".report-markdown a",
     ):
         assert selector in css
+
+
+def test_ui_markdown_gfm_tables_and_safe_br_assets() -> None:
+    ui_pkg = files("rcannon.ui")
+    js = ui_pkg.joinpath("app.js").read_text(encoding="utf-8")
+    css = ui_pkg.joinpath("styles.css").read_text(encoding="utf-8")
+
+    # No unsafe DOM sinks introduced.
+    for unsafe_sink in (
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "new Function",
+    ):
+        assert unsafe_sink not in js
+
+    # GFM pipe table parsing helpers and DOM table construction.
+    assert "function splitTableRow(" in js
+    assert "function parseTableAlignments(" in js
+    assert "function isTableStart(" in js
+    assert 'createElement("table")' in js
+    assert 'createElement("thead")' in js
+    assert 'createElement("tbody")' in js
+    assert 'createElement("tr")' in js
+    assert 'createElement("th")' in js
+    assert 'createElement("td")' in js
+    assert "report-table-wrap" in js
+
+    # Safe case-insensitive <br> / <br/> / <br /> conversion in inline
+    # Markdown while leaving other raw HTML as literal text.
+    assert "/^<br\\s*\\/?>/i" in js
+    assert 'createElement("br")' in js
+
+    # Theme-aware table styling for light and dark modes.
+    for selector in (
+        ".report-table-wrap",
+        ".report-markdown table",
+        ".report-markdown th",
+        ".report-markdown td",
+    ):
+        assert selector in css

@@ -661,6 +661,56 @@ code {
   margin: 1.25rem 0;
 }
 
+.report-table-wrap {
+  margin: 0 0 1rem;
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.report-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.report-markdown th,
+.report-markdown td {
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.report-markdown th {
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
+.report-markdown tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.report-markdown th + th,
+.report-markdown td + td {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.report-markdown .report-table-align-center {
+  text-align: center;
+}
+
+.report-markdown .report-table-align-right {
+  text-align: right;
+}
+
 .report-markdown a,
 .report-text a,
 .evidence-list a {
