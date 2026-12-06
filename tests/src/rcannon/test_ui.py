@@ -1951,3 +1951,67 @@ def test_ui_incident_enter_submits_and_shift_enter_adds_newline() -> None:
     usage_doc = (repo_root / "docs/usage.md").read_text(encoding="utf-8")
     assert "Shift+Enter" in usage_doc
     assert "Enter" in usage_doc
+
+
+def test_ui_safe_markdown_report_rendering_assets_and_csp() -> None:
+    settings = _settings()
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        page = client.get("/", headers={"Host": LOCAL_HOST})
+        assert page.status_code == 200
+        csp = page.headers["content-security-policy"]
+        assert "default-src 'self'" in csp
+        assert "script-src 'self'" in csp
+        assert "'unsafe-inline'" not in csp
+
+        html = page.text
+        css = client.get("/ui/styles.css", headers={"Host": LOCAL_HOST}).text
+        js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
+
+    # Baseline report renders into a Markdown container, not <pre>.
+    assert '<div id="baseline-text" class="report-markdown"></div>' in html
+    assert '<pre id="baseline-text"' not in html
+
+    # No unsafe DOM sinks or external scripts.
+    for unsafe_sink in (
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "new Function",
+    ):
+        assert unsafe_sink not in js
+
+    # Safe DOM Markdown helpers and strict http/https link allowlisting.
+    assert "function renderMarkdown(" in js
+    assert "function renderInlineMarkdown(" in js
+    assert "function parseSafeHttpUrl(" in js
+    assert '"http:"' in js
+    assert '"https:"' in js
+    assert '"noopener noreferrer"' in js
+    assert '"_blank"' in js
+    assert "renderMarkdown(data.report)" in js
+    assert "renderInlineMarkdown(report.cause)" in js
+    assert "renderInlineMarkdown(report.causal_chain)" in js
+    assert "renderInlineMarkdown(report.remediation)" in js
+    assert "renderInlineMarkdown(report.recovery_check)" in js
+    assert "renderInlineMarkdown(String(entry))" in js
+
+    # Theme-aware Markdown styling in styles.css.
+    for selector in (
+        ".report-markdown",
+        ".report-markdown pre",
+        ".report-markdown code",
+        ".report-markdown blockquote",
+        ".report-markdown ul",
+        ".report-markdown ol",
+        ".report-markdown a",
+    ):
+        assert selector in css
