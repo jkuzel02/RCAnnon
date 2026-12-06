@@ -53,6 +53,7 @@ _UI_CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
     "style-src 'self'; "
+    "font-src 'self'; "
     "img-src 'self'; "
     "connect-src 'self'; "
     "frame-ancestors 'none'; "
@@ -1002,6 +1003,26 @@ def create_app(
         return Response(
             content=rcannon_ui.load_ui_logo(),
             media_type="image/png",
+            headers=_UI_COMMON_HEADERS,
+        )
+
+    @app.get("/ui/fonts/{font_name}", include_in_schema=False)
+    async def ui_font(request: Request, font_name: str) -> Response:
+        started = time.perf_counter()
+        request.state.ui_started = started
+        require_ui_access(
+            request, require_same_origin=False, started=started
+        )
+        font_bytes = rcannon_ui.load_ui_font(font_name)
+        if font_bytes is None:
+            return JSONResponse(
+                status_code=404,
+                content={"detail": "Font not found."},
+                headers=_UI_JSON_HEADERS,
+            )
+        return Response(
+            content=font_bytes,
+            media_type="font/woff2",
             headers=_UI_COMMON_HEADERS,
         )
 
