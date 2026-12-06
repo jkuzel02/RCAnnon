@@ -1,10 +1,17 @@
 # Getting Started
 
-RCAnnon is a pure Python ASGI service (`rcannon.server:create_app`). You can
-run it with **Docker Compose**, **directly inside a Kubernetes cluster**, or
+RCAnnon is a pure Python ASGI service (`rcannon.server:create_app`) that you
+can run with **Docker Compose**, **directly inside a Kubernetes cluster**, or
 **standalone with Python (`uv`)**.
 
-## Quick start (Docker Compose)
+## Quick start
+
+Choose one of the deployment options below. The Web UI opens at
+`http://127.0.0.1:8000` without a kubeconfig, but running a cluster analysis
+requires `RCA_KUBECONFIG_FILE` (or in-cluster RBAC) and
+`RCANNON_ALLOWED_NAMESPACES`.
+
+### Option 1: Docker Compose
 
 1. Copy `.env.example` without overwriting an existing `.env`:
 
@@ -22,35 +29,30 @@ run it with **Docker Compose**, **directly inside a Kubernetes cluster**, or
 
 4. Open `http://127.0.0.1:8000` in your browser.
 
-The Web UI opens without a kubeconfig, but running a cluster analysis requires
-`RCA_KUBECONFIG_FILE` and `RCANNON_ALLOWED_NAMESPACES`.
-
-If you started RCAnnon for the quick start, stop it before switching to the
-Kind setup below:
+If you started RCAnnon with Compose for the quick start, stop it before
+switching to the Kind setup below:
 
 ```sh
 docker compose down
 ```
 
-## Deploy in Kubernetes
+### Option 2: Kubernetes
 
-Because RCAnnon is a standard ASGI service packaged as
-`ghcr.io/jkuzel02/rcannon` (or runnable directly from Python), you can deploy
-it inside a Kubernetes cluster as a read-only `Deployment`:
+Deploy `ghcr.io/jkuzel02/rcannon` as a read-only `Deployment` inside your
+cluster:
 
-- **Read-only RBAC:** Bind a dedicated `ServiceAccount` to namespace-scoped
-  `Role`/`RoleBinding` rules matching `RCANNON_ALLOWED_NAMESPACES` (see
-  `examples/k8s/rbac/manifest.yaml` for the minimal read-only verbs; never
-  grant `secrets`, `pods/exec`, or write verbs).
-- **Credentials & allowlist:** Inject `OPENAI_API_KEY` and a generated
-  `RCANNON_API_TOKEN` (`openssl rand -hex 32`) from Kubernetes Secrets, and
-  set `RCANNON_ALLOWED_NAMESPACES` to the allowlisted namespaces.
-- **Security boundaries:** Keep `RCANNON_ENABLE_LOCAL_MCP=false` (default)
-  and never expose `/mcp` through cluster ingress. If you serve the Web UI
-  (`/`) to remote users, place RCAnnon behind an authenticating ingress or
-  gateway before enabling `RCANNON_ALLOW_REMOTE_UI=true`.
+- Bind a dedicated `ServiceAccount` to namespace-scoped `Role`/`RoleBinding`
+  rules matching `RCANNON_ALLOWED_NAMESPACES` (see
+  `examples/k8s/rbac/manifest.yaml`; never grant `secrets`, `pods/exec`, or
+  write verbs).
+- Inject `OPENAI_API_KEY` and a generated `RCANNON_API_TOKEN`
+  (`openssl rand -hex 32`) from Kubernetes Secrets, and keep
+  `RCANNON_ENABLE_LOCAL_MCP=false` (never expose `/mcp` via ingress).
+- If serving the Web UI (`/`) remotely, place RCAnnon behind an
+  authenticating ingress or gateway before enabling
+  `RCANNON_ALLOW_REMOTE_UI=true`.
 
-## Quick start (Standalone Python)
+### Option 3: Standalone Python (`uv`)
 
 Prerequisites: Python `3.14` (pinned in `.python-version`) and
 [`uv`](https://docs.astral.sh/uv/).
@@ -61,16 +63,11 @@ Prerequisites: Python `3.14` (pinned in `.python-version`) and
    uv sync --locked
    ```
 
-2. Export `OPENAI_API_KEY` and a generated `RCANNON_API_TOKEN` (add
-   `RCA_KUBECONFIG_FILE` and `RCANNON_ALLOWED_NAMESPACES` when targeting a
-   cluster):
+2. Export `OPENAI_API_KEY` and a generated `RCANNON_API_TOKEN`:
 
    ```sh
    export OPENAI_API_KEY="<your-api-key>"
    export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
-   # Optional for live cluster analysis:
-   # export RCA_KUBECONFIG_FILE="$HOME/.kube/rcannon-kind-local.kubeconfig"
-   # export RCANNON_ALLOWED_NAMESPACES=demo
    ```
 
 3. Start the ASGI server on loopback:
