@@ -39,12 +39,14 @@ docker compose down
 ### Option 2: Kubernetes
 
 Deploy `ghcr.io/jkuzel02/rcannon` as a read-only `Deployment` inside your
-cluster:
+cluster (an official Helm chart and native in-cluster `ServiceAccount` auth
+are tracked in
+[#201](https://github.com/jkuzel02/RCAnnon/issues/201)):
 
-- Bind a dedicated `ServiceAccount` to namespace-scoped `Role`/`RoleBinding`
-  rules matching `RCANNON_ALLOWED_NAMESPACES` (see
-  `examples/k8s/rbac/manifest.yaml`; never grant `secrets`, `pods/exec`, or
-  write verbs).
+- Scope read-only RBAC to the allowlisted namespaces in
+  `RCANNON_ALLOWED_NAMESPACES` (see `examples/k8s/rbac/manifest.yaml`; never
+  grant `secrets`, `pods/exec`, or write verbs) and mount a dedicated
+  read-only kubeconfig Secret at `RCA_KUBECONFIG_FILE`.
 - Inject `OPENAI_API_KEY` and a generated `RCANNON_API_TOKEN`
   (`openssl rand -hex 32`) from Kubernetes Secrets, and keep
   `RCANNON_ENABLE_LOCAL_MCP=false` (never expose `/mcp` via ingress).
