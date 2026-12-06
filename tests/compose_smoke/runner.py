@@ -523,7 +523,7 @@ def _write_mock_overlay(
     content = (
         "services:\n"
         "  mock-upstream:\n"
-        "    image: rcannon:local\n"
+        "    image: ${RCANNON_IMAGE:-rcannon:local}\n"
         "    pull_policy: never\n"
         '    user: "${RCANNON_UID:-10001}:${RCANNON_GID:-10001}"\n'
         "    command:\n"
