@@ -1217,16 +1217,27 @@
   }
 
   const EVIDENCE_EXCERPT_PREVIEW_LIMIT = 120;
+  const EVIDENCE_EXCERPT_MIN_HIDDEN = 60;
 
   function createEvidenceExcerptCell(rawExcerpt) {
     const td = document.createElement("td");
     td.className = "evidence-excerpt-cell";
 
     const fullText = String(rawExcerpt ?? "");
+    const lines = fullText.split("\n");
     const firstNewline = fullText.indexOf("\n");
+
+    let preview = firstNewline !== -1
+      ? fullText.slice(0, firstNewline)
+      : fullText;
+    if (preview.length > EVIDENCE_EXCERPT_PREVIEW_LIMIT) {
+      preview = preview.slice(0, EVIDENCE_EXCERPT_PREVIEW_LIMIT).trimEnd();
+    }
+
+    const hiddenChars = fullText.length - preview.length;
     const needsTruncate = (
-      fullText.length > EVIDENCE_EXCERPT_PREVIEW_LIMIT
-      || firstNewline !== -1
+      hiddenChars >= EVIDENCE_EXCERPT_MIN_HIDDEN
+      || lines.length >= 4
     );
 
     const textSpan = document.createElement("span");
@@ -1238,12 +1249,6 @@
       return td;
     }
 
-    let preview = firstNewline !== -1
-      ? fullText.slice(0, firstNewline)
-      : fullText;
-    if (preview.length > EVIDENCE_EXCERPT_PREVIEW_LIMIT) {
-      preview = preview.slice(0, EVIDENCE_EXCERPT_PREVIEW_LIMIT).trimEnd();
-    }
     preview += "…";
 
     let expanded = false;

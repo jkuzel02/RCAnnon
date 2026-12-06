@@ -49,6 +49,12 @@ def load_ui_asset(filename: str) -> str:
     return files("rcannon.ui").joinpath(filename).read_text(encoding="utf-8")
 
 
+@lru_cache(maxsize=2)
+def load_ui_logo() -> bytes:
+    """Read the bundled transparent RCAnnon PNG logo."""
+    return files("rcannon.ui").joinpath("logo.png").read_bytes()
+
+
 @lru_cache(maxsize=32)
 def _read_ui_icon(stem: str) -> bytes | None:
     """Read a validated SVG icon from rcannon.ui.icons."""

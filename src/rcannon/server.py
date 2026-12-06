@@ -992,6 +992,19 @@ def create_app(
             headers=_UI_COMMON_HEADERS,
         )
 
+    @app.get("/ui/logo.png", include_in_schema=False)
+    async def ui_logo(request: Request) -> Response:
+        started = time.perf_counter()
+        request.state.ui_started = started
+        require_ui_access(
+            request, require_same_origin=False, started=started
+        )
+        return Response(
+            content=rcannon_ui.load_ui_logo(),
+            media_type="image/png",
+            headers=_UI_COMMON_HEADERS,
+        )
+
     @app.get("/ui/icons/{icon_name}", include_in_schema=False)
     async def ui_icon(request: Request, icon_name: str) -> Response:
         started = time.perf_counter()

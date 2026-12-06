@@ -125,6 +125,20 @@ body {
   flex-wrap: wrap;
 }
 
+.site-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.site-logo {
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .site-title {
   margin: 0;
   font-size: 1.125rem;
@@ -987,9 +1001,9 @@ code {
 
 .evidence-expand-btn {
   appearance: none;
-  display: inline-block;
-  margin-left: 0.45rem;
-  padding: 0.1rem 0.45rem;
+  display: block;
+  margin-top: 0.45rem;
+  padding: 0.15rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--surface-subtle);
@@ -998,7 +1012,6 @@ code {
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
-  vertical-align: baseline;
 }
 
 .evidence-expand-btn:hover {
