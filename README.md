@@ -10,7 +10,7 @@
 
 </div>
 
-RCAnnon runs read-only Kubernetes root cause analysis from a single Docker Compose service. Describe an incident and pick an allowlisted namespace through the **Browser UI**, **REST API**, or **Local MCP** — RCAnnon collects redacted cluster evidence and analyzes it with any OpenAI-compatible model.
+RCAnnon is a pure Python service for read-only Kubernetes root cause analysis — run it standalone, with Docker Compose, or directly inside a Kubernetes cluster. Describe an incident and pick an allowlisted namespace through the **Browser UI**, **REST API**, or **Local MCP**; RCAnnon collects redacted cluster evidence and analyzes it with any OpenAI-compatible model.
 
 <div align="center">
   <img src="./docs/figures/browser-ui-demo.gif" alt="RCAnnon Browser UI dark-mode demo" width="826" />
