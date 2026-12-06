@@ -18,9 +18,9 @@ Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The web U
 
 1. Select a target **Namespace** from the dropdown (limited to namespaces configured in `RCANNON_ALLOWED_NAMESPACES`).
 2. Choose a **Workflow**:
-   - **Baseline (`base`)** — single-pass plain-text analysis.
-   - **Optimal (`optimal`)** — single-pass structured RCA report validated against a JSON schema.
-   - **Multi-Agent System (`mas`)** — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report.
+   - **Quick (Plain text · Low tokens)** (API/MCP value: `base`) — single-pass plain-text analysis with the lowest token usage.
+   - **Balanced (Structured RCA · Medium tokens)** (API/MCP value: `optimal`) — single-pass structured RCA report validated against a JSON schema.
+   - **Deep (Multi-Agent RCA · High tokens)** (API/MCP value: `mas`) — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report with the highest token usage.
 3. Enter a short **Incident Description** summarizing the symptoms you observe (use `Shift+Enter` to insert a new line).
 4. Press `Enter` or click **Run Analysis** to start the analysis.
 
@@ -30,8 +30,8 @@ Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The web U
 
 After the analysis finishes, the form collapses into a compact summary bar at the top and the **Root Cause Analysis** report takes the primary reading area:
 
-- **Structured modes (`optimal` and `mas`)** display five sections in reading order: **Cause**, **Causal Chain**, **Supporting Evidence**, **Remediation**, and **Recovery Check**.
-- **Baseline mode (`base`)** displays the plain-text response directly.
+- **Structured modes (Balanced / `optimal` and Deep / `mas`)** display five sections in reading order: **Cause**, **Causal Chain**, **Supporting Evidence**, **Remediation**, and **Recovery Check**.
+- **Quick mode (`base`)** displays the plain-text response directly.
 - Click **Edit incident** in the top summary bar to reopen the prefilled form and run another analysis while keeping the last report visible.
 - Use the moon/sun button in the top-right corner to toggle between light and dark themes; your choice is stored locally in the browser.
 
@@ -152,9 +152,9 @@ curl -sS -X POST \
 
 ### Output modes
 
-- `base` (Baseline): `report` is a plain-text string.
-- `optimal` (Optimal): `report` is a validated JSON object with `cause`, `causal_chain`, `supporting_evidence`, `remediation`, and `recovery_check`.
-- `mas` (Multi-Agent System): `report` has the same validated JSON structure as `optimal`, synthesized from parallel Configuration, Networking, Events, and Telemetry specialists.
+- `base` (**Quick**, Low tokens): `report` is a plain-text string.
+- `optimal` (**Balanced**, Medium tokens): `report` is a validated JSON object with `cause`, `causal_chain`, `supporting_evidence`, `remediation`, and `recovery_check`.
+- `mas` (**Deep**, High tokens): `report` has the same validated JSON structure as `optimal`, synthesized from parallel Configuration, Networking, Events, and Telemetry specialists.
 
 ### Error responses
 

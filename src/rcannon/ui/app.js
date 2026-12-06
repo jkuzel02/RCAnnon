@@ -116,6 +116,22 @@
     return;
   }
 
+  const WORKFLOW_SHORT_LABELS = Object.freeze({
+    base: "Quick",
+    optimal: "Balanced",
+    mas: "Deep",
+  });
+
+  function formatWorkflowLabel(workflow) {
+    if (
+      typeof workflow === "string"
+      && Object.prototype.hasOwnProperty.call(WORKFLOW_SHORT_LABELS, workflow)
+    ) {
+      return WORKFLOW_SHORT_LABELS[workflow];
+    }
+    return workflow;
+  }
+
   let isSubmitting = false;
 
   const COMPOSE_RELOAD_STEP =
@@ -260,7 +276,7 @@
       submitBtn.textContent = "Analyzing...";
       pendingMessage.textContent =
         "Collecting read-only cluster evidence and running "
-        + workflowName
+        + formatWorkflowLabel(workflowName)
         + " analysis...";
       errorPanel.hidden = true;
       if (errorDetails) {
@@ -314,7 +330,7 @@
     }
 
     if (typeof data.report === "string") {
-      reportHeading.textContent = "Baseline Report";
+      reportHeading.textContent = "Quick Report";
       baselineText.textContent = data.report;
       structuredReport.hidden = true;
       baselineReport.hidden = false;
@@ -334,7 +350,7 @@
       && summaryIncident
     ) {
       summaryNamespace.textContent = namespace;
-      summaryWorkflow.textContent = data.workflow;
+      summaryWorkflow.textContent = formatWorkflowLabel(data.workflow);
       summaryIncident.textContent = incident;
       inputPanel.hidden = true;
       incidentSummary.hidden = false;

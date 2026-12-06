@@ -57,7 +57,7 @@ Prerequisites: Docker with Compose, `kind`, and `kubectl`.
    kubectl --context kind-local -n demo create deployment example-api --image=busybox:1.36 -- sh -c 'echo "example-api: startup failed" >&2; exit 1'
    ```
 
-5. Open `http://127.0.0.1:8000`, pick `demo`, enter that the example API exits at startup, choose a workflow (`base`, `optimal`, or `mas`), and submit to view the report. For other cases, see [scenarios](scenarios.md) (each requires namespace-specific RBAC and `RCANNON_ALLOWED_NAMESPACES` access).
+5. Open `http://127.0.0.1:8000`, pick `demo`, enter that the example API exits at startup, choose a workflow (**Quick** / `base`, **Balanced** / `optimal`, or **Deep** / `mas`), and submit to view the report. For other cases, see [scenarios](scenarios.md) (each requires namespace-specific RBAC and `RCANNON_ALLOWED_NAMESPACES` access).
 
 ## Clean up the lab
 
