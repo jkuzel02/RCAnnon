@@ -176,18 +176,18 @@ RCAnnon includes an opt-in local FastMCP server over Streamable HTTP at `http://
 
 - **Disabled by default:** `/mcp` returns `404` unless `RCANNON_ENABLE_LOCAL_MCP=true`. Keep `/mcp` disabled in remote deployments and never expose it through public ingress.
 - **How to enable locally:**
-  - **Standalone Python (`uv`):**
-
-    ```sh
-    RCANNON_ENABLE_LOCAL_MCP=true uv run --locked uvicorn rcannon.server:create_app --factory \
-      --host 127.0.0.1 --port 8000 --no-proxy-headers
-    ```
-
   - **Docker Compose (Linux):** Launch RCAnnon with the local MCP Compose overlay (see [Container Image and Compose Deployment](container-image.md)):
 
     ```sh
     RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" \
       docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+    ```
+
+  - **Standalone Python (`uv`):**
+
+    ```sh
+    RCANNON_ENABLE_LOCAL_MCP=true uv run --locked uvicorn rcannon.server:create_app --factory \
+      --host 127.0.0.1 --port 8000 --no-proxy-headers
     ```
 
 - **Proxy note:** If your shell sets `HTTP_PROXY` or `HTTPS_PROXY`, export `NO_PROXY=127.0.0.1,localhost,::1` so your coding agent connects directly to loopback instead of sending `127.0.0.1` through the proxy.

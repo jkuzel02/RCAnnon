@@ -338,6 +338,11 @@ def test_docs_cover_standalone_compose_and_kubernetes_deployments() -> None:
     assert "docker compose up -d" in getting_started
     assert "Kubernetes" in getting_started
     assert "RCANNON_ENABLE_LOCAL_MCP=false" in getting_started
+    assert (
+        getting_started.index("## Quick start (Docker Compose)")
+        < getting_started.index("## Deploy in Kubernetes")
+        < getting_started.index("## Quick start (Standalone Python)")
+    )
 
     architecture = (REPO_ROOT / "docs/architecture.md").read_text(
         encoding="utf-8"
