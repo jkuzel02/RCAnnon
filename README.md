@@ -22,7 +22,7 @@ RCAnnon runs read-only Kubernetes root cause analysis from a single Docker Compo
   - **Quick** — low tokens, plain-text report.
   - **Balanced** — medium tokens, structured RCA.
   - **Deep** — high tokens, multi-agent RCA.
-- **Visual Kubernetes topology** — official K8s icons and health states (0 extra tokens).
+- **Visual Kubernetes topology** — health status of each Kubernetes resource along the incident path (0 extra tokens).
 - **Grounded evidence table** — verbatim redacted pod status, events, logs, and manifests (0 extra tokens).
 - **Read-only & private** — namespace allowlist, credential redaction, no Secret reads or pod exec.
 - **Browser UI, REST API & Local MCP** — run from the browser, `curl`, or local coding agents.
