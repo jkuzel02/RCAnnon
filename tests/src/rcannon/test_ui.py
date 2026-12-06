@@ -2219,3 +2219,42 @@ def test_ui_markdown_gfm_tables_and_safe_br_assets() -> None:
         ".report-markdown td",
     ):
         assert selector in css
+
+
+def test_ui_supporting_evidence_table_and_expand_toggle_assets() -> None:
+    ui_pkg = files("rcannon.ui")
+    html = ui_pkg.joinpath("index.html").read_text(encoding="utf-8")
+    js = ui_pkg.joinpath("app.js").read_text(encoding="utf-8")
+    css = ui_pkg.joinpath("styles.css").read_text(encoding="utf-8")
+
+    # Supporting Evidence section hosts both the 3-column table
+    # container and the fallback list.
+    assert 'id="field-supporting-evidence-table"' in html
+    assert 'id="field-supporting-evidence"' in html
+
+    # Safe DOM-only rendering for 3-column evidence_rows table,
+    # inline Show more / Show less toggle, and fallback to
+    # report.supporting_evidence.
+    assert "innerHTML" not in js
+    assert "data.evidence_rows" in js
+    assert "renderSupportingEvidence" in js
+    assert "createEvidenceExcerptCell" in js
+    assert "EVIDENCE_EXCERPT_PREVIEW_LIMIT" in js
+    assert '"Show more"' in js
+    assert '"Show less"' in js
+    assert '"aria-expanded"' in js
+    assert "evidence-table" in js
+    assert "evidence-type-badge" in js
+    assert "evidence-expand-btn" in js
+    assert "renderInlineMarkdown(String(entry))" in js
+
+    # Light and dark theme CSS for the 3-column evidence table.
+    for selector in (
+        ".evidence-table-wrap",
+        ".evidence-table",
+        ".evidence-type-badge",
+        ".evidence-resource-cell",
+        ".evidence-excerpt-text",
+        ".evidence-expand-btn",
+    ):
+        assert selector in css

@@ -110,6 +110,9 @@
     "report-diagram-section"
   );
   const fieldDiagram = document.getElementById("field-diagram");
+  const fieldSupportingEvidenceTable = document.getElementById(
+    "field-supporting-evidence-table"
+  );
   const fieldSupportingEvidence = document.getElementById(
     "field-supporting-evidence"
   );
@@ -1213,7 +1216,129 @@
     reportDiagramSection.hidden = false;
   }
 
-  function renderStructuredReport(report, workflow, topology) {
+  const EVIDENCE_EXCERPT_PREVIEW_LIMIT = 120;
+
+  function createEvidenceExcerptCell(rawExcerpt) {
+    const td = document.createElement("td");
+    td.className = "evidence-excerpt-cell";
+
+    const fullText = String(rawExcerpt ?? "");
+    const firstNewline = fullText.indexOf("\n");
+    const needsTruncate = (
+      fullText.length > EVIDENCE_EXCERPT_PREVIEW_LIMIT
+      || firstNewline !== -1
+    );
+
+    const textSpan = document.createElement("span");
+    textSpan.className = "evidence-excerpt-text";
+
+    if (!needsTruncate) {
+      textSpan.textContent = fullText;
+      td.appendChild(textSpan);
+      return td;
+    }
+
+    let preview = firstNewline !== -1
+      ? fullText.slice(0, firstNewline)
+      : fullText;
+    if (preview.length > EVIDENCE_EXCERPT_PREVIEW_LIMIT) {
+      preview = preview.slice(0, EVIDENCE_EXCERPT_PREVIEW_LIMIT).trimEnd();
+    }
+    preview += "…";
+
+    let expanded = false;
+    textSpan.textContent = preview;
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "evidence-expand-btn";
+    toggleBtn.textContent = "Show more";
+    toggleBtn.setAttribute("aria-expanded", "false");
+    toggleBtn.addEventListener("click", () => {
+      expanded = !expanded;
+      textSpan.textContent = expanded ? fullText : preview;
+      toggleBtn.textContent = expanded ? "Show less" : "Show more";
+      toggleBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+    });
+
+    td.appendChild(textSpan);
+    td.appendChild(toggleBtn);
+    return td;
+  }
+
+  function renderSupportingEvidence(evidenceRows, fallbackItems) {
+    const validRows = Array.isArray(evidenceRows)
+      ? evidenceRows.filter(
+        (row) => row && typeof row === "object"
+          && (
+            typeof row.type === "string"
+            || typeof row.resource === "string"
+            || typeof row.excerpt === "string"
+          )
+      )
+      : [];
+
+    if (fieldSupportingEvidenceTable && validRows.length > 0) {
+      const table = document.createElement("table");
+      table.className = "evidence-table";
+
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      ["Type", "Resource", "Excerpt"].forEach((label) => {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = label;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      validRows.forEach((row) => {
+        const tr = document.createElement("tr");
+
+        const typeTd = document.createElement("td");
+        typeTd.className = "evidence-type-cell";
+        const badge = document.createElement("span");
+        badge.className = "evidence-type-badge";
+        badge.textContent = String(row.type ?? "");
+        typeTd.appendChild(badge);
+        tr.appendChild(typeTd);
+
+        const resourceTd = document.createElement("td");
+        resourceTd.className = "evidence-resource-cell";
+        const resourceCode = document.createElement("code");
+        resourceCode.textContent = String(row.resource ?? "");
+        resourceTd.appendChild(resourceCode);
+        tr.appendChild(resourceTd);
+
+        tr.appendChild(createEvidenceExcerptCell(row.excerpt));
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+      fieldSupportingEvidenceTable.replaceChildren(table);
+      fieldSupportingEvidenceTable.hidden = false;
+      fieldSupportingEvidence.replaceChildren();
+      fieldSupportingEvidence.hidden = true;
+      return;
+    }
+
+    if (fieldSupportingEvidenceTable) {
+      fieldSupportingEvidenceTable.replaceChildren();
+      fieldSupportingEvidenceTable.hidden = true;
+    }
+
+    const evidenceItems = fallbackItems.map((entry) => {
+      const li = document.createElement("li");
+      li.appendChild(renderInlineMarkdown(String(entry)));
+      return li;
+    });
+    fieldSupportingEvidence.replaceChildren(...evidenceItems);
+    fieldSupportingEvidence.hidden = false;
+  }
+
+  function renderStructuredReport(report, workflow, topology, evidenceRows) {
     if (
       !report
       || typeof report !== "object"
@@ -1224,6 +1349,10 @@
       || typeof report.recovery_check !== "string"
     ) {
       clearTopologyDiagram();
+      if (fieldSupportingEvidenceTable) {
+        fieldSupportingEvidenceTable.replaceChildren();
+        fieldSupportingEvidenceTable.hidden = true;
+      }
       showError("Server returned an unexpected structured report format.");
       return false;
     }
@@ -1239,12 +1368,7 @@
       renderInlineMarkdown(report.recovery_check)
     );
 
-    const evidenceItems = report.supporting_evidence.map((entry) => {
-      const li = document.createElement("li");
-      li.appendChild(renderInlineMarkdown(String(entry)));
-      return li;
-    });
-    fieldSupportingEvidence.replaceChildren(...evidenceItems);
+    renderSupportingEvidence(evidenceRows, report.supporting_evidence);
 
     if (workflow === "optimal" || workflow === "mas") {
       renderTopologyDiagram(topology);
@@ -1265,6 +1389,10 @@
 
     if (typeof data.report === "string") {
       clearTopologyDiagram();
+      if (fieldSupportingEvidenceTable) {
+        fieldSupportingEvidenceTable.replaceChildren();
+        fieldSupportingEvidenceTable.hidden = true;
+      }
       reportHeading.textContent = "Quick Report";
       baselineText.replaceChildren(renderMarkdown(data.report));
       structuredReport.hidden = true;
@@ -1273,7 +1401,8 @@
       const ok = renderStructuredReport(
         data.report,
         data.workflow,
-        data.topology
+        data.topology,
+        data.evidence_rows
       );
       if (!ok) {
         return;
