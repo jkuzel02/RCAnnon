@@ -4,6 +4,18 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.11.0](https://github.com/jkuzel02/RCAnnon/compare/0.10.0...0.11.0) (2026-12-06)
+
+
+### Features
+
+* **ui:** add token-free SVG root cause diagram for Optimal and MAS ([7b84449](https://github.com/jkuzel02/RCAnnon/commit/7b844494640e77c5ed86b4011fb53bde488e8a39))
+* **ui:** add token-free SVG root cause diagram for Optimal and MAS ([bbf6edc](https://github.com/jkuzel02/RCAnnon/commit/bbf6edc194b91203640ce65e44b3dd35fd3e691d)), closes [#185](https://github.com/jkuzel02/RCAnnon/issues/185)
+* **ui:** rename workflow modes to token-aware labels ([2d840ac](https://github.com/jkuzel02/RCAnnon/commit/2d840ac0532f850443fcf27d3b6cb6c1229e3657))
+* **ui:** rename workflow modes to token-aware labels ([d66d56e](https://github.com/jkuzel02/RCAnnon/commit/d66d56e90a046b5459f12134bcdf62877cbc8ada)), closes [#186](https://github.com/jkuzel02/RCAnnon/issues/186)
+* **ui:** render Markdown reports safely as formatted HTML ([c113e98](https://github.com/jkuzel02/RCAnnon/commit/c113e98ef751a532b811af12b8ff5519196f97ab))
+* **ui:** render Markdown reports safely as formatted HTML ([18af9ab](https://github.com/jkuzel02/RCAnnon/commit/18af9abe843a064b0796bbb807508e1123d1b1a7)), closes [#184](https://github.com/jkuzel02/RCAnnon/issues/184)
+
 ## [0.10.0](https://github.com/jkuzel02/RCAnnon/compare/0.9.0...0.10.0) (2026-12-05)
 
 
