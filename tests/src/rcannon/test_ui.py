@@ -1764,6 +1764,35 @@ def test_ui_error_panel_assets_support_plain_language_and_safe_details(
     assert ".error-meta" in css
 
 
+def test_ui_503_error_panel_omits_next_step_and_uses_regular_weight() -> None:
+    ui_pkg = files("rcannon.ui")
+    html = ui_pkg.joinpath("index.html").read_text(encoding="utf-8")
+    js = ui_pkg.joinpath("app.js").read_text(encoding="utf-8")
+    css = ui_pkg.joinpath("styles.css").read_text(encoding="utf-8")
+
+    # Collapsed Technical details disclosure remains intact.
+    assert '<details id="error-details" class="error-details" hidden>' in html
+    assert "<summary>Technical details</summary>" in html
+    assert "errorDetails.open = false;" in js
+
+    # Error cause text uses regular (non-bold) font weight.
+    cause_block = css.split(".error-cause {", maxsplit=1)[1].split(
+        "}", maxsplit=1
+    )[0]
+    assert "font-weight: 400;" in cause_block
+    assert "font-weight: 600" not in cause_block
+
+    # 503 configuration_error omits next-step copy so only the cause
+    # is shown.
+    assert "Update the required settings." not in js
+    entry_503 = js.split("503: {", maxsplit=1)[1].split("},", maxsplit=1)[0]
+    assert 'code: "configuration_error"' in entry_503
+    assert 'cause: "Server configuration is missing or invalid."' in entry_503
+    assert 'nextStep: ""' in entry_503
+    assert "COMPOSE_RELOAD_STEP" not in entry_503
+    assert "errorNextStep.hidden = true;" in js
+
+
 def test_docs_cover_model_id_verification_and_compose_recreate() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     container_doc = (repo_root / "docs/container-image.md").read_text(

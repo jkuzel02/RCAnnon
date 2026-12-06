@@ -193,7 +193,7 @@
     503: {
       code: "configuration_error",
       cause: "Server configuration is missing or invalid.",
-      nextStep: "Update the required settings. " + COMPOSE_RELOAD_STEP,
+      nextStep: "",
     },
   });
 
