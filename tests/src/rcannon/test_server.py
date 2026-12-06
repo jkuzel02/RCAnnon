@@ -1561,11 +1561,11 @@ def test_unexpected_errors_consumed_at_asgi_boundary_without_escape(
         "reason=unexpected_error error_type=RuntimeError"
     ) in joined
     assert (
-        "Browser UI request failed path=/ status=500 "
+        "Web UI request failed path=/ status=500 "
         "reason=unexpected_error error_type=RuntimeError duration_ms="
     ) in joined
     assert (
-        "Browser UI request failed path=/ui/analyze status=500 "
+        "Web UI request failed path=/ui/analyze status=500 "
         "reason=unexpected_error error_type=RuntimeError duration_ms="
     ) in joined
     assert (

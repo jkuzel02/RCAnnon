@@ -1,4 +1,4 @@
-"""Offline tests for the stateless same-origin RCAnnon browser UI."""
+"""Offline tests for the stateless same-origin RCAnnon Web UI."""
 
 from html.parser import HTMLParser
 from importlib.resources import files
@@ -1362,8 +1362,8 @@ def test_ui_empty_allowlist_and_no_kubeconfig_return_logged_config_error(
     joined = "\n".join(
         r.getMessage() for r in caplog.records if r.name.startswith("rcannon")
     )
-    assert "Browser UI request started path=/ui/analyze" in joined
-    assert "Browser UI request failed path=/ui/analyze status=503" in joined
+    assert "Web UI request started path=/ui/analyze" in joined
+    assert "Web UI request failed path=/ui/analyze status=503" in joined
     assert "reason=configuration_error" in joined
     assert "duration_ms=" in joined
 
@@ -1537,21 +1537,21 @@ def test_ui_logging_start_outcomes_server_failures_and_redaction(
         assert record.exc_text is None
     joined = "\n".join(r.getMessage() for r in rcannon_records)
 
-    assert "Browser UI request started path=/ui/analyze workflow=optimal" in (
+    assert "Web UI request started path=/ui/analyze workflow=optimal" in (
         joined
     )
     assert (
-        "Browser UI request completed path=/ui/analyze status=200 "
+        "Web UI request completed path=/ui/analyze status=200 "
         "workflow=optimal duration_ms="
     ) in joined
-    assert "Browser UI request rejected path=/ui/analyze status=403" in joined
-    assert "Browser UI request failed path=/ui/analyze status=415" in joined
-    assert "Browser UI request failed path=/ui/analyze status=422" in joined
+    assert "Web UI request rejected path=/ui/analyze status=403" in joined
+    assert "Web UI request failed path=/ui/analyze status=415" in joined
+    assert "Web UI request failed path=/ui/analyze status=422" in joined
     assert (
-        "Browser UI request failed path=/ui/analyze status=403 "
+        "Web UI request failed path=/ui/analyze status=403 "
         "reason=namespace_denied duration_ms="
     ) in joined
-    assert "Browser UI request failed path=/ui/analyze status=500" in joined
+    assert "Web UI request failed path=/ui/analyze status=500" in joined
 
     for forbidden in (
         query_canary,
@@ -1594,7 +1594,7 @@ def test_ui_index_server_failure_logs_sanitized_status_and_duration(
         assert record.exc_text is None
     joined = "\n".join(r.getMessage() for r in records)
     assert (
-        "Browser UI request failed path=/ status=500 "
+        "Web UI request failed path=/ status=500 "
         "reason=unexpected_error error_type=RuntimeError duration_ms="
     ) in joined
     assert render_canary not in joined
@@ -1711,11 +1711,11 @@ def test_ui_analyze_model_selection_error_and_generic_502_sanitized(
         assert record.exc_text is None
     joined = "\n".join(r.getMessage() for r in records)
     assert (
-        "Browser UI request failed path=/ui/analyze status=502 "
+        "Web UI request failed path=/ui/analyze status=502 "
         "reason=invalid_model duration_ms="
     ) in joined
     assert (
-        "Browser UI request failed path=/ui/analyze status=502 "
+        "Web UI request failed path=/ui/analyze status=502 "
         "reason=upstream_error duration_ms="
     ) in joined
     for forbidden in (api_key, token, raw_canary, bad_model, "Traceback"):
@@ -1822,17 +1822,17 @@ def test_usage_docs_structure_figures_and_coding_agents() -> None:
     assert not (docs_dir / "api.md").exists()
     usage_doc = (docs_dir / "usage.md").read_text(encoding="utf-8")
 
-    # Interface order: Browser UI -> REST API -> Local MCP.
-    browser_pos = usage_doc.index("## Browser UI")
+    # Interface order: Web UI -> REST API -> Local MCP.
+    web_ui_pos = usage_doc.index("## Web UI")
     api_pos = usage_doc.index("## REST API")
     mcp_pos = usage_doc.index("## Local MCP")
-    assert browser_pos < api_pos < mcp_pos
+    assert web_ui_pos < api_pos < mcp_pos
 
-    # Browser UI screenshots exist and are embedded in docs/usage.md.
+    # Web UI screenshots exist and are embedded in docs/usage.md.
     for figure in (
-        "figures/browser-ui-form.png",
-        "figures/browser-ui-report.png",
-        "figures/browser-ui-report-dark.png",
+        "figures/web-ui-form.png",
+        "figures/web-ui-report.png",
+        "figures/web-ui-report-dark.png",
     ):
         assert figure in usage_doc
         assert (docs_dir / figure).is_file()
@@ -1874,12 +1874,12 @@ def test_usage_docs_structure_figures_and_coding_agents() -> None:
         assert "api.md" not in text
         assert "usage.md" in text
 
-    # README embeds the logo and dark-mode Browser UI demo GIF.
+    # README embeds the logo and dark-mode Web UI demo GIF.
     readme = (repo_root / "README.md").read_text(encoding="utf-8")
     assert "docs/figures/rcannon-logo.png" in readme
     assert (docs_dir / "figures/rcannon-logo.png").is_file()
-    assert "docs/figures/browser-ui-demo.gif" in readme
-    assert (docs_dir / "figures/browser-ui-demo.gif").is_file()
+    assert "docs/figures/web-ui-demo.gif" in readme
+    assert (docs_dir / "figures/web-ui-demo.gif").is_file()
 
 
 def test_ui_report_first_layout_summary_hierarchy_and_wrapping() -> None:

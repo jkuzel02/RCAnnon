@@ -90,7 +90,7 @@ def check_ui_get(
     *,
     forbidden_secrets: Sequence[str] = (),
 ) -> None:
-    """Verify GET / serves browser UI HTML without leaking secrets."""
+    """Verify GET / serves Web UI HTML without leaking secrets."""
     with _http_client(timeout=5.0) as client:
         resp = client.get(f"{base_url}/", follow_redirects=False)
     if resp.status_code != 200:

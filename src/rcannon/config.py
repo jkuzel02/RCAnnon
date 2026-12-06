@@ -34,10 +34,10 @@ class Settings:
     rcannon_api_token: str | None = field(default=None, repr=False)
     default_workflow: Workflow = Workflow.OPTIMAL
     enable_local_mcp: bool = False
-    # Keep browser UI loopback-only unless an authenticating deployment
+    # Keep Web UI loopback-only unless an authenticating deployment
     # gateway sits in front of RCAnnon and authenticates remote users.
     allow_remote_ui: bool = False
-    # Allow private/bridge peers for local browser UI only when the
+    # Allow private/bridge peers for local Web UI only when the
     # container port is published exclusively on host loopback.
     ui_loopback_publish: bool = False
 

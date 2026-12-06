@@ -1,4 +1,4 @@
-"""Package-native HTML, CSS, and JS assets for the browser UI."""
+"""Package-native HTML, CSS, and JS assets for the Web UI."""
 
 from collections.abc import Sequence
 from functools import lru_cache
