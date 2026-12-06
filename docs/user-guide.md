@@ -1,8 +1,8 @@
-# Using RCAnnon
+# User Guide
 
 RCAnnon exposes three interfaces on port `8000`, all backed by the same read-only Kubernetes evidence collector and LangGraph workflows (`base`, `optimal`, and `mas`):
 
-1. [Web UI](#web-ui) — stateless run-and-view web interface at `/`.
+1. [Web UI](#web-ui) — stateless dark-mode run-and-view web interface at `/`.
 2. [REST API](#rest-api) — bearer-authenticated HTTP API under `/api` for scripts and integrations.
 3. [Local MCP](#local-mcp) — opt-in loopback Streamable HTTP server under `/mcp` for local coding agents.
 
@@ -12,32 +12,49 @@ For installation, `.env` settings, and standalone Python, Docker Compose, or Kub
 
 ## Web UI
 
-Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The web UI is stateless (no login or saved report history) and runs one incident analysis at a time.
+Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The Web UI is stateless (no login or saved report history), dark-mode only, and runs one incident analysis at a time.
 
 ### 1. Submit an incident
 
-1. Select a target **Namespace** from the dropdown (limited to namespaces configured in `RCANNON_ALLOWED_NAMESPACES`).
-2. Choose a **Workflow**:
-   - **Quick (Plain text · Low tokens)** (API/MCP value: `base`) — single-pass plain-text analysis with the lowest token usage.
+The **Analyze Incident** form contains three controls:
+
+1. **Namespace** — dropdown restricted to the allowlisted namespaces configured in `RCANNON_ALLOWED_NAMESPACES` on the server. If no namespaces are allowlisted or `RCA_KUBECONFIG_FILE` / `RCANNON_API_TOKEN` is missing, RCAnnon displays a **Configuration Required** banner above the form.
+2. **Workflow** — preselected to the server's default (`RCANNON_DEFAULT_WORKFLOW`, defaulting to `optimal` / **Balanced**). Your selection applies to the current analysis run only:
+   - **Quick (Plain text · Low tokens)** (API/MCP value: `base`) — single-pass plain-text Markdown analysis with the lowest token usage.
    - **Balanced (Structured RCA · Medium tokens)** (API/MCP value: `optimal`) — single-pass structured RCA report validated against a JSON schema.
    - **Deep (Multi-Agent RCA · High tokens)** (API/MCP value: `mas`) — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report with the highest token usage.
-3. Enter a short **Incident Description** summarizing the symptoms you observe (use `Shift+Enter` to insert a new line).
-4. Press `Enter` or click **Run Analysis** to start the analysis.
+3. **Incident Description** — free-text summary of the observed symptoms. Press `Enter` to submit or `Shift+Enter` to insert a new line, or click **Run Analysis**.
 
 ![RCAnnon Web UI incident form](figures/web-ui-form.png)
 
 ### 2. Read the report and rerun if needed
 
-After the analysis finishes, the form collapses into a compact summary bar at the top and the **Root Cause Analysis** report takes the primary reading area:
+While RCAnnon collects redacted cluster evidence and runs the selected workflow, a compact spinner panel appears. Once the analysis completes, the form collapses into a top **Incident Summary** bar showing the target **Namespace**, **Workflow**, and **Incident Description**, alongside an **Edit incident** button that reopens the prefilled form while keeping the current report visible underneath.
 
-- **Structured modes (Balanced / `optimal` and Deep / `mas`)** display five sections in reading order: **Cause**, **Causal Chain**, **Supporting Evidence**, **Remediation**, and **Recovery Check**.
-- **Quick mode (`base`)** displays the plain-text response directly.
-- Click **Edit incident** in the top summary bar to reopen the prefilled form and run another analysis while keeping the last report visible.
-- Use the moon/sun button in the top-right corner to toggle between light and dark themes; your choice is stored locally in the browser.
+#### Mode 1: Quick (`base`)
 
-![RCAnnon Web UI structured RCA report in light mode](figures/web-ui-report.png)
+**Quick** mode returns a concise Markdown report rendered directly inside the **Root Cause Analysis** panel—ideal for fast triage with minimal token usage.
 
-![RCAnnon Web UI structured RCA report in dark mode](figures/web-ui-report-dark.png)
+![RCAnnon Web UI Quick mode report](figures/web-ui-report-quick.png)
+
+#### Mode 2: Balanced (`optimal`)
+
+**Balanced** mode returns a schema-validated structured RCA rendered in reading order:
+
+1. **Root Cause Diagram** — visual Kubernetes resource topology (with bundled Kubernetes resource icons) showing healthy (`green`), warning (`amber`), and faulty (`red`) resources and links along the incident path.
+2. **Cause** — highlighted primary root-cause callout.
+3. **Causal Chain** — step-by-step progression from the underlying fault to the observed symptom.
+4. **Supporting Evidence** — 3-column table (**Type**, **Resource**, **Excerpt**) listing verbatim redacted Kubernetes evidence (Manifests, Pod Status, Events, Logs, Metrics, Checks) with collapsible `Show more` / `Show less` controls for long excerpts.
+5. **Remediation** — actionable fix steps (with safe Markdown formatting, including inline code, lists, and GFM tables).
+6. **Recovery Check** — concrete verification commands and expected post-fix state.
+
+![RCAnnon Web UI Balanced mode structured RCA report](figures/web-ui-report-balanced.png)
+
+#### Mode 3: Deep (`mas`)
+
+**Deep** mode uses the same structured RCA layout as **Balanced**, but runs four specialist agents (**Configuration**, **Networking**, **Events**, and **Telemetry**) in parallel before synthesizing their findings—especially useful for cross-layer or infrastructure incidents such as CNI sandbox failures.
+
+![RCAnnon Web UI Deep mode multi-agent RCA report](figures/web-ui-report-deep.png)
 
 ### 3. Handling errors in the browser
 
@@ -180,7 +197,7 @@ RCAnnon includes an opt-in local FastMCP server over Streamable HTTP at `http://
 
     ```sh
     RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" \
-      docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+      docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
     ```
 
   - **Standalone Python (`uv`):**

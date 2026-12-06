@@ -88,7 +88,7 @@ Prerequisites: Python `3.14` (pinned in `.python-version`) and
 
 ## Run an analysis on local Kind (Linux Docker)
 
-Prerequisites: Docker with Compose (Linux Docker Engine, or running Docker Desktop on macOS/Windows), `kind`, `kubectl`, and a valid `OPENAI_API_KEY` in `.env`. On macOS/Windows with Docker Desktop, `compose.local-mcp.yaml` uses Linux host networking; use `compose.yaml` with a kubeconfig reachable from the container when not running Linux Docker.
+Prerequisites: Docker with Compose (Linux Docker Engine, or running Docker Desktop on macOS/Windows), `kind`, `kubectl`, and a valid `OPENAI_API_KEY` in `.env`. On macOS/Windows with Docker Desktop, `examples/local-mcp/compose.yaml` uses Linux host networking; use `compose.yaml` with a kubeconfig reachable from the container when not running Linux Docker.
 
 1. From the repository root, create the local Kind cluster, metrics-server, namespaces, and read-only RBAC:
 
@@ -108,7 +108,7 @@ Prerequisites: Docker with Compose (Linux Docker Engine, or running Docker Deskt
    export RCA_KUBECONFIG_FILE="$HOME/.kube/rcannon-kind-local.kubeconfig"
    export RCANNON_ALLOWED_NAMESPACES=demo
    export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
-   RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+   RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
    ```
 
 4. When ready, create a disposable incident in `demo`:
@@ -122,10 +122,10 @@ Prerequisites: Docker with Compose (Linux Docker Engine, or running Docker Deskt
 ## Clean up the lab
 
 ```sh
-docker compose -f compose.yaml -f compose.local-mcp.yaml down --remove-orphans
+docker compose -f compose.yaml -f examples/local-mcp/compose.yaml down --remove-orphans
 kind delete cluster --name local
 ```
 
 `kind delete cluster --name local` deletes the entire `local` test cluster. Remove only `$HOME/.kube/rcannon-kind-local.kubeconfig` (and `.env` if created for this test), and leave your normal kubeconfig alone.
 
-See [Using RCAnnon](usage.md) for the Web UI walkthrough, REST API `curl` examples, and local MCP coding-agent guides, and [Container Image and Compose Deployment](container-image.md) for full settings, Kind/MCP overlays, and troubleshooting.
+See the [User Guide](user-guide.md) for the Web UI walkthrough, REST API `curl` examples, and local MCP coding-agent guides, and [Container Image and Compose Deployment](container-image.md) for full settings, local builds, Kind/MCP overlays, and troubleshooting.

@@ -4,11 +4,11 @@ Connect Mistral Vibe (`vibe`) to RCAnnon's local Streamable HTTP MCP server at `
 
 ## Prerequisites
 
-Start RCAnnon with local MCP enabled (see [Local MCP](../usage.md#local-mcp)):
+Start RCAnnon with local MCP enabled (see [Local MCP](../user-guide.md#local-mcp)):
 
 ```sh
 RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" \
-  docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+  docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
 ```
 
 Ensure your Mistral provider credentials (such as `MISTRAL_API_KEY` or keyring credentials) are configured for `vibe`. If your shell sets `HTTP_PROXY` or `HTTPS_PROXY`, bypass the proxy for loopback:

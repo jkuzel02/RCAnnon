@@ -10,7 +10,7 @@
 
 </div>
 
-RCAnnon is a pure Python service for read-only Kubernetes root cause analysis — run it standalone, with Docker Compose, or directly inside a Kubernetes cluster. Describe an incident and pick an allowlisted namespace through the **Web UI**, **REST API**, or **Local MCP**; RCAnnon collects redacted cluster evidence and analyzes it with any OpenAI-compatible model.
+RCAnnon is a service for read-only Kubernetes root cause analysis — run it standalone, with Docker Compose, or directly inside a Kubernetes cluster. Describe an incident and pick an allowlisted namespace through the **Web UI**, **REST API**, or **Local MCP**; RCAnnon collects redacted cluster evidence and analyzes it with any OpenAI-compatible model.
 
 <div align="center">
   <img src="./docs/figures/web-ui-demo.gif" alt="RCAnnon Web UI dark-mode demo" width="826" />
@@ -30,8 +30,8 @@ RCAnnon is a pure Python service for read-only Kubernetes root cause analysis �
 ## Documentation
 
 - [Getting Started](./docs/getting-started.md) — standalone Python, Docker Compose, and Kubernetes quick start plus local Kind lab setup.
-- [Usage Guide](./docs/usage.md) — Web UI walkthrough, REST API `curl` examples, and Local MCP setup guides for coding agents.
-- [Container Image and Compose Deployment](./docs/container-image.md) — `compose.yaml`, `compose.build.yaml`, `compose.local-mcp.yaml`, and troubleshooting.
+- [User Guide](./docs/user-guide.md) — Web UI walkthrough (all three modes), REST API `curl` examples, and Local MCP setup guides for coding agents.
+- [Container Image and Compose Deployment](./docs/container-image.md) — `compose.yaml`, local Docker builds, `examples/local-mcp/compose.yaml`, and troubleshooting.
 - [Architecture](./docs/architecture.md) — `src/` service design, LangGraph workflows, and runtime flow.
 - [Testing](./docs/testing.md) — offline suites, live prompt checks, and opt-in same-snapshot scenario benchmarks.
 
