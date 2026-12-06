@@ -118,3 +118,21 @@ class TopologyDiagram(BaseModel):
 
     nodes: list[TopologyNode] = Field(default_factory=list)
     edges: list[TopologyEdge] = Field(default_factory=list)
+
+
+EvidenceRowType = Literal[
+    "Pod Status",
+    "Event",
+    "Log",
+    "Manifest",
+    "Metric",
+    "Check",
+]
+
+
+class EvidenceRow(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    type: EvidenceRowType
+    resource: NonBlankText
+    excerpt: NonBlankText

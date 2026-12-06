@@ -12,6 +12,7 @@ from rcannon.contracts import (
     RCAReport,
     Workflow,
 )
+from rcannon.evidence_table import build_evidence_rows
 from rcannon.server import create_app
 from rcannon.service import RCAnnonService
 from rcannon.topology import build_topology
@@ -350,3 +351,127 @@ def test_ui_icons_route_serves_svg_and_rejects_invalid_or_remote(
             headers={"Host": "127.0.0.1:8000"},
         )
         assert denied.status_code == 403
+
+
+def test_build_evidence_rows_extracts_all_types_for_implicated_resources(
+) -> None:
+    snapshot = EvidenceSnapshot.model_validate(_rich_snapshot_dict())
+    report = _sample_report()
+
+    rows = build_evidence_rows(snapshot, report)
+    assert rows is not None
+    types_present = {row.type for row in rows}
+    assert {
+        "Pod Status",
+        "Event",
+        "Log",
+        "Manifest",
+        "Metric",
+        "Check",
+    }.issubset(types_present)
+    # Unrelated healthy pod should not crowd out implicated evidence.
+    assert all("healthy-0" not in row.resource for row in rows)
+    assert any(
+        row.type == "Event" and "web-0" in row.resource
+        and "couldn't find key" in row.excerpt
+        for row in rows
+    )
+    assert any(
+        row.type == "Log" and "web-0" in row.resource
+        and "FATAL: missing APP_MODE" in row.excerpt
+        for row in rows
+    )
+
+
+def test_build_evidence_rows_preserves_credential_redaction() -> None:
+    raw_snapshot = _rich_snapshot_dict()
+    raw_snapshot["logs"] = [
+        {
+            "source": "Pod/demo/web-0",
+            "container": "web",
+            "previous": False,
+            "message": (
+                "Authorization: Bearer top-secret-token-123 "
+                "password=my-db-pass"
+            ),
+        }
+    ]
+    snapshot = EvidenceSnapshot.model_validate(raw_snapshot)
+    rows = build_evidence_rows(snapshot, _sample_report())
+    assert rows is not None
+    joined = "\n".join(row.excerpt for row in rows)
+    assert "top-secret-token-123" not in joined
+    assert "my-db-pass" not in joined
+    assert "[REDACTED]" in joined
+
+
+def test_build_evidence_rows_returns_none_for_empty_snapshot() -> None:
+    assert build_evidence_rows(EvidenceSnapshot(), _sample_report()) is None
+
+
+def test_analyze_api_includes_evidence_rows_only_for_structured_modes(
+) -> None:
+    snapshot = _rich_snapshot_dict()
+
+    def _collector(**_kwargs: Any) -> dict[str, list[dict[str, Any]]]:
+        return snapshot
+
+    service = RCAnnonService(
+        _settings(),
+        analysis_service=_StubAnalysisService(),
+        collector=_collector,
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    app = create_app(_settings(), service=service)
+    headers = {"Authorization": "Bearer test-secret-token"}
+
+    with TestClient(app) as client:
+        base_resp = client.post(
+            "/api/analyze",
+            headers=headers,
+            json={
+                "namespace": "demo",
+                "incident": "Pod failing",
+                "workflow": "base",
+            },
+        )
+        assert base_resp.status_code == 200
+        assert base_resp.json()["evidence_rows"] is None
+
+        opt_resp = client.post(
+            "/api/analyze",
+            headers=headers,
+            json={
+                "namespace": "demo",
+                "incident": "Pod failing",
+                "workflow": "optimal",
+            },
+        )
+        assert opt_resp.status_code == 200
+        rows = opt_resp.json()["evidence_rows"]
+        assert isinstance(rows, list) and len(rows) >= 3
+        assert set(rows[0].keys()) == {"type", "resource", "excerpt"}
+
+        mas_resp = client.post(
+            "/api/analyze",
+            headers=headers,
+            json={
+                "namespace": "demo",
+                "incident": "Pod failing",
+                "workflow": "mas",
+            },
+        )
+        assert mas_resp.status_code == 200
+        assert isinstance(mas_resp.json()["evidence_rows"], list)
+
+        off_topic = client.post(
+            "/api/analyze",
+            headers=headers,
+            json={
+                "namespace": "demo",
+                "incident": "What is the current weather in Brno?",
+                "workflow": "optimal",
+            },
+        )
+        assert off_topic.status_code == 200
+        assert off_topic.json()["evidence_rows"] is None

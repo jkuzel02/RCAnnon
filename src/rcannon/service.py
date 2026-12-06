@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from rcannon.config import Settings
 from rcannon.contracts import (
+    EvidenceRow,
     IncidentContext,
     RCAReport,
     TimeWindow,
@@ -28,6 +29,7 @@ from rcannon.evidence import (
     Record,
     collect_evidence,
 )
+from rcannon.evidence_table import build_evidence_rows
 from rcannon.topology import build_topology
 from rcannon.workflows import AnalysisService
 from rcannon.workflows.openai_client import (
@@ -163,6 +165,7 @@ class AnalysisOutcome:
     workflow: Workflow
     report: str | RCAReport
     topology: TopologyDiagram | None = None
+    evidence_rows: list[EvidenceRow] | None = None
 
 
 def _default_k8s_factory(
@@ -502,13 +505,16 @@ class RCAnnonService:
             raise
 
         topology: TopologyDiagram | None = None
+        evidence_rows: list[EvidenceRow] | None = None
         if selected != Workflow.BASE and isinstance(result, RCAReport):
             topology = build_topology(context, result)
+            evidence_rows = build_evidence_rows(context, result)
 
         return AnalysisOutcome(
             workflow=selected,
             report=result,
             topology=topology,
+            evidence_rows=evidence_rows,
         )
 
     @staticmethod

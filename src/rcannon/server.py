@@ -20,6 +20,7 @@ from starlette.routing import Route
 
 from rcannon.config import Settings
 from rcannon.contracts import (
+    EvidenceRow,
     NonBlankText,
     RCAReport,
     TimeWindow,
@@ -170,6 +171,7 @@ class AnalyzeResponse(BaseModel):
     workflow: Workflow
     report: str | RCAReport
     topology: TopologyDiagram | None = None
+    evidence_rows: list[EvidenceRow] | None = None
 
 
 class UIAnalyzeRequest(BaseModel):
@@ -1266,6 +1268,7 @@ def create_app(
             workflow=outcome.workflow,
             report=outcome.report,
             topology=outcome.topology,
+            evidence_rows=outcome.evidence_rows,
         )
 
     if mcp_app is not None:
