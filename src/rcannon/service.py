@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Callable, Iterable
 import logging
 from pathlib import Path
+import re
 import time
 from typing import Any
 
@@ -33,6 +34,39 @@ from rcannon.workflows.openai_client import (
 
 
 logger = logging.getLogger(__name__)
+
+CONNECTIVITY_PROBE_RESPONSE = "\u2713 Works..."
+_PROBE_NORMALIZE_RE = re.compile(r"[^\w\s]+")
+_CONNECTIVITY_PROBES = frozenset({
+    "test",
+    "testing",
+    "test test",
+    "trying",
+    "try",
+    "ping",
+    "pong",
+    "hello",
+    "hi",
+    "hey",
+    "hello test",
+    "hi test",
+    "just testing",
+    "test connection",
+    "connection test",
+    "connectivity test",
+    "smoke test",
+    "check",
+    "health check",
+    "healthcheck",
+})
+
+
+def is_connectivity_probe(incident: str) -> bool:
+    """Return True when incident is a simple connectivity test probe."""
+    normalized = " ".join(
+        _PROBE_NORMALIZE_RE.sub(" ", incident.lower()).split()
+    )
+    return normalized in _CONNECTIVITY_PROBES
 
 
 def _duration_ms(started: float) -> float:
@@ -303,6 +337,14 @@ class RCAnnonService:
             raise InvalidInputError(
                 "Invalid incident or time window."
             ) from None
+        if is_connectivity_probe(incident):
+            logger.info(
+                "RCA analysis short-circuited namespace=%s workflow=%s "
+                "reason=connectivity_probe",
+                namespace,
+                selected.value,
+            )
+            return selected, CONNECTIVITY_PROBE_RESPONSE
         analysis_service = self._get_analysis_service()
         snapshot = await self.collect_evidence(namespace)
         try:
