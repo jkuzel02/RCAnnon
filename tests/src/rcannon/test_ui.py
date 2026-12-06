@@ -1764,6 +1764,35 @@ def test_ui_error_panel_assets_support_plain_language_and_safe_details(
     assert ".error-meta" in css
 
 
+def test_ui_503_error_panel_omits_next_step_and_uses_regular_weight() -> None:
+    ui_pkg = files("rcannon.ui")
+    html = ui_pkg.joinpath("index.html").read_text(encoding="utf-8")
+    js = ui_pkg.joinpath("app.js").read_text(encoding="utf-8")
+    css = ui_pkg.joinpath("styles.css").read_text(encoding="utf-8")
+
+    # Collapsed Technical details disclosure remains intact.
+    assert '<details id="error-details" class="error-details" hidden>' in html
+    assert "<summary>Technical details</summary>" in html
+    assert "errorDetails.open = false;" in js
+
+    # Error cause text uses regular (non-bold) font weight.
+    cause_block = css.split(".error-cause {", maxsplit=1)[1].split(
+        "}", maxsplit=1
+    )[0]
+    assert "font-weight: 400;" in cause_block
+    assert "font-weight: 600" not in cause_block
+
+    # 503 configuration_error omits next-step copy so only the cause
+    # is shown.
+    assert "Update the required settings." not in js
+    entry_503 = js.split("503: {", maxsplit=1)[1].split("},", maxsplit=1)[0]
+    assert 'code: "configuration_error"' in entry_503
+    assert 'cause: "Server configuration is missing or invalid."' in entry_503
+    assert 'nextStep: ""' in entry_503
+    assert "COMPOSE_RELOAD_STEP" not in entry_503
+    assert "errorNextStep.hidden = true;" in js
+
+
 def test_docs_cover_model_id_verification_and_compose_recreate() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     container_doc = (repo_root / "docs/container-image.md").read_text(
@@ -2056,11 +2085,13 @@ def test_ui_root_cause_diagram_assets_and_mode_gating() -> None:
         css = client.get("/ui/styles.css", headers={"Host": LOCAL_HOST}).text
         js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
 
-    # Diagram section lives inside #structured-report, starts hidden,
-    # and preserves all five existing structured report sections.
+    # Diagram section lives at the very top of #structured-report,
+    # directly above .report-section-cause, starts hidden, and preserves
+    # all five structured report sections.
     structured_pos = html.index('id="structured-report"')
     diagram_pos = html.index('id="report-diagram-section"')
-    assert structured_pos < diagram_pos
+    cause_pos = html.index("report-section-cause")
+    assert structured_pos < diagram_pos < cause_pos
     assert "report-section-diagram" in html
     assert 'id="field-diagram"' in html
     for section_class in (
@@ -2072,31 +2103,42 @@ def test_ui_root_cause_diagram_assets_and_mode_gating() -> None:
     ):
         assert section_class in html
 
-    # JS builds SVG via createElementNS + textContent only (no
-    # innerHTML or external diagram libraries), parses causal_chain
-    # arrows, wraps into <tspan>, sets viewBox + accessibility attrs,
-    # and hides/clears diagram for Baseline reports.
+    # JS builds visual K8s topology SVG via createElementNS +
+    # textContent only (no innerHTML or external diagram libraries),
+    # maps K8s kinds to /ui/icons/<stem>.svg with k8s.svg fallback,
+    # sets viewBox + accessibility attrs, and hides/clears diagram when
+    # topology is missing or on Quick (base) reports.
     assert "http://www.w3.org/2000/svg" in js
     assert "createElementNS" in js
     assert "tspan" in js
     assert "viewBox" in js
     assert 'setAttribute("role", "img")' in js
     assert 'setAttribute("aria-label"' in js
-    assert "parseCausalChainSteps" in js
-    assert "renderCausalDiagram" in js
-    assert "clearCausalDiagram" in js
+    assert "/ui/icons/" in js
+    assert "resolveK8sIconHref" in js
+    assert ': "k8s"' in js
+    assert '+ ".svg"' in js
+    assert "K8S_KIND_ICONS" in js
+    assert "renderTopologyDiagram" in js
+    assert "clearTopologyDiagram" in js
+    assert "data.topology" in js
     assert "innerHTML" not in js
 
-    # CSS styles the diagram using theme custom properties.
+    # CSS styles the visual topology diagram with light/dark theme vars
+    # for fault, warning, and healthy states.
     for selector in (
         ".report-section-diagram",
         ".report-diagram-frame",
-        ".causal-diagram-svg",
-        ".diagram-node-rect",
-        ".diagram-node-cause",
-        ".diagram-node-remediation",
-        ".diagram-connector-line",
-        ".diagram-connector-arrow",
+        ".topology-diagram-svg",
+        ".topology-node-rect",
+        ".topology-node-fault",
+        ".topology-node-warning",
+        ".topology-node-healthy",
+        ".topology-edge-fault",
+        ".topology-edge-warning",
+        ".topology-edge-healthy",
+        ".topology-status-fault",
+        ".topology-status-warning",
     ):
         assert selector in css
 
@@ -2161,5 +2203,87 @@ def test_ui_safe_markdown_report_rendering_assets_and_csp() -> None:
         ".report-markdown ul",
         ".report-markdown ol",
         ".report-markdown a",
+    ):
+        assert selector in css
+
+
+def test_ui_markdown_gfm_tables_and_safe_br_assets() -> None:
+    ui_pkg = files("rcannon.ui")
+    js = ui_pkg.joinpath("app.js").read_text(encoding="utf-8")
+    css = ui_pkg.joinpath("styles.css").read_text(encoding="utf-8")
+
+    # No unsafe DOM sinks introduced.
+    for unsafe_sink in (
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "new Function",
+    ):
+        assert unsafe_sink not in js
+
+    # GFM pipe table parsing helpers and DOM table construction.
+    assert "function splitTableRow(" in js
+    assert "function parseTableAlignments(" in js
+    assert "function isTableStart(" in js
+    assert 'createElement("table")' in js
+    assert 'createElement("thead")' in js
+    assert 'createElement("tbody")' in js
+    assert 'createElement("tr")' in js
+    assert 'createElement("th")' in js
+    assert 'createElement("td")' in js
+    assert "report-table-wrap" in js
+
+    # Safe case-insensitive <br> / <br/> / <br /> conversion in inline
+    # Markdown while leaving other raw HTML as literal text.
+    assert "/^<br\\s*\\/?>/i" in js
+    assert 'createElement("br")' in js
+
+    # Theme-aware table styling for light and dark modes.
+    for selector in (
+        ".report-table-wrap",
+        ".report-markdown table",
+        ".report-markdown th",
+        ".report-markdown td",
+    ):
+        assert selector in css
+
+
+def test_ui_supporting_evidence_table_and_expand_toggle_assets() -> None:
+    ui_pkg = files("rcannon.ui")
+    html = ui_pkg.joinpath("index.html").read_text(encoding="utf-8")
+    js = ui_pkg.joinpath("app.js").read_text(encoding="utf-8")
+    css = ui_pkg.joinpath("styles.css").read_text(encoding="utf-8")
+
+    # Supporting Evidence section hosts both the 3-column table
+    # container and the fallback list.
+    assert 'id="field-supporting-evidence-table"' in html
+    assert 'id="field-supporting-evidence"' in html
+
+    # Safe DOM-only rendering for 3-column evidence_rows table,
+    # inline Show more / Show less toggle, and fallback to
+    # report.supporting_evidence.
+    assert "innerHTML" not in js
+    assert "data.evidence_rows" in js
+    assert "renderSupportingEvidence" in js
+    assert "createEvidenceExcerptCell" in js
+    assert "EVIDENCE_EXCERPT_PREVIEW_LIMIT" in js
+    assert '"Show more"' in js
+    assert '"Show less"' in js
+    assert '"aria-expanded"' in js
+    assert "evidence-table" in js
+    assert "evidence-type-badge" in js
+    assert "evidence-expand-btn" in js
+    assert "renderInlineMarkdown(String(entry))" in js
+
+    # Light and dark theme CSS for the 3-column evidence table.
+    for selector in (
+        ".evidence-table-wrap",
+        ".evidence-table",
+        ".evidence-type-badge",
+        ".evidence-resource-cell",
+        ".evidence-excerpt-text",
+        ".evidence-expand-btn",
     ):
         assert selector in css

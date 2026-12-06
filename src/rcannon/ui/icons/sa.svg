@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ServiceAccount">
+  <!-- SPDX-License-Identifier: Apache-2.0 -->
+  <polygon points="32,5 53,15.1 58.2,37.8 43.6,56 20.4,56 5.8,37.8 11,15.1" fill="#326ce5" stroke="#326ce5" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="32" cy="25" r="6" fill="none" stroke="#ffffff" stroke-width="2.6"/>
+  <path d="M20 46a12 12 0 0 1 24 0" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

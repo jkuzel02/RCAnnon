@@ -2,8 +2,10 @@
 
 import asyncio
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 import logging
 from pathlib import Path
+import re
 import time
 from typing import Any
 
@@ -13,9 +15,11 @@ from pydantic import ValidationError
 
 from rcannon.config import Settings
 from rcannon.contracts import (
+    EvidenceRow,
     IncidentContext,
     RCAReport,
     TimeWindow,
+    TopologyDiagram,
     Workflow,
     is_kubernetes_namespace,
 )
@@ -25,6 +29,8 @@ from rcannon.evidence import (
     Record,
     collect_evidence,
 )
+from rcannon.evidence_table import build_evidence_rows
+from rcannon.topology import build_topology
 from rcannon.workflows import AnalysisService
 from rcannon.workflows.openai_client import (
     WorkflowError,
@@ -33,6 +39,95 @@ from rcannon.workflows.openai_client import (
 
 
 logger = logging.getLogger(__name__)
+
+CONNECTIVITY_PROBE_RESPONSE = "\u2713 Works..."
+OFF_TOPIC_RESPONSE = (
+    "RCAnnon can only help with Kubernetes root cause analysis and cannot "
+    "answer unrelated questions. Please describe a Kubernetes or workload "
+    "incident in the selected namespace."
+)
+_PROBE_NORMALIZE_RE = re.compile(r"[^\w\s]+")
+_CONNECTIVITY_PROBES = frozenset({
+    "test",
+    "testing",
+    "test test",
+    "trying",
+    "try",
+    "ping",
+    "pong",
+    "hello",
+    "hi",
+    "hey",
+    "hello test",
+    "hi test",
+    "just testing",
+    "test connection",
+    "connection test",
+    "connectivity test",
+    "smoke test",
+    "check",
+    "health check",
+    "healthcheck",
+})
+_INCIDENT_DOMAIN_RE = re.compile(
+    r"\b("
+    r"k8s|kubernetes|cluster|namespace|pod|pods|container|containers|"
+    r"deployment|deployments|replicaset|statefulset|daemonset|job|cronjob|"
+    r"service|services|ingress|endpoint|endpoints|configmap|secret|pvc|pv|"
+    r"volume|volumes|node|nodes|rbac|role|rolebinding|serviceaccount|"
+    r"networkpolicy|kube|kubectl|helm|etcd|coredns|dns|cni|kubelet|"
+    r"scheduler|apiserver|mesh|istio|envoy|nginx|proxy|gateway|"
+    r"loadbalancer|error|errors|fail|fails|failed|failing|failure|crash|"
+    r"crashes|crashing|crashed|crashloop|crashloopbackoff|backoff|oom|"
+    r"oomkilled|pending|evicted|unhealthy|restart|restarts|restarting|"
+    r"terminated|timeout|timed|unreachable|refused|reset|denied|forbidden|"
+    r"unauthorized|throttle|throttled|throttling|latency|slow|down|outage|"
+    r"degraded|broken|stuck|hung|hang|freeze|spike|leak|full|exhausted|"
+    r"pressure|mismatch|missing|invalid|probe|liveness|readiness|startup|"
+    r"pull|imagepullbackoff|errimagepull|mount|permission|tls|ssl|cert|"
+    r"certificate|port|tcp|udp|http|https|grpc|api|app|application|"
+    r"backend|frontend|db|database|redis|postgres|mysql|mongo|kafka|queue|"
+    r"worker|server|client|request|requests|response|traffic|network|"
+    r"connection|connections|log|logs|metric|metrics|cpu|memory|mem|disk|"
+    r"storage|io|incident|issue|alert|alarm|symptom|debug|diagnose|rca|"
+    r"root|cause|500|502|503|504|400|401|403|404|429"
+    r")\b",
+    re.IGNORECASE,
+)
+_OFF_TOPIC_RE = re.compile(
+    r"\b("
+    r"weather|forecast|temperature|rain|snow|sunny|climate|"
+    r"recipe|recipes|cook|cooking|bake|baking|ingredients|pizza|pasta|"
+    r"cake|soup|pancake|pancakes|dinner|breakfast|lunch|"
+    r"joke|jokes|funny|riddle|poem|poetry|story|haiku|limerick|song|"
+    r"lyrics|capital|population|president|king|queen|history|geography|"
+    r"planet|planets|moon|mars|jupiter|translate|translation|horoscope|"
+    r"astrology|zodiac|movie|movies|film|actor|actress|football|soccer|"
+    r"basketball|tennis|sports|score|stock|stocks|bitcoin|crypto"
+    r")\b"
+    r"|(?:\b(?:what\s+is\s+the\s+(?:weather|capital|population|time)"
+    r"|tell\s+me\s+a\s+(?:joke|story|riddle)"
+    r"|write\s+a\s+(?:poem|story|song|haiku)"
+    r"|give\s+me\s+a\s+recipe"
+    r"|who\s+(?:won|is\s+the\s+president)"
+    r"|meaning\s+of\s+life)\b)",
+    re.IGNORECASE,
+)
+
+
+def is_connectivity_probe(incident: str) -> bool:
+    """Return True when incident is a simple connectivity test probe."""
+    normalized = " ".join(
+        _PROBE_NORMALIZE_RE.sub(" ", incident.lower()).split()
+    )
+    return normalized in _CONNECTIVITY_PROBES
+
+
+def is_off_topic_incident(incident: str) -> bool:
+    """Return True for obvious non-Kubernetes off-topic queries."""
+    if _INCIDENT_DOMAIN_RE.search(incident):
+        return False
+    return _OFF_TOPIC_RE.search(incident) is not None
 
 
 def _duration_ms(started: float) -> float:
@@ -61,6 +156,16 @@ class ModelSelectionError(UpstreamError):
     """Raised when the provider rejects the configured model ID."""
 
     code = "invalid_model"
+
+
+@dataclass(frozen=True)
+class AnalysisOutcome:
+    """Detailed RCA result with optional zero-token enrichments."""
+
+    workflow: Workflow
+    report: str | RCAReport
+    topology: TopologyDiagram | None = None
+    evidence_rows: list[EvidenceRow] | None = None
 
 
 def _default_k8s_factory(
@@ -284,6 +389,23 @@ class RCAnnonService:
         time_window: TimeWindow | dict[str, Any] | None = None,
     ) -> tuple[Workflow, str | RCAReport]:
         """Collect evidence and run the selected RCA workflow."""
+        outcome = await self.analyze_detailed(
+            namespace=namespace,
+            incident=incident,
+            workflow=workflow,
+            time_window=time_window,
+        )
+        return outcome.workflow, outcome.report
+
+    async def analyze_detailed(
+        self,
+        *,
+        namespace: str,
+        incident: str,
+        workflow: Workflow | str | None = None,
+        time_window: TimeWindow | dict[str, Any] | None = None,
+    ) -> AnalysisOutcome:
+        """Collect evidence, run RCA, and attach zero-token metadata."""
         self._require_kubeconfig()
         self._authorize_namespace(namespace)
         selected = (
@@ -303,6 +425,26 @@ class RCAnnonService:
             raise InvalidInputError(
                 "Invalid incident or time window."
             ) from None
+        if is_connectivity_probe(incident):
+            logger.info(
+                "RCA analysis short-circuited namespace=%s workflow=%s "
+                "reason=connectivity_probe",
+                namespace,
+                selected.value,
+            )
+            return AnalysisOutcome(
+                workflow=selected, report=CONNECTIVITY_PROBE_RESPONSE
+            )
+        if is_off_topic_incident(incident):
+            logger.info(
+                "RCA analysis short-circuited namespace=%s workflow=%s "
+                "reason=off_topic",
+                namespace,
+                selected.value,
+            )
+            return AnalysisOutcome(
+                workflow=selected, report=OFF_TOPIC_RESPONSE
+            )
         analysis_service = self._get_analysis_service()
         snapshot = await self.collect_evidence(namespace)
         try:
@@ -361,7 +503,19 @@ class RCAnnonService:
                 _duration_ms(started),
             )
             raise
-        return selected, result
+
+        topology: TopologyDiagram | None = None
+        evidence_rows: list[EvidenceRow] | None = None
+        if selected != Workflow.BASE and isinstance(result, RCAReport):
+            topology = build_topology(context, result)
+            evidence_rows = build_evidence_rows(context, result)
+
+        return AnalysisOutcome(
+            workflow=selected,
+            report=result,
+            topology=topology,
+            evidence_rows=evidence_rows,
+        )
 
     @staticmethod
     def _parse_workflow(workflow: Workflow | str) -> Workflow:

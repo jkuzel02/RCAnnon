@@ -110,6 +110,9 @@
     "report-diagram-section"
   );
   const fieldDiagram = document.getElementById("field-diagram");
+  const fieldSupportingEvidenceTable = document.getElementById(
+    "field-supporting-evidence-table"
+  );
   const fieldSupportingEvidence = document.getElementById(
     "field-supporting-evidence"
   );
@@ -190,7 +193,7 @@
     503: {
       code: "configuration_error",
       cause: "Server configuration is missing or invalid.",
-      nextStep: "Update the required settings. " + COMPOSE_RELOAD_STEP,
+      nextStep: "",
     },
   });
 
@@ -346,6 +349,17 @@
         }
       }
 
+      // Safe line break: <br>, <br/>, <br /> (all other HTML stays literal)
+      if (ch === "<") {
+        const brMatch = /^<br\s*\/?>/i.exec(source.slice(index));
+        if (brMatch) {
+          flushPlain();
+          fragment.appendChild(document.createElement("br"));
+          index += brMatch[0].length;
+          continue;
+        }
+      }
+
       // Safe link: [label](url)
       if (allowLinks && ch === "[") {
         const closeBracket = source.indexOf("]", index + 1);
@@ -427,7 +441,80 @@
     return fragment;
   }
 
-  function isMarkdownBlockStarter(line) {
+  function splitTableRow(line) {
+    const trimmed = String(line ?? "").trim();
+    if (!trimmed || trimmed.indexOf("|") === -1) {
+      return null;
+    }
+    let body = trimmed;
+    if (body.startsWith("|")) {
+      body = body.slice(1);
+    }
+    if (body.endsWith("|") && !body.endsWith("\\|")) {
+      body = body.slice(0, -1);
+    }
+    const cells = [];
+    let current = "";
+    let inCode = false;
+    for (let idx = 0; idx < body.length; idx += 1) {
+      const ch = body[idx];
+      if (ch === "\\" && body[idx + 1] === "|") {
+        current += "|";
+        idx += 1;
+        continue;
+      }
+      if (ch === "`") {
+        inCode = !inCode;
+        current += ch;
+        continue;
+      }
+      if (ch === "|" && !inCode) {
+        cells.push(current.trim());
+        current = "";
+        continue;
+      }
+      current += ch;
+    }
+    cells.push(current.trim());
+    return cells;
+  }
+
+  function parseTableAlignments(line, expectedCount) {
+    const cells = splitTableRow(line);
+    if (!cells || cells.length !== expectedCount) {
+      return null;
+    }
+    const alignments = [];
+    for (let idx = 0; idx < cells.length; idx += 1) {
+      const cell = cells[idx];
+      if (!/^:?-{1,}:?$/.test(cell)) {
+        return null;
+      }
+      if (cell.startsWith(":") && cell.endsWith(":")) {
+        alignments.push("center");
+      } else if (cell.endsWith(":")) {
+        alignments.push("right");
+      } else if (cell.startsWith(":")) {
+        alignments.push("left");
+      } else {
+        alignments.push("");
+      }
+    }
+    return alignments;
+  }
+
+  function isTableStart(line, nextLine) {
+    if (typeof nextLine !== "string") {
+      return false;
+    }
+    const headers = splitTableRow(line);
+    if (!headers || headers.length === 0) {
+      return false;
+    }
+    return parseTableAlignments(nextLine, headers.length) !== null;
+  }
+
+  function isMarkdownBlockStarter(line, nextLine) {
     return (
       /^\s*```/.test(line)
       || /^#{1,6}\s+/.test(line)
@@ -435,6 +522,7 @@
       || /^\s*>\s?/.test(line)
       || /^\s*[-*+]\s+/.test(line)
       || /^\s*\d+\.\s+/.test(line)
+      || isTableStart(line, nextLine)
     );
   }
 
@@ -537,12 +625,73 @@
         continue;
       }
 
+      // GFM pipe table
+      if (isTableStart(line, lines[i + 1])) {
+        const headers = splitTableRow(line);
+        const alignments = parseTableAlignments(lines[i + 1], headers.length);
+        i += 2;
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "report-table-wrap";
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        const headRow = document.createElement("tr");
+
+        headers.forEach((cellText, colIdx) => {
+          const th = document.createElement("th");
+          if (alignments[colIdx] === "center") {
+            th.className = "report-table-align-center";
+          } else if (alignments[colIdx] === "right") {
+            th.className = "report-table-align-right";
+          }
+          th.appendChild(renderInlineMarkdown(cellText));
+          headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        while (
+          i < lines.length
+          && lines[i].trim()
+          && lines[i].indexOf("|") !== -1
+          && !/^\s*```/.test(lines[i])
+          && !/^#{1,6}\s+/.test(lines[i])
+          && !/^\s*>\s?/.test(lines[i])
+        ) {
+          const rowCells = splitTableRow(lines[i]);
+          if (!rowCells) {
+            break;
+          }
+          const tr = document.createElement("tr");
+          for (let colIdx = 0; colIdx < headers.length; colIdx += 1) {
+            const td = document.createElement("td");
+            if (alignments[colIdx] === "center") {
+              td.className = "report-table-align-center";
+            } else if (alignments[colIdx] === "right") {
+              td.className = "report-table-align-right";
+            }
+            td.appendChild(renderInlineMarkdown(rowCells[colIdx] ?? ""));
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+          i += 1;
+        }
+
+        if (tbody.childNodes.length > 0) {
+          table.appendChild(tbody);
+        }
+        wrapper.appendChild(table);
+        fragment.appendChild(wrapper);
+        continue;
+      }
+
       // Paragraph
       const paraLines = [];
       while (
         i < lines.length
         && lines[i].trim()
-        && !isMarkdownBlockStarter(lines[i])
+        && !isMarkdownBlockStarter(lines[i], lines[i + 1])
       ) {
         paraLines.push(lines[i]);
         i += 1;
@@ -562,6 +711,40 @@
     return fragment;
   }
 
+  const K8S_KIND_ICONS = Object.freeze({
+    pod: "pod",
+    deployment: "deploy",
+    replicaset: "rs",
+    service: "svc",
+    ingress: "ing",
+    networkpolicy: "netpol",
+    configmap: "cm",
+    secret: "secret",
+    persistentvolumeclaim: "pvc",
+    serviceaccount: "sa",
+    role: "role",
+    rolebinding: "rb",
+    clusterrole: "role",
+    clusterrolebinding: "rb",
+    node: "node",
+    namespace: "ns",
+  });
+
+  function resolveK8sIconHref(kind) {
+    const key = String(kind ?? "").trim().toLowerCase();
+    const stem = Object.prototype.hasOwnProperty.call(K8S_KIND_ICONS, key)
+      ? K8S_KIND_ICONS[key]
+      : "k8s";
+    return "/ui/icons/" + stem + ".svg";
+  }
+
+  function normalizeTopologyStatus(status) {
+    if (status === "fault" || status === "warning" || status === "healthy") {
+      return status;
+    }
+    return "healthy";
+  }
+
   function createSvgElement(tagName, attributes) {
     const el = document.createElementNS(SVG_NS, tagName);
     if (attributes) {
@@ -570,16 +753,6 @@
       });
     }
     return el;
-  }
-
-  function parseCausalChainSteps(causalChain) {
-    if (typeof causalChain !== "string") {
-      return [];
-    }
-    return causalChain
-      .split(/\s*(?:->|→)\s*/)
-      .map((step) => step.trim())
-      .filter((step) => step.length > 0);
   }
 
   function wrapDiagramText(text, maxChars, maxLines) {
@@ -654,63 +827,104 @@
     return lines;
   }
 
-  function buildCausalDiagramNodes(report) {
-    const steps = parseCausalChainSteps(report.causal_chain);
-    const causeText = String(report.cause || "").trim();
-    const remediationText = String(report.remediation || "").trim();
-    const nodes = [];
+  function computeTopologyColumns(nodes, edges) {
+    const colById = new Map();
+    const order = [];
+    nodes.forEach((node) => {
+      colById.set(node.id, 0);
+      order.push(node.id);
+    });
 
-    if (steps.length >= 2) {
-      steps.forEach((stepText, idx) => {
-        if (idx === 0) {
-          nodes.push({
-            badge: "Root Cause",
-            text: stepText,
-            variant: "cause",
-          });
-        } else if (idx === steps.length - 1) {
-          nodes.push({
-            badge: "Impact",
-            text: stepText,
-            variant: "impact",
-          });
-        } else {
-          nodes.push({
-            badge: "Step " + (idx + 1),
-            text: stepText,
-            variant: "step",
-          });
+    if (edges.length === 0) {
+      const maxPerRow = 4;
+      nodes.forEach((node, idx) => {
+        colById.set(node.id, idx % maxPerRow);
+      });
+      return colById;
+    }
+
+    const maxRank = Math.max(0, nodes.length - 1);
+    for (let pass = 0; pass < nodes.length; pass += 1) {
+      let changed = false;
+      edges.forEach((edge) => {
+        const srcCol = colById.get(edge.source);
+        const dstCol = colById.get(edge.target);
+        if (
+          typeof srcCol === "number"
+          && typeof dstCol === "number"
+          && dstCol < srcCol + 1
+          && srcCol + 1 <= maxRank
+        ) {
+          colById.set(edge.target, srcCol + 1);
+          changed = true;
         }
       });
-      if (remediationText) {
-        nodes.push({
-          badge: "Remediation",
-          text: remediationText,
-          variant: "remediation",
-        });
-      }
-    } else {
-      const rootText = causeText || steps[0] || "";
-      if (rootText) {
-        nodes.push({
-          badge: "Root Cause",
-          text: rootText,
-          variant: "cause",
-        });
-      }
-      if (remediationText) {
-        nodes.push({
-          badge: "Remediation",
-          text: remediationText,
-          variant: "remediation",
-        });
+      if (!changed) {
+        break;
       }
     }
 
-    return nodes;
+    return colById;
   }
 
-  function clearCausalDiagram() {
+  function appendStatusBadge(group, cx, cy, status) {
+    if (status !== "fault" && status !== "warning") {
+      return;
+    }
+    const badgeGroup = createSvgElement("g", {
+      class: "topology-status-badge topology-status-" + status,
+    });
+    const circle = createSvgElement("circle", {
+      class: "topology-status-circle",
+      cx,
+      cy,
+      r: 10,
+    });
+    badgeGroup.appendChild(circle);
+
+    if (status === "fault") {
+      badgeGroup.appendChild(
+        createSvgElement("line", {
+          class: "topology-status-glyph",
+          x1: cx - 3.5,
+          y1: cy - 3.5,
+          x2: cx + 3.5,
+          y2: cy + 3.5,
+        })
+      );
+      badgeGroup.appendChild(
+        createSvgElement("line", {
+          class: "topology-status-glyph",
+          x1: cx + 3.5,
+          y1: cy - 3.5,
+          x2: cx - 3.5,
+          y2: cy + 3.5,
+        })
+      );
+    } else {
+      badgeGroup.appendChild(
+        createSvgElement("line", {
+          class: "topology-status-glyph",
+          x1: cx,
+          y1: cy - 4.5,
+          x2: cx,
+          y2: cy + 1,
+        })
+      );
+      badgeGroup.appendChild(
+        createSvgElement("circle", {
+          class: "topology-status-dot",
+          cx,
+          cy: cy + 4.2,
+          r: 1.25,
+        })
+      );
+    }
+
+    group.appendChild(badgeGroup);
+  }
+
+  function clearTopologyDiagram() {
     if (fieldDiagram) {
       fieldDiagram.replaceChildren();
     }
@@ -719,138 +933,412 @@
     }
   }
 
-  function renderCausalDiagram(report) {
+  function renderTopologyDiagram(topology) {
     if (!fieldDiagram || !reportDiagramSection) {
       return;
     }
-
-    const nodes = buildCausalDiagramNodes(report);
-    if (nodes.length === 0) {
-      clearCausalDiagram();
+    if (
+      !topology
+      || typeof topology !== "object"
+      || !Array.isArray(topology.nodes)
+      || topology.nodes.length === 0
+    ) {
+      clearTopologyDiagram();
       return;
     }
 
-    const svgWidth = 680;
-    const padX = 24;
-    const padY = 18;
-    const nodeWidth = svgWidth - padX * 2;
-    const nodePadX = 18;
-    const badgeOffsetY = 22;
-    const textStartY = 44;
-    const lineHeight = 20;
-    const nodePadBottom = 16;
-    const arrowGap = 30;
-    const maxChars = 68;
-    const maxLines = 3;
-
-    const layoutNodes = nodes.map((node) => {
-      const lines = wrapDiagramText(node.text, maxChars, maxLines);
-      const safeLines = lines.length > 0 ? lines : [node.text];
-      const height =
-        textStartY + (safeLines.length - 1) * lineHeight + nodePadBottom;
-      return {
-        ...node,
-        lines: safeLines,
-        height,
+    const validNodes = [];
+    const nodeMap = new Map();
+    topology.nodes.forEach((rawNode) => {
+      if (!rawNode || typeof rawNode !== "object") {
+        return;
+      }
+      const id = String(rawNode.id ?? "").trim();
+      const name = String(rawNode.name ?? "").trim();
+      if (!id || !name || nodeMap.has(id)) {
+        return;
+      }
+      const node = {
+        id,
+        kind: String(rawNode.kind ?? "").trim(),
+        name,
+        status: normalizeTopologyStatus(rawNode.status),
       };
+      nodeMap.set(id, node);
+      validNodes.push(node);
     });
 
-    const totalNodesHeight = layoutNodes.reduce(
-      (sum, item) => sum + item.height,
-      0
+    if (validNodes.length === 0) {
+      clearTopologyDiagram();
+      return;
+    }
+
+    const rawEdges = Array.isArray(topology.edges) ? topology.edges : [];
+    const validEdges = [];
+    rawEdges.forEach((rawEdge) => {
+      if (!rawEdge || typeof rawEdge !== "object") {
+        return;
+      }
+      const source = String(rawEdge.source ?? "").trim();
+      const target = String(rawEdge.target ?? "").trim();
+      if (
+        !source
+        || !target
+        || source === target
+        || !nodeMap.has(source)
+        || !nodeMap.has(target)
+      ) {
+        return;
+      }
+      validEdges.push({
+        source,
+        target,
+        status: normalizeTopologyStatus(rawEdge.status),
+      });
+    });
+
+    const colById = computeTopologyColumns(validNodes, validEdges);
+    const columns = [];
+    validNodes.forEach((node) => {
+      const col = colById.get(node.id) ?? 0;
+      if (!columns[col]) {
+        columns[col] = [];
+      }
+      columns[col].push(node);
+    });
+    const compactedColumns = columns.filter((col) => Array.isArray(col));
+
+    const nodeWidth = 136;
+    const nodeHeight = 96;
+    const colGap = 68;
+    const rowGap = 24;
+    const padX = 24;
+    const padY = 22;
+
+    const maxRows = compactedColumns.reduce(
+      (max, col) => Math.max(max, col.length),
+      1
     );
-    const totalGapsHeight = Math.max(0, layoutNodes.length - 1) * arrowGap;
-    const totalHeight = padY * 2 + totalNodesHeight + totalGapsHeight;
+    const contentHeight =
+      maxRows * nodeHeight + Math.max(0, maxRows - 1) * rowGap;
+    const contentWidth =
+      compactedColumns.length * nodeWidth
+      + Math.max(0, compactedColumns.length - 1) * colGap;
+    const svgWidth = Math.max(320, padX * 2 + contentWidth);
+    const svgHeight = padY * 2 + contentHeight;
 
-    const ariaSummary = nodes
-      .map((node) => node.badge + ": " + node.text)
-      .join(" -> ");
+    const positions = new Map();
+    compactedColumns.forEach((colNodes, colIdx) => {
+      const colHeight =
+        colNodes.length * nodeHeight + Math.max(0, colNodes.length - 1) * rowGap;
+      const startY = padY + (contentHeight - colHeight) / 2;
+      const x = padX + colIdx * (nodeWidth + colGap);
+      colNodes.forEach((node, rowIdx) => {
+        positions.set(node.id, {
+          x,
+          y: startY + rowIdx * (nodeHeight + rowGap),
+          colIdx,
+          node,
+        });
+      });
+    });
 
+    const ariaParts = validNodes.map(
+      (n) => (n.kind ? n.kind + " " : "") + n.name + " (" + n.status + ")"
+    );
     const svg = createSvgElement("svg", {
-      class: "causal-diagram-svg",
-      viewBox: "0 0 " + svgWidth + " " + totalHeight,
+      class: "topology-diagram-svg",
+      viewBox: "0 0 " + svgWidth + " " + svgHeight,
       role: "img",
     });
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "Root cause diagram: " + ariaSummary);
+    svg.setAttribute(
+      "aria-label",
+      "Kubernetes topology diagram: " + ariaParts.join(", ")
+    );
 
-    const centerX = svgWidth / 2;
-    let cursorY = padY;
+    const edgesLayer = createSvgElement("g", { class: "topology-edges" });
+    validEdges.forEach((edge) => {
+      const src = positions.get(edge.source);
+      const dst = positions.get(edge.target);
+      if (!src || !dst) {
+        return;
+      }
 
-    layoutNodes.forEach((node, index) => {
+      const edgeGroup = createSvgElement("g", {
+        class: "topology-edge topology-edge-" + edge.status,
+      });
+
+      let pathD = "";
+      let arrowPoints = "";
+      let midX = 0;
+      let midY = 0;
+
+      if (dst.colIdx > src.colIdx) {
+        const x1 = src.x + nodeWidth;
+        const y1 = src.y + nodeHeight / 2;
+        const x2 = dst.x;
+        const y2 = dst.y + nodeHeight / 2;
+        const tipX = x2 - 2;
+        const baseX = tipX - 8;
+        const dx = Math.max(24, (baseX - x1) * 0.5);
+        pathD =
+          "M " + x1 + " " + y1
+          + " C " + (x1 + dx) + " " + y1 + ", "
+          + (baseX - dx) + " " + y2 + ", "
+          + baseX + " " + y2;
+        arrowPoints =
+          tipX + "," + y2
+          + " " + baseX + "," + (y2 - 5)
+          + " " + baseX + "," + (y2 + 5);
+        midX = (x1 + baseX) / 2;
+        midY = (y1 + y2) / 2;
+      } else if (dst.colIdx < src.colIdx) {
+        const x1 = src.x;
+        const y1 = src.y + nodeHeight / 2;
+        const x2 = dst.x + nodeWidth;
+        const y2 = dst.y + nodeHeight / 2;
+        const tipX = x2 + 2;
+        const baseX = tipX + 8;
+        const dx = Math.max(24, (x1 - baseX) * 0.5);
+        pathD =
+          "M " + x1 + " " + y1
+          + " C " + (x1 - dx) + " " + y1 + ", "
+          + (baseX + dx) + " " + y2 + ", "
+          + baseX + " " + y2;
+        arrowPoints =
+          tipX + "," + y2
+          + " " + baseX + "," + (y2 - 5)
+          + " " + baseX + "," + (y2 + 5);
+        midX = (x1 + baseX) / 2;
+        midY = (y1 + y2) / 2;
+      } else {
+        const downward = dst.y >= src.y;
+        const x1 = src.x + nodeWidth / 2;
+        const y1 = downward ? src.y + nodeHeight : src.y;
+        const y2 = downward ? dst.y : dst.y + nodeHeight;
+        const tipY = downward ? y2 - 2 : y2 + 2;
+        const baseY = downward ? tipY - 8 : tipY + 8;
+        pathD = "M " + x1 + " " + y1 + " L " + x1 + " " + baseY;
+        arrowPoints =
+          x1 + "," + tipY
+          + " " + (x1 - 5) + "," + baseY
+          + " " + (x1 + 5) + "," + baseY;
+        midX = x1;
+        midY = (y1 + baseY) / 2;
+      }
+
+      edgeGroup.appendChild(
+        createSvgElement("path", {
+          class: "topology-edge-path",
+          d: pathD,
+        })
+      );
+      edgeGroup.appendChild(
+        createSvgElement("polygon", {
+          class: "topology-edge-arrow",
+          points: arrowPoints,
+        })
+      );
+
+      if (edge.status === "fault") {
+        appendStatusBadge(edgeGroup, midX, midY, "fault");
+      }
+
+      edgesLayer.appendChild(edgeGroup);
+    });
+    svg.appendChild(edgesLayer);
+
+    const nodesLayer = createSvgElement("g", { class: "topology-nodes" });
+    validNodes.forEach((node) => {
+      const pos = positions.get(node.id);
+      if (!pos) {
+        return;
+      }
       const group = createSvgElement("g", {
-        class: "diagram-node diagram-node-" + node.variant,
+        class: "topology-node topology-node-" + node.status,
       });
 
-      const rect = createSvgElement("rect", {
-        class: "diagram-node-rect",
-        x: padX,
-        y: cursorY,
-        width: nodeWidth,
-        height: node.height,
-        rx: 8,
-        ry: 8,
-      });
-      group.appendChild(rect);
+      const titleEl = createSvgElement("title");
+      titleEl.textContent = (node.kind ? node.kind + "/" : "") + node.name;
+      group.appendChild(titleEl);
 
-      const badge = createSvgElement("text", {
-        class: "diagram-node-badge",
-        x: padX + nodePadX,
-        y: cursorY + badgeOffsetY,
-      });
-      badge.textContent = node.badge;
-      group.appendChild(badge);
+      group.appendChild(
+        createSvgElement("rect", {
+          class: "topology-node-rect",
+          x: pos.x,
+          y: pos.y,
+          width: nodeWidth,
+          height: nodeHeight,
+          rx: 10,
+          ry: 10,
+        })
+      );
 
+      const iconSize = 36;
+      group.appendChild(
+        createSvgElement("image", {
+          class: "topology-node-icon",
+          href: resolveK8sIconHref(node.kind),
+          x: pos.x + (nodeWidth - iconSize) / 2,
+          y: pos.y + 12,
+          width: iconSize,
+          height: iconSize,
+          preserveAspectRatio: "xMidYMid meet",
+        })
+      );
+
+      const nameLines = wrapDiagramText(node.name, 16, 2);
+      const safeLines = nameLines.length > 0 ? nameLines : [node.name];
+      const textStartY = safeLines.length === 1 ? pos.y + 72 : pos.y + 66;
       const textEl = createSvgElement("text", {
-        class: "diagram-node-text",
-        x: padX + nodePadX,
-        y: cursorY + textStartY,
+        class: "topology-node-name",
+        x: pos.x + nodeWidth / 2,
+        y: textStartY,
+        "text-anchor": "middle",
       });
-
-      node.lines.forEach((line, lineIndex) => {
+      safeLines.forEach((line, idx) => {
         const tspan = createSvgElement("tspan", {
-          x: padX + nodePadX,
-          dy: lineIndex === 0 ? 0 : lineHeight,
+          x: pos.x + nodeWidth / 2,
+          dy: idx === 0 ? 0 : 15,
         });
         tspan.textContent = line;
         textEl.appendChild(tspan);
       });
       group.appendChild(textEl);
-      svg.appendChild(group);
 
-      const nodeBottomY = cursorY + node.height;
-      if (index < layoutNodes.length - 1) {
-        const lineStartY = nodeBottomY + 2;
-        const arrowTipY = nodeBottomY + arrowGap - 2;
-        const arrowBaseY = arrowTipY - 8;
-
-        const connector = createSvgElement("line", {
-          class: "diagram-connector-line",
-          x1: centerX,
-          y1: lineStartY,
-          x2: centerX,
-          y2: arrowBaseY,
-        });
-        svg.appendChild(connector);
-
-        const arrow = createSvgElement("polygon", {
-          class: "diagram-connector-arrow",
-          points:
-            centerX + "," + arrowTipY
-            + " " + (centerX - 6) + "," + arrowBaseY
-            + " " + (centerX + 6) + "," + arrowBaseY,
-        });
-        svg.appendChild(arrow);
-      }
-
-      cursorY = nodeBottomY + arrowGap;
+      appendStatusBadge(group, pos.x + nodeWidth - 4, pos.y + 4, node.status);
+      nodesLayer.appendChild(group);
     });
+    svg.appendChild(nodesLayer);
 
     fieldDiagram.replaceChildren(svg);
     reportDiagramSection.hidden = false;
   }
 
-  function renderStructuredReport(report, workflow) {
+  const EVIDENCE_EXCERPT_PREVIEW_LIMIT = 120;
+
+  function createEvidenceExcerptCell(rawExcerpt) {
+    const td = document.createElement("td");
+    td.className = "evidence-excerpt-cell";
+
+    const fullText = String(rawExcerpt ?? "");
+    const firstNewline = fullText.indexOf("\n");
+    const needsTruncate = (
+      fullText.length > EVIDENCE_EXCERPT_PREVIEW_LIMIT
+      || firstNewline !== -1
+    );
+
+    const textSpan = document.createElement("span");
+    textSpan.className = "evidence-excerpt-text";
+
+    if (!needsTruncate) {
+      textSpan.textContent = fullText;
+      td.appendChild(textSpan);
+      return td;
+    }
+
+    let preview = firstNewline !== -1
+      ? fullText.slice(0, firstNewline)
+      : fullText;
+    if (preview.length > EVIDENCE_EXCERPT_PREVIEW_LIMIT) {
+      preview = preview.slice(0, EVIDENCE_EXCERPT_PREVIEW_LIMIT).trimEnd();
+    }
+    preview += "…";
+
+    let expanded = false;
+    textSpan.textContent = preview;
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "evidence-expand-btn";
+    toggleBtn.textContent = "Show more";
+    toggleBtn.setAttribute("aria-expanded", "false");
+    toggleBtn.addEventListener("click", () => {
+      expanded = !expanded;
+      textSpan.textContent = expanded ? fullText : preview;
+      toggleBtn.textContent = expanded ? "Show less" : "Show more";
+      toggleBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+    });
+
+    td.appendChild(textSpan);
+    td.appendChild(toggleBtn);
+    return td;
+  }
+
+  function renderSupportingEvidence(evidenceRows, fallbackItems) {
+    const validRows = Array.isArray(evidenceRows)
+      ? evidenceRows.filter(
+        (row) => row && typeof row === "object"
+          && (
+            typeof row.type === "string"
+            || typeof row.resource === "string"
+            || typeof row.excerpt === "string"
+          )
+      )
+      : [];
+
+    if (fieldSupportingEvidenceTable && validRows.length > 0) {
+      const table = document.createElement("table");
+      table.className = "evidence-table";
+
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      ["Type", "Resource", "Excerpt"].forEach((label) => {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = label;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      validRows.forEach((row) => {
+        const tr = document.createElement("tr");
+
+        const typeTd = document.createElement("td");
+        typeTd.className = "evidence-type-cell";
+        const badge = document.createElement("span");
+        badge.className = "evidence-type-badge";
+        badge.textContent = String(row.type ?? "");
+        typeTd.appendChild(badge);
+        tr.appendChild(typeTd);
+
+        const resourceTd = document.createElement("td");
+        resourceTd.className = "evidence-resource-cell";
+        const resourceCode = document.createElement("code");
+        resourceCode.textContent = String(row.resource ?? "");
+        resourceTd.appendChild(resourceCode);
+        tr.appendChild(resourceTd);
+
+        tr.appendChild(createEvidenceExcerptCell(row.excerpt));
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+      fieldSupportingEvidenceTable.replaceChildren(table);
+      fieldSupportingEvidenceTable.hidden = false;
+      fieldSupportingEvidence.replaceChildren();
+      fieldSupportingEvidence.hidden = true;
+      return;
+    }
+
+    if (fieldSupportingEvidenceTable) {
+      fieldSupportingEvidenceTable.replaceChildren();
+      fieldSupportingEvidenceTable.hidden = true;
+    }
+
+    const evidenceItems = fallbackItems.map((entry) => {
+      const li = document.createElement("li");
+      li.appendChild(renderInlineMarkdown(String(entry)));
+      return li;
+    });
+    fieldSupportingEvidence.replaceChildren(...evidenceItems);
+    fieldSupportingEvidence.hidden = false;
+  }
+
+  function renderStructuredReport(report, workflow, topology, evidenceRows) {
     if (
       !report
       || typeof report !== "object"
@@ -860,7 +1348,11 @@
       || typeof report.remediation !== "string"
       || typeof report.recovery_check !== "string"
     ) {
-      clearCausalDiagram();
+      clearTopologyDiagram();
+      if (fieldSupportingEvidenceTable) {
+        fieldSupportingEvidenceTable.replaceChildren();
+        fieldSupportingEvidenceTable.hidden = true;
+      }
       showError("Server returned an unexpected structured report format.");
       return false;
     }
@@ -876,17 +1368,12 @@
       renderInlineMarkdown(report.recovery_check)
     );
 
-    const evidenceItems = report.supporting_evidence.map((entry) => {
-      const li = document.createElement("li");
-      li.appendChild(renderInlineMarkdown(String(entry)));
-      return li;
-    });
-    fieldSupportingEvidence.replaceChildren(...evidenceItems);
+    renderSupportingEvidence(evidenceRows, report.supporting_evidence);
 
     if (workflow === "optimal" || workflow === "mas") {
-      renderCausalDiagram(report);
+      renderTopologyDiagram(topology);
     } else {
-      clearCausalDiagram();
+      clearTopologyDiagram();
     }
 
     baselineReport.hidden = true;
@@ -901,13 +1388,22 @@
     }
 
     if (typeof data.report === "string") {
-      clearCausalDiagram();
+      clearTopologyDiagram();
+      if (fieldSupportingEvidenceTable) {
+        fieldSupportingEvidenceTable.replaceChildren();
+        fieldSupportingEvidenceTable.hidden = true;
+      }
       reportHeading.textContent = "Quick Report";
       baselineText.replaceChildren(renderMarkdown(data.report));
       structuredReport.hidden = true;
       baselineReport.hidden = false;
     } else {
-      const ok = renderStructuredReport(data.report, data.workflow);
+      const ok = renderStructuredReport(
+        data.report,
+        data.workflow,
+        data.topology,
+        data.evidence_rows
+      );
       if (!ok) {
         return;
       }

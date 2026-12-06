@@ -4,8 +4,30 @@ from collections.abc import Sequence
 from functools import lru_cache
 import html
 from importlib.resources import files
+import re
 
 from rcannon.contracts import Workflow
+
+K8S_KIND_ICON_MAP: dict[str, str] = {
+    "Pod": "pod",
+    "Deployment": "deploy",
+    "ReplicaSet": "rs",
+    "Service": "svc",
+    "Ingress": "ing",
+    "NetworkPolicy": "netpol",
+    "ConfigMap": "cm",
+    "Secret": "secret",
+    "PersistentVolumeClaim": "pvc",
+    "ServiceAccount": "sa",
+    "Role": "role",
+    "RoleBinding": "rb",
+    "ClusterRole": "role",
+    "ClusterRoleBinding": "rb",
+    "Node": "node",
+    "Namespace": "ns",
+}
+
+_ICON_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
 _WORKFLOW_LABELS = {
@@ -25,6 +47,25 @@ _WORKFLOW_SHORT_LABELS = {
 def load_ui_asset(filename: str) -> str:
     """Read a UTF-8 static asset from the rcannon.ui package."""
     return files("rcannon.ui").joinpath(filename).read_text(encoding="utf-8")
+
+
+@lru_cache(maxsize=32)
+def _read_ui_icon(stem: str) -> bytes | None:
+    """Read a validated SVG icon from rcannon.ui.icons."""
+    icon_file = files("rcannon.ui").joinpath("icons", f"{stem}.svg")
+    if not icon_file.is_file():
+        return None
+    return icon_file.read_bytes()
+
+
+def load_ui_icon(name: str) -> bytes | None:
+    """Load a bundled SVG icon by stem or filename safely."""
+    if not isinstance(name, str) or not name:
+        return None
+    stem = name[:-4] if name.endswith(".svg") else name
+    if not _ICON_NAME_RE.fullmatch(stem):
+        return None
+    return _read_ui_icon(stem)
 
 
 def render_ui_page(

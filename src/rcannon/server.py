@@ -19,7 +19,14 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from starlette.routing import Route
 
 from rcannon.config import Settings
-from rcannon.contracts import NonBlankText, RCAReport, TimeWindow, Workflow
+from rcannon.contracts import (
+    EvidenceRow,
+    NonBlankText,
+    RCAReport,
+    TimeWindow,
+    TopologyDiagram,
+    Workflow,
+)
 from rcannon.logging_config import RCANNON_LOG_FORMAT, UTCFormatter
 from rcannon.service import (
     ConfigurationError,
@@ -29,6 +36,7 @@ from rcannon.service import (
     RCAnnonService,
     UpstreamError,
 )
+import rcannon.ui as rcannon_ui
 from rcannon.ui import load_ui_asset, render_ui_page
 
 
@@ -162,6 +170,8 @@ class DefaultWorkflowRequest(BaseModel):
 class AnalyzeResponse(BaseModel):
     workflow: Workflow
     report: str | RCAReport
+    topology: TopologyDiagram | None = None
+    evidence_rows: list[EvidenceRow] | None = None
 
 
 class UIAnalyzeRequest(BaseModel):
@@ -982,6 +992,27 @@ def create_app(
             headers=_UI_COMMON_HEADERS,
         )
 
+    @app.get("/ui/icons/{icon_name}", include_in_schema=False)
+    async def ui_icon(request: Request, icon_name: str) -> Response:
+        started = time.perf_counter()
+        request.state.ui_started = started
+        require_ui_access(
+            request, require_same_origin=False, started=started
+        )
+        loader = getattr(rcannon_ui, "load_ui_icon", None)
+        svg_bytes = loader(icon_name) if callable(loader) else None
+        if svg_bytes is None:
+            return JSONResponse(
+                status_code=404,
+                content={"detail": "Icon not found."},
+                headers=_UI_JSON_HEADERS,
+            )
+        return Response(
+            content=svg_bytes,
+            media_type="image/svg+xml",
+            headers=_UI_COMMON_HEADERS,
+        )
+
     @app.post("/ui/analyze", include_in_schema=False)
     async def ui_analyze(request: Request) -> JSONResponse:
         started = time.perf_counter()
@@ -1222,7 +1253,7 @@ def create_app(
         )
         logger.info("REST analyze started workflow=%s", requested_workflow)
         started = time.perf_counter()
-        selected, report = await shared_service.analyze(
+        outcome = await shared_service.analyze_detailed(
             namespace=body.namespace,
             incident=body.incident,
             workflow=body.workflow,
@@ -1230,10 +1261,15 @@ def create_app(
         )
         logger.info(
             "REST analyze completed workflow=%s duration_ms=%.1f",
-            selected.value,
+            outcome.workflow.value,
             _duration_ms(started),
         )
-        return AnalyzeResponse(workflow=selected, report=report)
+        return AnalyzeResponse(
+            workflow=outcome.workflow,
+            report=outcome.report,
+            topology=outcome.topology,
+            evidence_rows=outcome.evidence_rows,
+        )
 
     if mcp_app is not None:
         app.router.routes.append(

@@ -33,6 +33,7 @@ Empty arrays (`[]`), `null`, and omitted optional evidence sources indicate miss
 - ALWAYS use the supported evidence for your estimation of the root cause of an incident.
 - NEVER expose secret values, including values quoted in specialist reports.
 - NEVER at any chance invent the root cause if an incident.
+- If `context.incident` is unrelated to Kubernetes or workload troubleshooting, do not diagnose unrelated cluster pods; state that RCAnnon only performs Kubernetes root cause analysis.
 - Output ONLY a single valid raw JSON object (no markdown code fences, no extra text).
 
 ## Few-shot Example
