@@ -562,7 +562,6 @@ def run_default_smoke(
     """Smoke default Compose service (UI, REST, kubeconfig, MCP)."""
     compose_files = [
         REPO_ROOT / "compose.yaml",
-        REPO_ROOT / "compose.build.yaml",
     ]
     env = _base_compose_env(kubeconfig=None)
     secrets = (DEFAULT_TOKEN, DEFAULT_OPENAI_KEY)
@@ -632,7 +631,6 @@ def run_mock_all_modes_smoke(
         )
         compose_files = [
             REPO_ROOT / "compose.yaml",
-            REPO_ROOT / "compose.build.yaml",
             overlay,
         ]
         env = _base_compose_env(
@@ -741,8 +739,7 @@ def run_local_mcp_smoke(*, skip_ui: bool = False) -> None:
         kubeconfig.chmod(0o644)
         compose_files = [
             REPO_ROOT / "compose.yaml",
-            REPO_ROOT / "compose.build.yaml",
-            REPO_ROOT / "compose.local-mcp.yaml",
+            REPO_ROOT / "examples/local-mcp/compose.yaml",
         ]
         env = _base_compose_env(kubeconfig=kubeconfig)
         secrets = (DEFAULT_TOKEN, DEFAULT_OPENAI_KEY)
