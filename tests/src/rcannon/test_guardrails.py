@@ -155,3 +155,84 @@ def test_real_incident_containing_word_test_is_not_short_circuited() -> None:
     assert body["report"]["cause"] == "Missing ConfigMap key"
     assert len(spy_analysis.calls) == 1
     assert collector_calls == ["demo"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "What is the current weather in Brno?",
+        "Tell me a joke",
+        "Give me a recipe for pancakes",
+        "What is the capital of France?",
+        "Write a poem about autumn",
+    ],
+)
+@pytest.mark.parametrize("workflow", ["base", "optimal", "mas"])
+def test_off_topic_query_returns_polite_refusal(
+    query: str, workflow: str
+) -> None:
+    spy_analysis = _SpyAnalysisService()
+    collector_calls: list[str] = []
+    service = RCAnnonService(
+        _settings(),
+        analysis_service=spy_analysis,
+        collector=_spy_collector(collector_calls),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    app = create_app(_settings(), service=service)
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/analyze",
+            headers={"Authorization": "Bearer test-secret-token"},
+            json={
+                "namespace": "demo",
+                "incident": query,
+                "workflow": workflow,
+            },
+        )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["workflow"] == workflow
+    assert isinstance(body["report"], str)
+    assert "Kubernetes root cause analysis" in body["report"]
+    assert spy_analysis.calls == []
+    assert collector_calls == []
+
+
+@pytest.mark.parametrize(
+    "incident",
+    [
+        "app is slow",
+        "503 errors",
+        "pods crashing",
+        "startup failed",
+        "weather-api pod returning 503",
+    ],
+)
+def test_real_kubernetes_symptoms_pass_off_topic_guardrail(
+    incident: str,
+) -> None:
+    spy_analysis = _SpyAnalysisService()
+    collector_calls: list[str] = []
+    service = RCAnnonService(
+        _settings(),
+        analysis_service=spy_analysis,
+        collector=_spy_collector(collector_calls),
+        k8s_client_factory=_fake_k8s_factory(),
+    )
+    app = create_app(_settings(), service=service)
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/analyze",
+            headers={"Authorization": "Bearer test-secret-token"},
+            json={
+                "namespace": "demo",
+                "incident": incident,
+                "workflow": "optimal",
+            },
+        )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["report"]["cause"] == "Missing ConfigMap key"
+    assert len(spy_analysis.calls) == 1
+    assert collector_calls == ["demo"]
