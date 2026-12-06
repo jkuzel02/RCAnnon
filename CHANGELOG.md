@@ -4,6 +4,26 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.12.0](https://github.com/jkuzel02/RCAnnon/compare/0.11.0...0.12.0) (2026-12-06)
+
+
+### Features
+
+* **evidence:** build zero-token supporting evidence table ([8727fa3](https://github.com/jkuzel02/RCAnnon/commit/8727fa37156dd342630c0839e80ecaad54fe2a54)), closes [#193](https://github.com/jkuzel02/RCAnnon/issues/193)
+* **service:** reject off-topic non-Kubernetes requests ([ccf0492](https://github.com/jkuzel02/RCAnnon/commit/ccf049229d471fb6ad50887a19a232ceae463c20)), closes [#193](https://github.com/jkuzel02/RCAnnon/issues/193)
+* **service:** short-circuit connectivity test probes ([0a9c010](https://github.com/jkuzel02/RCAnnon/commit/0a9c010b6971f9847518d177210303d0c8c428cc)), closes [#193](https://github.com/jkuzel02/RCAnnon/issues/193)
+* **topology:** build zero-token Kubernetes topology diagram ([0b84a89](https://github.com/jkuzel02/RCAnnon/commit/0b84a89dc0be2769b81a944fd5d720fa5d687c3b)), closes [#193](https://github.com/jkuzel02/RCAnnon/issues/193)
+* **ui:** bundle Kubernetes resource SVG icons ([f33561a](https://github.com/jkuzel02/RCAnnon/commit/f33561a19d612f75eb21a3043761cf1196a610e0)), closes [#193](https://github.com/jkuzel02/RCAnnon/issues/193)
+* **ui:** implement issue [#193](https://github.com/jkuzel02/RCAnnon/issues/193) UI polish, guardrails, K8s topology, and evidence table ([9df20b2](https://github.com/jkuzel02/RCAnnon/commit/9df20b2918d43e70fa2ccf7f490f88c4e4048b0b))
+* **ui:** render 3-column supporting evidence table with expand toggles ([969eb79](https://github.com/jkuzel02/RCAnnon/commit/969eb795469ea6a033b0c950d9c59d133bcb8e6a)), closes [#193](https://github.com/jkuzel02/RCAnnon/issues/193)
+* **ui:** render GFM Markdown pipe tables and safe br tags ([07d75fd](https://github.com/jkuzel02/RCAnnon/commit/07d75fd677f31251332ce2540c6c1fea334fe005)), closes [#193](https://github.com/jkuzel02/RCAnnon/issues/193)
+* **ui:** render visual Kubernetes topology diagram ([8b5b324](https://github.com/jkuzel02/RCAnnon/commit/8b5b3242fe066235fa5fb1203d501b9c6d5fc44a)), closes [#193](https://github.com/jkuzel02/RCAnnon/issues/193)
+
+
+### Bug Fixes
+
+* **ui:** simplify 503 analysis error panel display ([c44801a](https://github.com/jkuzel02/RCAnnon/commit/c44801a8ab47320b4adff00fb7a6f308e668442d)), closes [#193](https://github.com/jkuzel02/RCAnnon/issues/193)
+
 ## [0.11.0](https://github.com/jkuzel02/RCAnnon/compare/0.10.0...0.11.0) (2026-12-06)
 
 
