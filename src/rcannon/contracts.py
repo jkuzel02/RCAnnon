@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from enum import StrEnum
 import re
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AliasChoices,
@@ -91,3 +91,30 @@ class RCAReport(BaseModel):
     supporting_evidence: list[NonBlankText] = Field(min_length=1)
     remediation: NonBlankText
     recovery_check: NonBlankText
+
+
+TopologyStatus = Literal["fault", "warning", "healthy"]
+
+
+class TopologyNode(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    id: NonBlankText
+    kind: NonBlankText
+    name: NonBlankText
+    status: TopologyStatus
+
+
+class TopologyEdge(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    source: NonBlankText
+    target: NonBlankText
+    status: TopologyStatus
+
+
+class TopologyDiagram(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    nodes: list[TopologyNode] = Field(default_factory=list)
+    edges: list[TopologyEdge] = Field(default_factory=list)

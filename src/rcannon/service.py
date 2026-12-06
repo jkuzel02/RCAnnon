@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 import logging
 from pathlib import Path
 import re
@@ -17,6 +18,7 @@ from rcannon.contracts import (
     IncidentContext,
     RCAReport,
     TimeWindow,
+    TopologyDiagram,
     Workflow,
     is_kubernetes_namespace,
 )
@@ -26,6 +28,7 @@ from rcannon.evidence import (
     Record,
     collect_evidence,
 )
+from rcannon.topology import build_topology
 from rcannon.workflows import AnalysisService
 from rcannon.workflows.openai_client import (
     WorkflowError,
@@ -151,6 +154,15 @@ class ModelSelectionError(UpstreamError):
     """Raised when the provider rejects the configured model ID."""
 
     code = "invalid_model"
+
+
+@dataclass(frozen=True)
+class AnalysisOutcome:
+    """Detailed RCA result with optional zero-token enrichments."""
+
+    workflow: Workflow
+    report: str | RCAReport
+    topology: TopologyDiagram | None = None
 
 
 def _default_k8s_factory(
@@ -374,6 +386,23 @@ class RCAnnonService:
         time_window: TimeWindow | dict[str, Any] | None = None,
     ) -> tuple[Workflow, str | RCAReport]:
         """Collect evidence and run the selected RCA workflow."""
+        outcome = await self.analyze_detailed(
+            namespace=namespace,
+            incident=incident,
+            workflow=workflow,
+            time_window=time_window,
+        )
+        return outcome.workflow, outcome.report
+
+    async def analyze_detailed(
+        self,
+        *,
+        namespace: str,
+        incident: str,
+        workflow: Workflow | str | None = None,
+        time_window: TimeWindow | dict[str, Any] | None = None,
+    ) -> AnalysisOutcome:
+        """Collect evidence, run RCA, and attach zero-token metadata."""
         self._require_kubeconfig()
         self._authorize_namespace(namespace)
         selected = (
@@ -400,7 +429,9 @@ class RCAnnonService:
                 namespace,
                 selected.value,
             )
-            return selected, CONNECTIVITY_PROBE_RESPONSE
+            return AnalysisOutcome(
+                workflow=selected, report=CONNECTIVITY_PROBE_RESPONSE
+            )
         if is_off_topic_incident(incident):
             logger.info(
                 "RCA analysis short-circuited namespace=%s workflow=%s "
@@ -408,7 +439,9 @@ class RCAnnonService:
                 namespace,
                 selected.value,
             )
-            return selected, OFF_TOPIC_RESPONSE
+            return AnalysisOutcome(
+                workflow=selected, report=OFF_TOPIC_RESPONSE
+            )
         analysis_service = self._get_analysis_service()
         snapshot = await self.collect_evidence(namespace)
         try:
@@ -467,7 +500,16 @@ class RCAnnonService:
                 _duration_ms(started),
             )
             raise
-        return selected, result
+
+        topology: TopologyDiagram | None = None
+        if selected != Workflow.BASE and isinstance(result, RCAReport):
+            topology = build_topology(context, result)
+
+        return AnalysisOutcome(
+            workflow=selected,
+            report=result,
+            topology=topology,
+        )
 
     @staticmethod
     def _parse_workflow(workflow: Workflow | str) -> Workflow:
