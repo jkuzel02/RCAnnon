@@ -18,14 +18,14 @@ RCAnnon runs read-only Kubernetes root cause analysis from a single Docker Compo
 
 ## Highlights
 
-- **Token-aware workflow modes:**
-  - **Quick** (`base`) — low tokens, formatted Markdown plain-text analysis.
-  - **Balanced** (`optimal`) — medium tokens, schema-validated structured RCA report.
-  - **Deep** (`mas`) — high tokens, parallel Configuration, Networking, Events, and Telemetry specialists synthesized into one validated report.
-- **Visual Kubernetes Topology Diagram (0 extra LLM tokens):** Balanced and Deep reports open with a deterministic SVG diagram using official Kubernetes resource icons and visual health indicators (`fault`, `warning`, `healthy`).
-- **Grounded Supporting Evidence Table (0 extra LLM tokens):** Displays verbatim redacted cluster artifacts (`Pod Status`, `Event`, `Log`, `Manifest`, `Metric`, `Check`) in a scannable 3-column table with expand toggles.
-- **Read-only & privacy-safe by design:** Enforces an explicit namespace allowlist, redacts credentials before sending evidence to models or clients, never reads Secrets or executes commands in pods, and protects REST endpoints with `RCANNON_API_TOKEN`.
-- **Three interfaces, one service:** Stateless dark/light **Browser UI** (`/`), bearer-authenticated **REST API** (`/api`), and opt-in loopback **Local MCP** (`/mcp`) with setup guides for Codex, Claude Code, Antigravity, Mistral Vibe, and OpenCode.
+- **Three analysis modes:**
+  - **Quick** — low tokens, plain-text report.
+  - **Balanced** — medium tokens, structured RCA.
+  - **Deep** — high tokens, multi-agent RCA.
+- **Visual Kubernetes topology** — official K8s icons and health states (0 extra tokens).
+- **Grounded evidence table** — verbatim redacted pod status, events, logs, and manifests (0 extra tokens).
+- **Read-only & private** — namespace allowlist, credential redaction, no Secret reads or pod exec.
+- **Browser UI, REST API & Local MCP** — run from the browser, `curl`, or local coding agents.
 
 ## Documentation
 
