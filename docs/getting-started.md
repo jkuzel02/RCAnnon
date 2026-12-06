@@ -38,10 +38,15 @@ docker compose down
 
 ### Option 2: Kubernetes
 
+> [!NOTE]
+> An official Helm chart and native in-cluster `ServiceAccount` authentication
+> are currently under development (see
+> [#201](https://github.com/jkuzel02/RCAnnon/issues/201)). Until then,
+> Kubernetes deployment requires a manual `Deployment` with a mounted
+> read-only kubeconfig Secret.
+
 Deploy `ghcr.io/jkuzel02/rcannon` as a read-only `Deployment` inside your
-cluster (an official Helm chart and native in-cluster `ServiceAccount` auth
-are tracked in
-[#201](https://github.com/jkuzel02/RCAnnon/issues/201)):
+cluster:
 
 - Scope read-only RBAC to the allowlisted namespaces in
   `RCANNON_ALLOWED_NAMESPACES` (see `examples/k8s/rbac/manifest.yaml`; never
