@@ -7,11 +7,8 @@
 [![GHCR Container Image](https://img.shields.io/badge/GHCR-container%20image-2496ED?style=flat-square&logo=docker&logoColor=white)](./docs/container-image.md)
 [![Python and uv](https://img.shields.io/badge/Python-uv-3776AB?style=flat-square&logo=python&logoColor=white)](./pyproject.toml)
 [![LangGraph Workflows](https://img.shields.io/badge/LangGraph-agentic%20workflows-111827?style=flat-square)](./docs/architecture.md)
-[![License Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-16A34A?style=flat-square)](./LICENSE)
 
 </div>
-
----
 
 RCAnnon runs read-only Kubernetes root cause analysis from a single Docker Compose service. Describe an incident and pick an allowlisted namespace through the **Browser UI**, **REST API**, or **Local MCP** — RCAnnon collects redacted cluster evidence and analyzes it with any OpenAI-compatible model.
 
