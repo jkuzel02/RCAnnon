@@ -1874,8 +1874,10 @@ def test_usage_docs_structure_figures_and_coding_agents() -> None:
         assert "api.md" not in text
         assert "usage.md" in text
 
-    # README embeds the dark-mode Browser UI demo GIF.
+    # README embeds the logo and dark-mode Browser UI demo GIF.
     readme = (repo_root / "README.md").read_text(encoding="utf-8")
+    assert "docs/figures/rcannon-logo.png" in readme
+    assert (docs_dir / "figures/rcannon-logo.png").is_file()
     assert "docs/figures/browser-ui-demo.gif" in readme
     assert (docs_dir / "figures/browser-ui-demo.gif").is_file()
 

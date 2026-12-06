@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./docs/figures/rcannon-logo.png" alt="RCAnnon logo" width="140" />
+
 # RCAnnon
 
 [![GHCR Container Image](https://img.shields.io/badge/GHCR-container%20image-2496ED?style=flat-square&logo=docker&logoColor=white)](./docs/container-image.md)
