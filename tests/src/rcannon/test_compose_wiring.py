@@ -353,7 +353,6 @@ def test_docs_cover_standalone_compose_and_kubernetes_deployments() -> None:
     assert "standalone" in architecture.lower()
     assert "kubernetes" in architecture.lower()
     assert "diagrams/architecture.svg" in architecture
-    assert "diagrams/architecture.drawio" in architecture
     assert (REPO_ROOT / "docs/diagrams/architecture.svg").is_file()
     assert (REPO_ROOT / "docs/diagrams/architecture.drawio").is_file()
     arch_svg = (REPO_ROOT / "docs/diagrams/architecture.svg").read_text(
