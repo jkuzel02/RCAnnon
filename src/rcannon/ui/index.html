@@ -199,6 +199,15 @@
       </div>
 
       <div id="structured-report" class="structured-report" hidden>
+        <article
+          id="report-diagram-section"
+          class="report-section report-section-diagram"
+          hidden
+        >
+          <h3 class="section-label">Root Cause Diagram</h3>
+          <div id="field-diagram" class="report-diagram-frame"></div>
+        </article>
+
         <article class="report-section report-section-cause">
           <h3 class="section-label">Cause</h3>
           <p id="field-cause" class="report-text report-cause-text"></p>
@@ -207,15 +216,6 @@
         <article class="report-section report-section-chain">
           <h3 class="section-label">Causal Chain</h3>
           <p id="field-causal-chain" class="report-text report-chain-text"></p>
-        </article>
-
-        <article
-          id="report-diagram-section"
-          class="report-section report-section-diagram"
-          hidden
-        >
-          <h3 class="section-label">Root Cause Diagram</h3>
-          <div id="field-diagram" class="report-diagram-frame"></div>
         </article>
 
         <article class="report-section report-section-evidence">

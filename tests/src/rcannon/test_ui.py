@@ -2056,11 +2056,13 @@ def test_ui_root_cause_diagram_assets_and_mode_gating() -> None:
         css = client.get("/ui/styles.css", headers={"Host": LOCAL_HOST}).text
         js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
 
-    # Diagram section lives inside #structured-report, starts hidden,
-    # and preserves all five existing structured report sections.
+    # Diagram section lives at the very top of #structured-report,
+    # directly above .report-section-cause, starts hidden, and preserves
+    # all five structured report sections.
     structured_pos = html.index('id="structured-report"')
     diagram_pos = html.index('id="report-diagram-section"')
-    assert structured_pos < diagram_pos
+    cause_pos = html.index("report-section-cause")
+    assert structured_pos < diagram_pos < cause_pos
     assert "report-section-diagram" in html
     assert 'id="field-diagram"' in html
     for section_class in (
@@ -2072,31 +2074,42 @@ def test_ui_root_cause_diagram_assets_and_mode_gating() -> None:
     ):
         assert section_class in html
 
-    # JS builds SVG via createElementNS + textContent only (no
-    # innerHTML or external diagram libraries), parses causal_chain
-    # arrows, wraps into <tspan>, sets viewBox + accessibility attrs,
-    # and hides/clears diagram for Baseline reports.
+    # JS builds visual K8s topology SVG via createElementNS +
+    # textContent only (no innerHTML or external diagram libraries),
+    # maps K8s kinds to /ui/icons/<stem>.svg with k8s.svg fallback,
+    # sets viewBox + accessibility attrs, and hides/clears diagram when
+    # topology is missing or on Quick (base) reports.
     assert "http://www.w3.org/2000/svg" in js
     assert "createElementNS" in js
     assert "tspan" in js
     assert "viewBox" in js
     assert 'setAttribute("role", "img")' in js
     assert 'setAttribute("aria-label"' in js
-    assert "parseCausalChainSteps" in js
-    assert "renderCausalDiagram" in js
-    assert "clearCausalDiagram" in js
+    assert "/ui/icons/" in js
+    assert "resolveK8sIconHref" in js
+    assert ': "k8s"' in js
+    assert '+ ".svg"' in js
+    assert "K8S_KIND_ICONS" in js
+    assert "renderTopologyDiagram" in js
+    assert "clearTopologyDiagram" in js
+    assert "data.topology" in js
     assert "innerHTML" not in js
 
-    # CSS styles the diagram using theme custom properties.
+    # CSS styles the visual topology diagram with light/dark theme vars
+    # for fault, warning, and healthy states.
     for selector in (
         ".report-section-diagram",
         ".report-diagram-frame",
-        ".causal-diagram-svg",
-        ".diagram-node-rect",
-        ".diagram-node-cause",
-        ".diagram-node-remediation",
-        ".diagram-connector-line",
-        ".diagram-connector-arrow",
+        ".topology-diagram-svg",
+        ".topology-node-rect",
+        ".topology-node-fault",
+        ".topology-node-warning",
+        ".topology-node-healthy",
+        ".topology-edge-fault",
+        ".topology-edge-warning",
+        ".topology-edge-healthy",
+        ".topology-status-fault",
+        ".topology-status-warning",
     ):
         assert selector in css
 
