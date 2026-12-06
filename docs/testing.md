@@ -3,7 +3,7 @@
 RCAnnon separates **offline orchestration tests** (mocked model and collector behavior under `tests/src/`), **live prompt tests** (direct calls to an OpenAI-compatible model under `tests/src/rcannon/prompts/`), and the **opt-in manual benchmark** (live Kind cluster + live model under `tests/benchmarks/`).
 
 ```sh
-uv run --locked pytest tests/src/rcannon/test_service.py tests/src/rcannon/test_server.py tests/src/rcannon/test_workflows.py
+uv run --locked pytest tests/src/rcannon/evidence/test_service.py tests/src/rcannon/test_server.py tests/src/rcannon/workflows/test_analysis_service.py
 ```
 
 ## Live Prompt Tests
