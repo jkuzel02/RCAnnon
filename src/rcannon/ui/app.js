@@ -106,11 +106,17 @@
   const structuredReport = document.getElementById("structured-report");
   const fieldCause = document.getElementById("field-cause");
   const fieldCausalChain = document.getElementById("field-causal-chain");
+  const reportDiagramSection = document.getElementById(
+    "report-diagram-section"
+  );
+  const fieldDiagram = document.getElementById("field-diagram");
   const fieldSupportingEvidence = document.getElementById(
     "field-supporting-evidence"
   );
   const fieldRemediation = document.getElementById("field-remediation");
   const fieldRecoveryCheck = document.getElementById("field-recovery-check");
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
 
   if (!form) {
     return;
@@ -292,7 +298,295 @@
     }
   }
 
-  function renderStructuredReport(report) {
+  function createSvgElement(tagName, attributes) {
+    const el = document.createElementNS(SVG_NS, tagName);
+    if (attributes) {
+      Object.entries(attributes).forEach(([key, value]) => {
+        el.setAttribute(key, String(value));
+      });
+    }
+    return el;
+  }
+
+  function parseCausalChainSteps(causalChain) {
+    if (typeof causalChain !== "string") {
+      return [];
+    }
+    return causalChain
+      .split(/\s*(?:->|→)\s*/)
+      .map((step) => step.trim())
+      .filter((step) => step.length > 0);
+  }
+
+  function wrapDiagramText(text, maxChars, maxLines) {
+    const normalized = String(text || "").replace(/\s+/g, " ").trim();
+    if (!normalized) {
+      return [];
+    }
+
+    const words = normalized.split(" ");
+    const lines = [];
+    let current = "";
+    let truncated = false;
+
+    for (let i = 0; i < words.length; i += 1) {
+      let word = words[i];
+      if (word.length > maxChars) {
+        if (current) {
+          lines.push(current);
+          current = "";
+          if (lines.length === maxLines) {
+            truncated = true;
+            break;
+          }
+        }
+        while (word.length > maxChars && lines.length < maxLines) {
+          if (lines.length === maxLines - 1) {
+            lines.push(word.slice(0, maxChars - 1) + "…");
+            word = "";
+            truncated = true;
+            break;
+          }
+          lines.push(word.slice(0, maxChars));
+          word = word.slice(maxChars);
+        }
+        if (truncated) {
+          break;
+        }
+        if (word) {
+          current = word;
+        }
+        continue;
+      }
+
+      const candidate = current ? current + " " + word : word;
+      if (candidate.length <= maxChars) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        if (lines.length === maxLines) {
+          truncated = true;
+          current = "";
+          break;
+        }
+        current = word;
+      }
+    }
+
+    if (current && lines.length < maxLines) {
+      lines.push(current);
+    } else if (current) {
+      truncated = true;
+    }
+
+    if (truncated && lines.length > 0) {
+      const lastIdx = lines.length - 1;
+      if (!lines[lastIdx].endsWith("…")) {
+        const trimmed = lines[lastIdx].slice(0, Math.max(1, maxChars - 1));
+        lines[lastIdx] = trimmed.replace(/\s+$/, "") + "…";
+      }
+    }
+
+    return lines;
+  }
+
+  function buildCausalDiagramNodes(report) {
+    const steps = parseCausalChainSteps(report.causal_chain);
+    const causeText = String(report.cause || "").trim();
+    const remediationText = String(report.remediation || "").trim();
+    const nodes = [];
+
+    if (steps.length >= 2) {
+      steps.forEach((stepText, idx) => {
+        if (idx === 0) {
+          nodes.push({
+            badge: "Root Cause",
+            text: stepText,
+            variant: "cause",
+          });
+        } else if (idx === steps.length - 1) {
+          nodes.push({
+            badge: "Impact",
+            text: stepText,
+            variant: "impact",
+          });
+        } else {
+          nodes.push({
+            badge: "Step " + (idx + 1),
+            text: stepText,
+            variant: "step",
+          });
+        }
+      });
+      if (remediationText) {
+        nodes.push({
+          badge: "Remediation",
+          text: remediationText,
+          variant: "remediation",
+        });
+      }
+    } else {
+      const rootText = causeText || steps[0] || "";
+      if (rootText) {
+        nodes.push({
+          badge: "Root Cause",
+          text: rootText,
+          variant: "cause",
+        });
+      }
+      if (remediationText) {
+        nodes.push({
+          badge: "Remediation",
+          text: remediationText,
+          variant: "remediation",
+        });
+      }
+    }
+
+    return nodes;
+  }
+
+  function clearCausalDiagram() {
+    if (fieldDiagram) {
+      fieldDiagram.replaceChildren();
+    }
+    if (reportDiagramSection) {
+      reportDiagramSection.hidden = true;
+    }
+  }
+
+  function renderCausalDiagram(report) {
+    if (!fieldDiagram || !reportDiagramSection) {
+      return;
+    }
+
+    const nodes = buildCausalDiagramNodes(report);
+    if (nodes.length === 0) {
+      clearCausalDiagram();
+      return;
+    }
+
+    const svgWidth = 680;
+    const padX = 24;
+    const padY = 18;
+    const nodeWidth = svgWidth - padX * 2;
+    const nodePadX = 18;
+    const badgeOffsetY = 22;
+    const textStartY = 44;
+    const lineHeight = 20;
+    const nodePadBottom = 16;
+    const arrowGap = 30;
+    const maxChars = 68;
+    const maxLines = 3;
+
+    const layoutNodes = nodes.map((node) => {
+      const lines = wrapDiagramText(node.text, maxChars, maxLines);
+      const safeLines = lines.length > 0 ? lines : [node.text];
+      const height =
+        textStartY + (safeLines.length - 1) * lineHeight + nodePadBottom;
+      return {
+        ...node,
+        lines: safeLines,
+        height,
+      };
+    });
+
+    const totalNodesHeight = layoutNodes.reduce(
+      (sum, item) => sum + item.height,
+      0
+    );
+    const totalGapsHeight = Math.max(0, layoutNodes.length - 1) * arrowGap;
+    const totalHeight = padY * 2 + totalNodesHeight + totalGapsHeight;
+
+    const ariaSummary = nodes
+      .map((node) => node.badge + ": " + node.text)
+      .join(" -> ");
+
+    const svg = createSvgElement("svg", {
+      class: "causal-diagram-svg",
+      viewBox: "0 0 " + svgWidth + " " + totalHeight,
+      role: "img",
+    });
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Root cause diagram: " + ariaSummary);
+
+    const centerX = svgWidth / 2;
+    let cursorY = padY;
+
+    layoutNodes.forEach((node, index) => {
+      const group = createSvgElement("g", {
+        class: "diagram-node diagram-node-" + node.variant,
+      });
+
+      const rect = createSvgElement("rect", {
+        class: "diagram-node-rect",
+        x: padX,
+        y: cursorY,
+        width: nodeWidth,
+        height: node.height,
+        rx: 8,
+        ry: 8,
+      });
+      group.appendChild(rect);
+
+      const badge = createSvgElement("text", {
+        class: "diagram-node-badge",
+        x: padX + nodePadX,
+        y: cursorY + badgeOffsetY,
+      });
+      badge.textContent = node.badge;
+      group.appendChild(badge);
+
+      const textEl = createSvgElement("text", {
+        class: "diagram-node-text",
+        x: padX + nodePadX,
+        y: cursorY + textStartY,
+      });
+
+      node.lines.forEach((line, lineIndex) => {
+        const tspan = createSvgElement("tspan", {
+          x: padX + nodePadX,
+          dy: lineIndex === 0 ? 0 : lineHeight,
+        });
+        tspan.textContent = line;
+        textEl.appendChild(tspan);
+      });
+      group.appendChild(textEl);
+      svg.appendChild(group);
+
+      const nodeBottomY = cursorY + node.height;
+      if (index < layoutNodes.length - 1) {
+        const lineStartY = nodeBottomY + 2;
+        const arrowTipY = nodeBottomY + arrowGap - 2;
+        const arrowBaseY = arrowTipY - 8;
+
+        const connector = createSvgElement("line", {
+          class: "diagram-connector-line",
+          x1: centerX,
+          y1: lineStartY,
+          x2: centerX,
+          y2: arrowBaseY,
+        });
+        svg.appendChild(connector);
+
+        const arrow = createSvgElement("polygon", {
+          class: "diagram-connector-arrow",
+          points:
+            centerX + "," + arrowTipY
+            + " " + (centerX - 6) + "," + arrowBaseY
+            + " " + (centerX + 6) + "," + arrowBaseY,
+        });
+        svg.appendChild(arrow);
+      }
+
+      cursorY = nodeBottomY + arrowGap;
+    });
+
+    fieldDiagram.replaceChildren(svg);
+    reportDiagramSection.hidden = false;
+  }
+
+  function renderStructuredReport(report, workflow) {
     if (
       !report
       || typeof report !== "object"
@@ -302,6 +596,7 @@
       || typeof report.remediation !== "string"
       || typeof report.recovery_check !== "string"
     ) {
+      clearCausalDiagram();
       showError("Server returned an unexpected structured report format.");
       return false;
     }
@@ -318,6 +613,12 @@
     });
     fieldSupportingEvidence.replaceChildren(...evidenceItems);
 
+    if (workflow === "optimal" || workflow === "mas") {
+      renderCausalDiagram(report);
+    } else {
+      clearCausalDiagram();
+    }
+
     baselineReport.hidden = true;
     structuredReport.hidden = false;
     return true;
@@ -330,12 +631,13 @@
     }
 
     if (typeof data.report === "string") {
+      clearCausalDiagram();
       reportHeading.textContent = "Quick Report";
       baselineText.textContent = data.report;
       structuredReport.hidden = true;
       baselineReport.hidden = false;
     } else {
-      const ok = renderStructuredReport(data.report);
+      const ok = renderStructuredReport(data.report, data.workflow);
       if (!ok) {
         return;
       }
