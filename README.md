@@ -13,7 +13,7 @@
 
 RCAnnon runs Kubernetes root cause analysis from a Docker Compose host. Send an incident and an allowed namespace through the browser UI, REST API, or local MCP. RCAnnon collects evidence from the configured cluster and sends it to an OpenAI-compatible model.
 
-Baseline returns plain text. Optimal and MAS return a report checked against a JSON schema. The same-snapshot benchmark can compare the three modes using one collection.
+Choose between three workflow modes — **Quick** (`base`, low tokens, plain text), **Balanced** (`optimal`, medium tokens, schema-validated structured RCA), and **Deep** (`mas`, high tokens, multi-agent structured RCA). The same-snapshot benchmark can compare all three modes using one collection.
 
 <div align="center">
   <img src="./docs/figures/browser-ui-demo.gif" alt="RCAnnon Browser UI dark-mode demo" width="826" />

@@ -9,9 +9,15 @@ from rcannon.contracts import Workflow
 
 
 _WORKFLOW_LABELS = {
-    Workflow.BASE.value: "Baseline (free text)",
-    Workflow.OPTIMAL.value: "Optimal (structured RCA)",
-    Workflow.MAS.value: "MAS (multi-agent structured RCA)",
+    Workflow.BASE.value: "Quick (Plain text \u00b7 Low tokens)",
+    Workflow.OPTIMAL.value: "Balanced (Structured RCA \u00b7 Medium tokens)",
+    Workflow.MAS.value: "Deep (Multi-Agent RCA \u00b7 High tokens)",
+}
+
+_WORKFLOW_SHORT_LABELS = {
+    Workflow.BASE.value: "Quick",
+    Workflow.OPTIMAL.value: "Balanced",
+    Workflow.MAS.value: "Deep",
 }
 
 
@@ -98,8 +104,12 @@ def render_ui_page(
     rendered = rendered.replace(
         "<!--RCANNON_WORKFLOW_OPTIONS-->", workflow_options
     )
+    default_label = _WORKFLOW_SHORT_LABELS.get(
+        default_workflow.value,
+        default_workflow.value,
+    )
     rendered = rendered.replace(
         "<!--RCANNON_DEFAULT_WORKFLOW-->",
-        html.escape(default_workflow.value),
+        html.escape(default_label),
     )
     return rendered
