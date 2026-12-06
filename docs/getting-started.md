@@ -28,7 +28,7 @@ docker compose down
 
 ## Run an analysis on local Kind (Linux Docker)
 
-Prerequisites: Docker with Compose, `kind`, and `kubectl`.
+Prerequisites: Docker with Compose (Linux Docker Engine, or running Docker Desktop on macOS/Windows), `kind`, `kubectl`, and a valid `OPENAI_API_KEY` in `.env`. On macOS/Windows with Docker Desktop, `compose.local-mcp.yaml` uses Linux host networking; use `compose.yaml` with a kubeconfig reachable from the container when not running Linux Docker.
 
 1. From the repository root, create the local Kind cluster, metrics-server, namespaces, and read-only RBAC:
 

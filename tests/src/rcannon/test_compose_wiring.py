@@ -305,3 +305,25 @@ def test_getting_started_mentions_browser_ui_and_kubeconfig() -> None:
     assert "incident" in doc.lower()
     assert "(container-image.md)" in doc
     assert "(usage.md)" in doc
+
+
+def test_testing_doc_paths_and_pyproject_dx_settings() -> None:
+    import re
+
+    testing_doc = (REPO_ROOT / "docs/testing.md").read_text(encoding="utf-8")
+    referenced = set(re.findall(r"tests/[A-Za-z0-9_./-]+", testing_doc))
+    assert referenced
+    for rel_path in sorted(referenced):
+        cleaned = rel_path.rstrip(".,)")
+        assert (REPO_ROOT / cleaned).exists(), f"Missing path: {cleaned}"
+
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert "uv_build>=0.11.7,<0.12" not in pyproject
+    assert "uv_build>=0.11.7,<1.0" in pyproject
+    assert "filterwarnings" in pyproject
+    assert "langsmith" in pyproject
+
+    getting_started = (REPO_ROOT / "docs/getting-started.md").read_text(
+        encoding="utf-8"
+    )
+    assert "Docker Desktop" in getting_started
