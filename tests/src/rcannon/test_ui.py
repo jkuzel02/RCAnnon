@@ -1953,6 +1953,93 @@ def test_ui_incident_enter_submits_and_shift_enter_adds_newline() -> None:
     assert "Enter" in usage_doc
 
 
+def test_ui_workflow_labels_indicate_token_usage_and_keep_wire_values(
+) -> None:
+    repo_root = Path(__file__).resolve().parents[3]
+    settings = _settings(default_workflow=Workflow.OPTIMAL)
+    service = RCAnnonService(
+        settings,
+        analysis_service=_StubAnalysisService(),
+        collector=_fake_collector_factory(),
+        k8s_client_factory=_fake_k8s_factory,
+    )
+    app = create_app(settings, service=service)
+    with TestClient(app, client=LOCAL_CLIENT) as client:
+        page = client.get("/", headers={"Host": LOCAL_HOST})
+        assert page.status_code == 200
+        html = page.text
+        js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
+
+        # Dropdown keeps wire values while showing token-aware labels.
+        assert (
+            '<option value="base">'
+            "Quick (Plain text \u00b7 Low tokens)</option>"
+        ) in html
+        assert (
+            '<option value="optimal" selected>'
+            "Balanced (Structured RCA \u00b7 Medium tokens)</option>"
+        ) in html
+        assert (
+            '<option value="mas">'
+            "Deep (Multi-Agent RCA \u00b7 High tokens)</option>"
+        ) in html
+        assert "Server default: <code>Balanced</code>." in html
+
+        for old_label in (
+            "Baseline (free text)",
+            "Optimal (structured RCA)",
+            "MAS (multi-agent structured RCA)",
+        ):
+            assert old_label not in html
+
+        # Switching default via REST updates the friendly default hint.
+        for wire_value, short_label in (
+            ("base", "Quick"),
+            ("mas", "Deep"),
+        ):
+            upd = client.put(
+                "/api/workflows/default",
+                headers={"Authorization": "Bearer ui-secret-bearer-token"},
+                json={"workflow": wire_value},
+            )
+            assert upd.status_code == 200
+            refreshed = client.get("/", headers={"Host": LOCAL_HOST}).text
+            assert f'<option value="{wire_value}" selected>' in refreshed
+            assert f"Server default: <code>{short_label}</code>." in refreshed
+
+    # Browser JS maps wire values to short labels for summary display.
+    assert 'base: "Quick"' in js
+    assert 'optimal: "Balanced"' in js
+    assert 'mas: "Deep"' in js
+    assert "formatWorkflowLabel(data.workflow)" in js
+    assert "summaryWorkflow.textContent = data.workflow;" not in js
+
+    # Docs explain Quick/Balanced/Deep labels, wire values, and tokens.
+    usage_doc = (repo_root / "docs/usage.md").read_text(encoding="utf-8")
+    for expected in (
+        "Quick",
+        "Balanced",
+        "Deep",
+        "`base`",
+        "`optimal`",
+        "`mas`",
+        "Low tokens",
+        "Medium tokens",
+        "High tokens",
+    ):
+        assert expected in usage_doc
+
+    readme = (repo_root / "README.md").read_text(encoding="utf-8")
+    for expected in ("Quick", "Balanced", "Deep"):
+        assert expected in readme
+
+    getting_started = (repo_root / "docs/getting-started.md").read_text(
+        encoding="utf-8"
+    )
+    for expected in ("Quick", "Balanced", "Deep"):
+        assert expected in getting_started
+
+
 def test_ui_root_cause_diagram_assets_and_mode_gating() -> None:
     settings = _settings()
     service = RCAnnonService(
