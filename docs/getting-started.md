@@ -8,8 +8,9 @@ can run with **Docker Compose**, **directly inside a Kubernetes cluster**, or
 
 Choose one of the deployment options below. The Web UI opens at
 `http://127.0.0.1:8000` without a kubeconfig, but running a cluster analysis
-requires `RCA_KUBECONFIG_FILE` (or in-cluster RBAC) and
-`RCANNON_ALLOWED_NAMESPACES`.
+requires `RCA_KUBECONFIG_FILE` (or in-cluster RBAC). Setting
+`RCANNON_ALLOWED_NAMESPACES` is optional; when unset, RCAnnon defaults to
+**All namespaces** (`all`) within the permissions of your Kubernetes RBAC.
 
 ### Option 1: Docker Compose
 
