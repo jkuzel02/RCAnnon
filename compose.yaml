@@ -5,8 +5,16 @@ services:
     image: ghcr.io/jkuzel02/rcannon:latest
     pull_policy: always
     user: "${RCANNON_UID:-1000}:${RCANNON_GID:-1000}"
-    ports:
-      - "127.0.0.1:8000:8000"
+    network_mode: host
+    command:
+      - uvicorn
+      - rcannon.server:create_app
+      - --factory
+      - --host
+      - 127.0.0.1
+      - --port
+      - "8000"
+      - --no-proxy-headers
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:?OPENAI_API_KEY is required}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
