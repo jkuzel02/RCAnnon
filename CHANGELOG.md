@@ -4,6 +4,14 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.15.3](https://github.com/jkuzel02/RCAnnon/compare/0.15.2...0.15.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* update docker compse file ([d0a98e9](https://github.com/jkuzel02/RCAnnon/commit/d0a98e91011b67333ff9bdc332535ec37b7106a1))
+* update docker compse file ([83d7e1b](https://github.com/jkuzel02/RCAnnon/commit/83d7e1be6f513991d0a714c5a9c60cdb2a231a57))
+
 ## [0.15.2](https://github.com/jkuzel02/RCAnnon/compare/0.15.1...0.15.2) (2026-12-07)
 
 
