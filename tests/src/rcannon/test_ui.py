@@ -1883,14 +1883,15 @@ def test_ui_report_first_layout_summary_hierarchy_and_wrapping() -> None:
     assert "Read-Only Collector" not in html
     assert 'id="theme-toggle"' not in html
 
-    # Input visible initially; compact summary hidden until success.
+    # Input panel stays permanently visible (no collapsing summary bar).
     assert 'id="input-panel"' in html
-    assert 'id="incident-summary"' in html
-    assert 'id="edit-incident-btn"' in html
-    assert "Edit incident" in html
-    assert 'id="summary-namespace"' in html
-    assert 'id="summary-workflow"' in html
-    assert 'id="summary-incident"' in html
+    assert 'id="incident-summary"' not in html
+    assert 'id="edit-incident-btn"' not in html
+    assert "Edit incident" not in html
+    assert 'id="btn-icon-run"' in html
+    assert 'id="btn-icon-rerun"' in html
+    assert 'id="submit-btn-label"' in html
+    assert "Run Analysis" in html
     assert 'id="error-panel"' in html
     assert 'id="error-message"' in html
 
@@ -1910,24 +1911,26 @@ def test_ui_report_first_layout_summary_hierarchy_and_wrapping() -> None:
         assert section_class in html
         assert f".{section_class}" in css
 
-    # Measured line length, restrained secondary button, hidden-state
-    # enforcement, responsive stacking, and non-clipping text wrapping.
+    # Measured line length, icon button styling, hidden-state rules,
+    # responsive stacking, and non-clipping text wrapping.
     assert "[hidden]" in css
     assert "display: none !important" in css
     assert "ch;" in css
-    assert ".btn-secondary" in css
+    assert ".btn-icon" in css
+    assert ".incident-summary" not in css
     assert "@media (max-width:" in css
     assert "overflow-wrap: anywhere" in css
     assert "min-width: 0" in css
 
-    # JS manages compact summary, Edit incident focus restoration, and
-    # safe DOM text updates without unsafe sinks.
-    assert "incident-summary" in js
-    assert "edit-incident-btn" in js
-    assert "incidentInput.focus()" in js
-    assert "summaryNamespace.textContent" in js
-    assert "summaryWorkflow.textContent" in js
-    assert "summaryIncident.textContent" in js
+    # JS keeps form visible, switches Run/Rerun Analysis with icons,
+    # smooth-scrolls to report, and avoids unsafe DOM sinks.
+    assert "incident-summary" not in js
+    assert "edit-incident-btn" not in js
+    assert "Run Analysis" in js
+    assert "Rerun Analysis" in js
+    assert "btn-icon-run" in js
+    assert "btn-icon-rerun" in js
+    assert "scrollIntoView" in js
     assert "innerHTML" not in js
 
 
@@ -2013,12 +2016,11 @@ def test_ui_workflow_labels_indicate_token_usage_and_keep_wire_values(
             refreshed = client.get("/", headers={"Host": LOCAL_HOST}).text
             assert f'<option value="{wire_value}" selected>' in refreshed
 
-    # Browser JS maps wire values to short labels for summary display.
+    # Browser JS maps wire values to short labels for pending messages.
     assert 'quick: "Quick"' in js
     assert 'balanced: "Balanced"' in js
     assert 'deep: "Deep"' in js
-    assert "formatWorkflowLabel(data.workflow)" in js
-    assert "summaryWorkflow.textContent = data.workflow;" not in js
+    assert "formatWorkflowLabel(workflowName)" in js
 
     # Docs explain Quick/Balanced/Deep labels, wire values, and tokens.
     user_guide_doc = (repo_root / "docs/user-guide.md").read_text(
