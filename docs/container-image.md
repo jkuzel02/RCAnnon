@@ -20,7 +20,7 @@ server at `/mcp` (Streamable HTTP).
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` | Yes | — | OpenAI or OpenAI-compatible provider key. |
 | `RCANNON_API_TOKEN` | No (Compose default: `rcannon-local-test`) | `""` (app) / `rcannon-local-test` (Compose) | Bearer token for `/api`. Replace `rcannon-local-test` with a generated token (`openssl rand -hex 32`) before configuring `RCA_KUBECONFIG_FILE` or exposing `/api` remotely; the app rejects `rcannon-local-test` when `RCA_KUBECONFIG_FILE` is set. |
-| `RCANNON_ALLOWED_NAMESPACES` | No | `""` | Comma-separated namespace allowlist (e.g. `demo,rca-01`); cluster access is denied (`403`) until configured. |
+| `RCANNON_ALLOWED_NAMESPACES` | No | `""` | Optional comma-separated namespace allowlist (e.g. `demo,rca-01`); when unset, all namespaces permitted by Kubernetes RBAC are accessible (defaulting to `all`). |
 | `RCA_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
 | `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible base URL. |
 | `OPENAI_MODEL` | No | `gpt-4o-mini` | Model name passed to the provider. |
