@@ -19,7 +19,7 @@ server at `/mcp` (Streamable HTTP).
 | Variable | Required | Default | Notes |
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` | Yes | — | OpenAI or OpenAI-compatible provider key. |
-| `RCANNON_API_TOKEN` | No (Compose default: `rcannon-local-test`) | `""` (app) / `rcannon-local-test` (Compose) | Bearer token for `/api`. Replace `rcannon-local-test` with a generated token (`openssl rand -hex 32`) before configuring `RCANNON_KUBECONFIG_FILE` or exposing `/api` remotely; the app rejects `rcannon-local-test` when `RCANNON_KUBECONFIG_FILE` is set. |
+| `RCANNON_API_TOKEN` | No (Compose default: `rcannon-local-test`) | `""` (app) / `rcannon-local-test` (Compose) | Bearer token for `/api`. Replace `rcannon-local-test` with a generated token (`openssl rand -hex 32`) for any non-local or shared deployment. |
 | `RCANNON_RESTRICT_NAMESPACES` | No | `false` | When `false`, RCAnnon discovers and lists all cluster namespaces (ignoring `RCANNON_ALLOWED_NAMESPACES`). Set `true` to enforce `RCANNON_ALLOWED_NAMESPACES`. |
 | `RCANNON_ALLOWED_NAMESPACES` | No | `""` | Comma-separated namespace allowlist (e.g. `demo,rca-01`), enforced only when `RCANNON_RESTRICT_NAMESPACES=true`. |
 | `RCANNON_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
@@ -41,7 +41,7 @@ To run real cluster analysis:
 
 1. Set `RCANNON_KUBECONFIG_FILE` in `.env` to the **absolute path** of a dedicated, read-only kubeconfig (`chmod 0600`) scoped to your target namespaces (see [Standalone Read-Only Kubeconfig](#standalone-read-only-kubeconfig) or [Kind setup](../examples/k8s/README.md)).
 2. Optionally set `RCANNON_RESTRICT_NAMESPACES=true` and `RCANNON_ALLOWED_NAMESPACES` in `.env` to restrict RCAnnon to a comma-separated namespace allowlist (for example `demo,rca-01`); leave `RCANNON_RESTRICT_NAMESPACES=false` (default) to discover and list all cluster namespaces permitted by your Kubernetes RBAC.
-3. Export a unique `RCANNON_API_TOKEN` in your current shell (required to replace Compose's `rcannon-local-test` default before configuring `RCANNON_KUBECONFIG_FILE` or any remote use). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
+3. Optionally export a unique `RCANNON_API_TOKEN` in your current shell (recommended to replace Compose's `rcannon-local-test` default for non-local use). Use the same shell for Compose and `curl`, and optionally store/reuse that token in `.env` across sessions:
 
    ```sh
    export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
@@ -76,9 +76,6 @@ To run real cluster analysis:
   read-only ServiceAccount or user scoped only to your target namespaces). Do
   not mount `~/.kube` and do not use the Kind admin kubeconfig or open file
   permissions.
-  Note: `compose.yaml` clears `RCANNON_ALLOWED_NAMESPACES` whenever
-  `RCANNON_API_TOKEN` is unset (so the `rcannon-local-test` fallback cannot
-  expose allowed namespaces even on older published images).
 - Kind bootstrap grants the `demo` namespace only; for scenario namespaces
   (`rca-NN`), grant the same read-only `Role` and `RoleBinding` in the
   selected `rca-NN` namespace to the dedicated collector `ServiceAccount`

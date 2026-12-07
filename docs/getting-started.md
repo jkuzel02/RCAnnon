@@ -131,8 +131,7 @@ cluster:
   (`openssl rand -hex 32`) from Kubernetes Secrets, and keep
   `RCANNON_ENABLE_LOCAL_MCP=false` (never expose `/mcp` via ingress).
 - If serving the Web UI (`/`) remotely, place RCAnnon behind an
-  authenticating ingress or gateway before enabling
-  `RCANNON_ALLOW_REMOTE_UI=true`.
+  authenticating ingress or reverse proxy (v1 has no built-in login).
 
 ### Option 3: Standalone Python (`uv`)
 

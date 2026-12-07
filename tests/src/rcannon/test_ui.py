@@ -33,8 +33,6 @@ def _settings(
     api_key: str | None = "ui-secret-openai-key",
     kubeconfig: Path | None = Path("/tmp/ui-secret-kubeconfig.yaml"),
     default_workflow: Workflow = Workflow.BALANCED,
-    allow_remote_ui: bool = False,
-    ui_loopback_publish: bool = False,
     enable_local_mcp: bool = False,
 ) -> Settings:
     return Settings(
@@ -48,8 +46,6 @@ def _settings(
         ),
         rcannon_api_token=token,
         default_workflow=default_workflow,
-        allow_remote_ui=allow_remote_ui,
-        ui_loopback_publish=ui_loopback_publish,
         enable_local_mcp=enable_local_mcp,
     )
 
@@ -513,9 +509,9 @@ def test_ui_rejects_invalid_content_type_and_payloads() -> None:
             assert "canary-secret" not in resp.text
 
 
-def test_ui_local_by_default_blocks_remote_and_cross_origin() -> None:
+def test_ui_allows_any_client_and_blocks_cross_origin() -> None:
     calls: list[str] = []
-    settings = _settings(allow_remote_ui=False)
+    settings = _settings()
     service = RCAnnonService(
         settings,
         analysis_service=_StubAnalysisService(),
@@ -524,43 +520,8 @@ def test_ui_local_by_default_blocks_remote_and_cross_origin() -> None:
     )
     app = create_app(settings, service=service)
 
-    # Remote client cannot read UI or trigger analysis even with spoofed
-    # localhost headers and X-Forwarded-For.
-    with TestClient(app, client=("10.0.0.5", 12345)) as remote:
-        spoofed = {
-            "Host": LOCAL_HOST,
-            "Origin": LOCAL_ORIGIN,
-            "X-Forwarded-For": "127.0.0.1",
-            "Content-Type": "application/json",
-            "Sec-Fetch-Site": "same-origin",
-        }
-        assert remote.get("/", headers={"Host": LOCAL_HOST}).status_code == 403
-        assert (
-            remote.get("/ui/styles.css", headers={"Host": LOCAL_HOST})
-            .status_code
-            == 403
-        )
-        assert (
-            remote.get("/ui/app.js", headers={"Host": LOCAL_HOST}).status_code
-            == 403
-        )
-        assert (
-            remote.post(
-                "/ui/analyze",
-                headers=spoofed,
-                json={"namespace": "demo", "incident": "Pod failing"},
-            ).status_code
-            == 403
-        )
-    assert calls == []
-
-    # Local client rejected on bad Host, missing/bad Origin, or
-    # cross-site Sec-Fetch-Site.
+    # Missing/cross-origin Origin or cross-site Sec-Fetch-Site rejected.
     with TestClient(app, client=LOCAL_CLIENT) as local:
-        assert (
-            local.get("/", headers={"Host": "evil.example.com"}).status_code
-            == 403
-        )
         # Missing Origin on POST.
         assert (
             local.post(
@@ -570,12 +531,11 @@ def test_ui_local_by_default_blocks_remote_and_cross_origin() -> None:
             ).status_code
             == 403
         )
-        # Cross-origin, host-, port-, or scheme-mismatched Origin.
+        # Cross-origin, host-, or port-mismatched Origin.
         for bad_origin in (
             "https://evil.example.com",
             "http://localhost:8000",
             "http://127.0.0.1:9999",
-            "https://127.0.0.1:8000",
             "null",
             "http://127.0.0.1:8000/path",
         ):
@@ -609,9 +569,9 @@ def test_ui_local_by_default_blocks_remote_and_cross_origin() -> None:
         assert ok.status_code == 200, ok.text
 
 
-def test_ui_gateway_mode_allows_remote_same_origin_and_blocks_cross_origin(
+def test_ui_allows_remote_same_origin_and_blocks_cross_origin(
 ) -> None:
-    settings = _settings(allow_remote_ui=True)
+    settings = _settings()
     service = RCAnnonService(
         settings,
         analysis_service=_StubAnalysisService(),
@@ -636,7 +596,7 @@ def test_ui_gateway_mode_allows_remote_same_origin_and_blocks_cross_origin(
         )
         assert ok.status_code == 200, ok.text
 
-        # Cross-origin still rejected even in gateway mode.
+        # Cross-origin still rejected.
         cross = gateway_client.post(
             "/ui/analyze",
             headers=_local_headers(
@@ -647,7 +607,7 @@ def test_ui_gateway_mode_allows_remote_same_origin_and_blocks_cross_origin(
         )
         assert cross.status_code == 403
 
-        # Missing Origin still rejected in gateway mode.
+        # Missing Origin still rejected.
         missing = gateway_client.post(
             "/ui/analyze",
             headers=_local_headers(
@@ -797,7 +757,7 @@ def test_ui_assets_enforce_safe_dom_rendering_and_five_fields() -> None:
 
 def test_ui_rejects_duplicate_headers_bad_get_origin_and_gateway_ports(
 ) -> None:
-    local_settings = _settings(allow_remote_ui=False)
+    local_settings = _settings()
     local_service = RCAnnonService(
         local_settings,
         analysis_service=_StubAnalysisService(),
@@ -806,7 +766,7 @@ def test_ui_rejects_duplicate_headers_bad_get_origin_and_gateway_ports(
     )
     local_app = create_app(local_settings, service=local_service)
 
-    gw_settings = _settings(allow_remote_ui=True)
+    gw_settings = _settings()
     gw_service = RCAnnonService(
         gw_settings,
         analysis_service=_StubAnalysisService(),
@@ -976,9 +936,10 @@ def test_ui_missing_openai_key_unexpected_error_and_html_escaping() -> None:
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
 
 
-def test_ui_default_settings_deny_docker_bridge_peer() -> None:
+def test_ui_allows_bridge_and_remote_peers_while_keeping_mcp_loopback(
+) -> None:
     calls: list[str] = []
-    settings = _settings(allow_remote_ui=False, ui_loopback_publish=False)
+    settings = _settings(enable_local_mcp=True)
     service = RCAnnonService(
         settings,
         analysis_service=_StubAnalysisService(),
@@ -987,57 +948,17 @@ def test_ui_default_settings_deny_docker_bridge_peer() -> None:
     )
     app = create_app(settings, service=service)
 
-    for bridge_peer in (("172.17.0.1", 43210), ("172.18.0.1", 43210)):
-        with TestClient(app, client=bridge_peer) as bridge:
-            assert bridge.get(
-                "/",
-                headers={
-                    "Host": LOCAL_HOST,
-                    "X-Forwarded-For": "127.0.0.1",
-                },
-            ).status_code == 403
-            assert bridge.get(
-                "/ui/styles.css", headers={"Host": LOCAL_HOST}
-            ).status_code == 403
-            assert bridge.get(
-                "/ui/app.js", headers={"Host": LOCAL_HOST}
-            ).status_code == 403
-            headers = _local_headers()
-            headers["X-Forwarded-For"] = "127.0.0.1"
-            assert bridge.post(
-                "/ui/analyze",
-                headers=headers,
-                json={"namespace": "demo", "incident": "Pod failing"},
-            ).status_code == 403
-    assert calls == []
-
-
-def test_ui_loopback_publish_allows_bridge_and_keeps_guards_and_mcp() -> None:
-    calls: list[str] = []
-    settings = _settings(
-        allow_remote_ui=False,
-        ui_loopback_publish=True,
-        enable_local_mcp=True,
-    )
-    service = RCAnnonService(
-        settings,
-        analysis_service=_StubAnalysisService(),
-        collector=_fake_collector_factory(calls=calls),
-        k8s_client_factory=_fake_k8s_factory,
-    )
-    app = create_app(settings, service=service)
-
-    # Bridge peers succeed with exact loopback Host and same-origin
-    # Origin, including ephemeral host ports (-p 127.0.0.1::8000).
+    # Bridge, loopback, and remote peers succeed with matching Host and
+    # same-origin Origin.
     for peer, host, origin in (
         (("172.17.0.1", 41000), "127.0.0.1:8000", "http://127.0.0.1:8000"),
         (("172.18.0.1", 41001), "127.0.0.1:32768", "http://127.0.0.1:32768"),
         (("192.168.65.1", 41002), "localhost:8000", "http://localhost:8000"),
         (("fd00::1", 41003), "[::1]:8000", "http://[::1]:8000"),
         (
-            ("::ffff:172.17.0.1", 41004),
-            "127.0.0.1:8000",
-            "http://127.0.0.1:8000",
+            ("203.0.113.5", 42000),
+            "rcannon.example.com",
+            "https://rcannon.example.com",
         ),
         (LOCAL_CLIENT, LOCAL_HOST, LOCAL_ORIGIN),
     ):
@@ -1058,51 +979,9 @@ def test_ui_loopback_publish_allows_bridge_and_keeps_guards_and_mcp() -> None:
 
     calls.clear()
 
-    # Public/non-bridge peers remain denied even with spoofed headers.
-    for public_peer in (("203.0.113.5", 42000), ("8.8.8.8", 42001)):
-        with TestClient(app, client=public_peer) as remote:
-            spoofed = _local_headers()
-            spoofed["X-Forwarded-For"] = "127.0.0.1"
-            assert remote.get(
-                "/",
-                headers={
-                    "Host": LOCAL_HOST,
-                    "X-Forwarded-For": "127.0.0.1",
-                },
-            ).status_code == 403
-            assert remote.post(
-                "/ui/analyze",
-                headers=spoofed,
-                json={"namespace": "demo", "incident": "Pod failing"},
-            ).status_code == 403
-
-    # Bridge peer still enforces exact loopback Host, same-origin
-    # Origin, Sec-Fetch-Site, and ignores forwarded headers.
+    # Cross-origin and missing Origin remain rejected, and MCP stays
+    # strictly loopback-only.
     with TestClient(app, client=("172.17.0.1", 43000)) as bridge:
-        for bad_host in (
-            "rcannon.example.com",
-            "172.17.0.2:8000",
-            "evil.example.com",
-        ):
-            assert bridge.get(
-                "/",
-                headers={
-                    "Host": bad_host,
-                    "X-Forwarded-Host": LOCAL_HOST,
-                },
-            ).status_code == 403
-            bad_post = _local_headers(
-                host=bad_host,
-                origin=f"http://{bad_host}",
-            )
-            bad_post["X-Forwarded-Host"] = LOCAL_HOST
-            assert bridge.post(
-                "/ui/analyze",
-                headers=bad_post,
-                json={"namespace": "demo", "incident": "Pod failing"},
-            ).status_code == 403
-
-        # Cross-origin Origin on GET rejected.
         assert bridge.get(
             "/",
             headers={
@@ -1110,31 +989,11 @@ def test_ui_loopback_publish_allows_bridge_and_keeps_guards_and_mcp() -> None:
                 "Origin": "https://evil.example.com",
             },
         ).status_code == 403
-
-        # Missing Origin on POST rejected.
         assert bridge.post(
             "/ui/analyze",
             headers=_local_headers(origin=None),
             json={"namespace": "demo", "incident": "Pod failing"},
         ).status_code == 403
-
-        # Mismatched host, port, or scheme (ignoring forwarded proto).
-        for bad_origin in (
-            "https://evil.example.com",
-            "http://localhost:8000",
-            "http://127.0.0.1:9999",
-            "https://127.0.0.1:8000",
-            "null",
-        ):
-            headers = _local_headers(origin=bad_origin)
-            headers["X-Forwarded-Proto"] = "https"
-            assert bridge.post(
-                "/ui/analyze",
-                headers=headers,
-                json={"namespace": "demo", "incident": "Pod failing"},
-            ).status_code == 403, bad_origin
-
-        # Cross-site Sec-Fetch-Site rejected.
         for bad_site in ("cross-site", "same-site", "none"):
             assert bridge.post(
                 "/ui/analyze",
@@ -2300,10 +2159,10 @@ def test_ui_header_logo_favicon_and_evidence_expand_threshold() -> None:
         assert logo.content.startswith(b"\x89PNG\r\n\x1a\n")
 
     with TestClient(app, client=("198.51.100.10", 54321)) as remote_client:
-        denied = remote_client.get(
-            "/ui/logo.png", headers={"Host": LOCAL_HOST}
+        allowed = remote_client.get(
+            "/ui/logo.png", headers={"Host": "rcannon.example.com"}
         )
-        assert denied.status_code == 403
+        assert allowed.status_code == 200
 
     assert "<title>RCAnnon</title>" in html
     assert '<link rel="icon" type="image/png" href="/ui/logo.png">' in html

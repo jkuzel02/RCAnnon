@@ -41,13 +41,6 @@ from rcannon.ui import load_ui_asset, render_ui_page
 
 
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
-_BRIDGE_CLIENT_NETWORKS = (
-    ipaddress.ip_network("10.0.0.0/8"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("192.168.0.0/16"),
-    ipaddress.ip_network("100.64.0.0/10"),
-    ipaddress.ip_network("fc00::/7"),
-)
 _INTERNAL_API_BASE_URL = "http://rcannon.internal"
 _UI_CSP = (
     "default-src 'self'; "
@@ -237,9 +230,6 @@ def _parse_origin_header(
 def _origin_matches_host(
     origin: str,
     host: str,
-    *,
-    request_scheme: str,
-    allow_remote_ui: bool,
 ) -> bool:
     parsed_host = _parse_host_header(host)
     parsed_origin = _parse_origin_header(origin)
@@ -249,13 +239,6 @@ def _origin_matches_host(
     origin_scheme, origin_name, origin_port = parsed_origin
     if origin_name != host_name:
         return False
-    if not allow_remote_ui:
-        if host_name not in _LOCAL_HOSTS:
-            return False
-        if origin_scheme != request_scheme.lower():
-            return False
-        default_port = 443 if origin_scheme == "https" else 80
-        return (origin_port or default_port) == (host_port or default_port)
     origin_default = 443 if origin_scheme == "https" else 80
     origin_effective = origin_port or origin_default
     if host_port is not None:
@@ -298,18 +281,6 @@ def _parse_client_ip(
 def _is_loopback_client(client: tuple[str, int] | None) -> bool:
     addr = _parse_client_ip(client)
     return addr is not None and addr.is_loopback
-
-
-def _is_bridge_client(client: tuple[str, int] | None) -> bool:
-    addr = _parse_client_ip(client)
-    if addr is None:
-        return False
-    if addr.is_loopback:
-        return True
-    return any(
-        addr.version == net.version and addr in net
-        for net in _BRIDGE_CLIENT_NETWORKS
-    )
 
 
 def _is_local_host_header(host: str | None) -> bool:
@@ -692,14 +663,11 @@ def create_app(
 
         logger.info(
             "RCAnnon service started default_workflow=%s "
-            "local_mcp_enabled=%s remote_ui_allowed=%s "
-            "ui_loopback_publish=%s allowed_namespaces=%d "
+            "local_mcp_enabled=%s allowed_namespaces=%d "
             "kubeconfig_configured=%s api_token_configured=%s "
             "openai_api_key_configured=%s",
             shared_service.get_default_workflow().value,
             resolved_settings.enable_local_mcp,
-            resolved_settings.allow_remote_ui,
-            resolved_settings.ui_loopback_publish,
             len(resolved_settings.allowed_namespaces),
             resolved_settings.rcannon_kubeconfig_file is not None,
             bool(resolved_settings.rcannon_api_token),
@@ -882,27 +850,11 @@ def create_app(
         require_same_origin: bool,
         started: float | None = None,
     ) -> None:
-        allow_remote = resolved_settings.allow_remote_ui
-        allow_bridge = resolved_settings.ui_loopback_publish
-        client = request.scope.get("client")
-        client_allowed = (
-            allow_remote
-            or _is_loopback_client(client)
-            or (allow_bridge and _is_bridge_client(client))
-        )
-        if not client_allowed:
-            _log_ui_rejection(request, "non_loopback_client", started)
-            raise UIForbiddenError(
-                "Web UI access is restricted to localhost."
-            )
-
         hosts = request.headers.getlist("host")
         parsed_host = (
             _parse_host_header(hosts[0]) if len(hosts) == 1 else None
         )
-        if parsed_host is None or (
-            not allow_remote and parsed_host[0] not in _LOCAL_HOSTS
-        ):
+        if parsed_host is None:
             _log_ui_rejection(request, "invalid_host", started)
             raise UIForbiddenError(
                 "Web UI request has an invalid Host header."
@@ -919,8 +871,6 @@ def create_app(
             if len(origins) != 1 or not _origin_matches_host(
                 origins[0],
                 hosts[0],
-                request_scheme=request.url.scheme,
-                allow_remote_ui=allow_remote,
             ):
                 _log_ui_rejection(request, "invalid_origin", started)
                 raise UIForbiddenError(
@@ -938,8 +888,6 @@ def create_app(
         elif len(origins) == 1 and not _origin_matches_host(
             origins[0],
             hosts[0],
-            request_scheme=request.url.scheme,
-            allow_remote_ui=allow_remote,
         ):
             _log_ui_rejection(request, "invalid_origin", started)
             raise UIForbiddenError(

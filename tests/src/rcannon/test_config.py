@@ -17,8 +17,6 @@ def test_settings_defaults_leave_credentials_and_kubeconfig_unset() -> None:
     assert settings.allowed_namespaces == ()
     assert settings.default_workflow is Workflow.BALANCED
     assert settings.enable_local_mcp is False
-    assert settings.allow_remote_ui is False
-    assert settings.ui_loopback_publish is False
 
 
 def test_settings_load_overrides_and_hide_credentials_in_repr() -> None:
@@ -77,8 +75,6 @@ def test_settings_reads_real_environment(
         ("RCANNON_ALLOWED_NAMESPACES", "../demo"),
         ("RCANNON_DEFAULT_WORKFLOW", "legacy"),
         ("RCANNON_ENABLE_LOCAL_MCP", "canary-key"),
-        ("RCANNON_ALLOW_REMOTE_UI", "canary-key"),
-        ("RCANNON_UI_LOOPBACK_PUBLISH", "canary-key"),
     ],
 )
 def test_settings_reject_invalid_configuration_without_echoing_values(
@@ -105,65 +101,14 @@ def test_settings_kubeconfig_env_reads_rcannon_kubeconfig_file() -> None:
     assert legacy.rcannon_kubeconfig_file is None
 
 
-def test_settings_allow_local_test_token_without_kubeconfig() -> None:
-    settings = Settings.from_env({"RCANNON_API_TOKEN": "rcannon-local-test"})
-    assert settings.rcannon_api_token == "rcannon-local-test"
-    assert settings.rcannon_kubeconfig_file is None
+def test_settings_allow_local_test_token_with_or_without_kubeconfig() -> None:
+    without_kc = Settings.from_env({"RCANNON_API_TOKEN": "rcannon-local-test"})
+    assert without_kc.rcannon_api_token == "rcannon-local-test"
+    assert without_kc.rcannon_kubeconfig_file is None
 
-
-def test_settings_reject_local_test_token_with_kubeconfig() -> None:
-    env = {
+    with_kc = Settings.from_env({
         "RCANNON_API_TOKEN": "rcannon-local-test",
         "RCANNON_KUBECONFIG_FILE": "/etc/rcannon/kubeconfig",
-    }
-    with pytest.raises(ValueError, match="RCANNON_API_TOKEN"):
-        Settings.from_env(env)
-
-
-def test_settings_allow_remote_ui_parsing_and_local_token_guard() -> None:
-    assert Settings.from_env({}).allow_remote_ui is False
-    assert (
-        Settings.from_env({"RCANNON_ALLOW_REMOTE_UI": "false"}).allow_remote_ui
-        is False
-    )
-    assert (
-        Settings.from_env({"RCANNON_ALLOW_REMOTE_UI": "true"}).allow_remote_ui
-        is True
-    )
-    with pytest.raises(ValueError, match="RCANNON_API_TOKEN"):
-        Settings.from_env({
-            "RCANNON_API_TOKEN": "rcannon-local-test",
-            "RCANNON_ALLOW_REMOTE_UI": "true",
-        })
-
-
-def test_settings_ui_loopback_publish_parsing_and_local_token() -> None:
-    assert Settings.from_env({}).ui_loopback_publish is False
-    assert (
-        Settings.from_env(
-            {"RCANNON_UI_LOOPBACK_PUBLISH": "false"}
-        ).ui_loopback_publish
-        is False
-    )
-    assert (
-        Settings.from_env(
-            {"RCANNON_UI_LOOPBACK_PUBLISH": "true"}
-        ).ui_loopback_publish
-        is True
-    )
-    # Allowed with Compose's default local test token when no
-    # kubeconfig or remote UI mode is enabled.
-    quick_start = Settings.from_env({
-        "RCANNON_API_TOKEN": "rcannon-local-test",
-        "RCANNON_UI_LOOPBACK_PUBLISH": "true",
     })
-    assert quick_start.ui_loopback_publish is True
-    assert quick_start.allow_remote_ui is False
-
-    # Still rejects local test token once kubeconfig is configured.
-    with pytest.raises(ValueError, match="RCANNON_API_TOKEN"):
-        Settings.from_env({
-            "RCANNON_API_TOKEN": "rcannon-local-test",
-            "RCANNON_UI_LOOPBACK_PUBLISH": "true",
-            "RCANNON_KUBECONFIG_FILE": "/etc/rcannon/kubeconfig",
-        })
+    assert with_kc.rcannon_api_token == "rcannon-local-test"
+    assert with_kc.rcannon_kubeconfig_file == Path("/etc/rcannon/kubeconfig")

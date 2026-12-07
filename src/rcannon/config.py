@@ -35,30 +35,6 @@ class Settings:
     rcannon_api_token: str | None = field(default=None, repr=False)
     default_workflow: Workflow = Workflow.BALANCED
     enable_local_mcp: bool = False
-    # Keep Web UI loopback-only unless an authenticating deployment
-    # gateway sits in front of RCAnnon and authenticates remote users.
-    allow_remote_ui: bool = False
-    # Allow private/bridge peers for local Web UI only when the
-    # container port is published exclusively on host loopback.
-    ui_loopback_publish: bool = False
-
-    def __post_init__(self) -> None:
-        if (
-            self.rcannon_api_token == "rcannon-local-test"
-            and self.rcannon_kubeconfig_file is not None
-        ):
-            raise ValueError(
-                "RCANNON_API_TOKEN must be replaced when "
-                "RCANNON_KUBECONFIG_FILE is configured."
-            )
-        if (
-            self.rcannon_api_token == "rcannon-local-test"
-            and self.allow_remote_ui
-        ):
-            raise ValueError(
-                "RCANNON_API_TOKEN must be replaced when "
-                "RCANNON_ALLOW_REMOTE_UI is enabled."
-            )
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -122,14 +98,6 @@ class Settings:
             read("RCANNON_ENABLE_LOCAL_MCP"),
             "RCANNON_ENABLE_LOCAL_MCP",
         )
-        allow_remote_ui = _parse_bool_env(
-            read("RCANNON_ALLOW_REMOTE_UI"),
-            "RCANNON_ALLOW_REMOTE_UI",
-        )
-        ui_loopback_publish = _parse_bool_env(
-            read("RCANNON_UI_LOOPBACK_PUBLISH"),
-            "RCANNON_UI_LOOPBACK_PUBLISH",
-        )
 
         return cls(
             openai_api_key=read("OPENAI_API_KEY") or None,
@@ -145,6 +113,4 @@ class Settings:
             rcannon_api_token=rcannon_api_token or None,
             default_workflow=default_workflow,
             enable_local_mcp=enable_local_mcp,
-            allow_remote_ui=allow_remote_ui,
-            ui_loopback_publish=ui_loopback_publish,
         )

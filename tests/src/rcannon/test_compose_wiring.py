@@ -62,7 +62,7 @@ def test_dockerfile_wiring() -> None:
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "UV_PYTHON_DOWNLOADS=never" in dockerfile
     assert "RCANNON_ENABLE_LOCAL_MCP=false" in dockerfile
-    assert "RCANNON_UI_LOOPBACK_PUBLISH=true" not in dockerfile
+    assert "RCANNON_UI_LOOPBACK_PUBLISH" not in dockerfile
     assert "RCANNON_KUBECONFIG_FILE=/etc/rcannon/kubeconfig" in dockerfile
     assert "UVICORN_LOG_CONFIG=/app/logging.json" in dockerfile
     assert "/app/src/rcannon/logging.json /app/logging.json" in dockerfile
@@ -83,7 +83,8 @@ def test_compose_default_wiring() -> None:
 
     env = svc["environment"]
     assert env["RCANNON_ENABLE_LOCAL_MCP"] == "false"
-    assert env["RCANNON_UI_LOOPBACK_PUBLISH"] == "true"
+    assert "RCANNON_UI_LOOPBACK_PUBLISH" not in env
+    assert "RCANNON_ALLOW_REMOTE_UI" not in env
     assert env["RCANNON_ALLOWED_NAMESPACES"] == "default"
     assert env["RCANNON_KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
     assert "RCA_KUBECONFIG_FILE" not in env
@@ -180,7 +181,7 @@ def test_compose_minimal_openai_key_only() -> None:
     assert vol["read_only"] is True
 
 
-def test_compose_gates_allowed_namespaces_without_api_token() -> None:
+def test_compose_passes_allowed_namespaces_with_default_api_token() -> None:
     env = _fake_compose_env(include_kubeconfig=False)
     env.pop("RCANNON_API_TOKEN", None)
     env["RCANNON_ALLOWED_NAMESPACES"] = "default"
@@ -188,7 +189,7 @@ def test_compose_gates_allowed_namespaces_without_api_token() -> None:
     cfg = _run_compose_config("compose.yaml", env=env)
     svc_env = cfg["services"]["rcannon"]["environment"]
     assert svc_env["RCANNON_API_TOKEN"] == "rcannon-local-test"
-    assert svc_env["RCANNON_ALLOWED_NAMESPACES"] == ""
+    assert svc_env["RCANNON_ALLOWED_NAMESPACES"] == "default"
 
 
 def test_compose_root_layout_and_image_override_wiring() -> None:
@@ -218,7 +219,7 @@ def test_compose_local_mcp_overlay_wiring() -> None:
     )
     svc = cfg["services"]["rcannon"]
     assert svc["environment"]["RCANNON_ENABLE_LOCAL_MCP"] == "true"
-    assert svc["environment"]["RCANNON_UI_LOOPBACK_PUBLISH"] == "false"
+    assert "RCANNON_UI_LOOPBACK_PUBLISH" not in svc["environment"]
     assert "UVICORN_LOG_CONFIG" not in svc["environment"]
     assert svc["network_mode"] == "host"
     assert not svc.get("ports")
