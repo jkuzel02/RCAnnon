@@ -65,8 +65,7 @@ If a request fails (for example, an invalid `OPENAI_MODEL` or a cluster connecti
 
 ### Local and remote browser access
 
-- **Local by default:** You do not enter `RCANNON_API_TOKEN` in the browser. The UI submits same-origin JSON to `POST /ui/analyze`, and the server attaches `Authorization: Bearer <RCANNON_API_TOKEN>` internally so the token stays out of browser code, responses, and logs. Non-loopback requests are rejected with `403` by default.
-- **Remote browser access:** To serve `/` to remote users, place RCAnnon behind an authenticating deployment gateway, configure a unique `RCANNON_API_TOKEN`, and set `RCANNON_ALLOW_REMOTE_UI=true`. Never enable `RCANNON_ALLOW_REMOTE_UI=true` on a directly exposed or unauthenticated endpoint.
+- **Local and remote browser access:** You do not enter `RCANNON_API_TOKEN` in the browser. The UI submits same-origin JSON to `POST /ui/analyze`, and the server attaches `Authorization: Bearer <RCANNON_API_TOKEN>` internally so the token stays out of browser code, responses, and logs. v1 has no built-in login—if you expose `/` beyond localhost, place RCAnnon behind an authenticating reverse proxy or deployment gateway and set a unique `RCANNON_API_TOKEN`.
 
 ---
 

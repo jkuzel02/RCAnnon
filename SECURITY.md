@@ -99,12 +99,11 @@ Before collected evidence is returned to any caller (REST API, Web UI, Local MCP
 
 - **REST API (`POST /api/analyze`, `GET /api/namespaces`, `GET /api/workflows`):**
   - Protected by `Authorization: Bearer <token>` configured via `RCANNON_API_TOKEN`.
-  - Generate a strong token with `openssl rand -hex 32`.
-  - RCAnnon refuses to start with the test placeholder `rcannon-local-test` whenever `RCANNON_KUBECONFIG_FILE` or `RCANNON_ALLOW_REMOTE_UI=true` is configured ([`src/rcannon/config.py`](./src/rcannon/config.py)).
+  - Generate a strong token with `openssl rand -hex 32` to replace the local Compose default (`rcannon-local-test`) before exposing `/api` on any shared or remote network.
 - **Web UI (`/` and `/ui/analyze`):**
-  - Restricted to loopback peers by default (`RCANNON_ALLOW_REMOTE_UI=false`).
+  - Enforces same-origin CSRF checks on `POST /ui/analyze` (`Origin` matching `Host`, plus `Sec-Fetch-Site: same-origin` when sent by browsers).
   - The Web UI server attaches `RCANNON_API_TOKEN` server-side when calling the internal analysis API — the token is never exposed to browser JavaScript, model requests, or application logs.
-  - v1 is stateless and has no built-in user login. For remote browser access, place an authenticating reverse proxy or identity-aware gateway in front of RCAnnon and explicitly opt in with `RCANNON_ALLOW_REMOTE_UI=true`.
+  - v1 is stateless and has no built-in user login. For remote browser access, place an authenticating reverse proxy or identity-aware gateway in front of RCAnnon.
 - **Local MCP (`/mcp`):**
   - Disabled by default (`RCANNON_ENABLE_LOCAL_MCP=false`).
   - Intended **only** for local loopback Streamable HTTP use (`127.0.0.1`). Keep it disabled in remote deployments and exclude `/mcp` from any public or remote ingress.

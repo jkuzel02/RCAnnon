@@ -307,7 +307,7 @@ def test_analyze_api_includes_topology_only_for_structured_workflows() -> None:
         assert probe_resp.json()["topology"] is None
 
 
-def test_ui_icons_route_serves_svg_and_rejects_invalid_or_remote(
+def test_ui_icons_route_serves_svg_and_rejects_cross_origin(
     monkeypatch,
 ) -> None:
     fake_svg = b'<svg xmlns="http://www.w3.org/2000/svg"></svg>'
@@ -346,9 +346,17 @@ def test_ui_icons_route_serves_svg_and_rejects_invalid_or_remote(
         assert missing.status_code == 404
 
     with TestClient(app, client=REMOTE_CLIENT) as remote_client:
+        allowed = remote_client.get(
+            "/ui/icons/pod.svg",
+            headers={"Host": "rcannon.example.com"},
+        )
+        assert allowed.status_code == 200
         denied = remote_client.get(
             "/ui/icons/pod.svg",
-            headers={"Host": "127.0.0.1:8000"},
+            headers={
+                "Host": "rcannon.example.com",
+                "Origin": "https://evil.example.com",
+            },
         )
         assert denied.status_code == 403
 
