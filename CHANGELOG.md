@@ -4,6 +4,13 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.15.2](https://github.com/jkuzel02/RCAnnon/compare/0.15.1...0.15.2) (2026-12-07)
+
+
+### Miscellaneous Chores
+
+* trigger release 0.15.2 ([8641caa](https://github.com/jkuzel02/RCAnnon/commit/8641caa455211582f3e349b168dcd23dde76dd8c))
+
 ## [0.15.1](https://github.com/jkuzel02/RCAnnon/compare/0.15.0...0.15.1) (2026-12-07)
 
 
