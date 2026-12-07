@@ -4,6 +4,16 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.15.5](https://github.com/jkuzel02/RCAnnon/compare/0.15.4...0.15.5) (2026-12-07)
+
+
+### Bug Fixes
+
+* **compose:** use host networking on loopback in root compose.yaml so plain docker compose up -d works with Kind ([f09dc01](https://github.com/jkuzel02/RCAnnon/commit/f09dc01b19b1e9a7e569a19e39a3afa110e1bb6c))
+* **compose:** use host networking on loopback in root compose.yaml so plain docker compose up -d works with Kind ([61ca4cb](https://github.com/jkuzel02/RCAnnon/commit/61ca4cbee98e4d192c72f56ce6579ddeba104547))
+* **prompts:** anchor optimal RCA prompt strictly on the reported incident workload ([711e19a](https://github.com/jkuzel02/RCAnnon/commit/711e19a1a084274e4eb5a9879c5d640d093a2566))
+* **prompts:** anchor optimal RCA prompt strictly on the reported incident workload ([1a4e880](https://github.com/jkuzel02/RCAnnon/commit/1a4e88047fe0c1de2a37a5e1620d16e340ae6339)), closes [#229](https://github.com/jkuzel02/RCAnnon/issues/229)
+
 ## [0.15.4](https://github.com/jkuzel02/RCAnnon/compare/0.15.3...0.15.4) (2026-12-07)
 
 
