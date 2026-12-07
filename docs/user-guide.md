@@ -71,6 +71,8 @@ If a request fails (for example, an invalid `OPENAI_MODEL` or a cluster connecti
 
 ## REST API
 
+![RCAnnon REST API demo](figures/rest-api-demo.gif)
+
 All `/api/*` endpoints require a bearer token configured through `RCANNON_API_TOKEN`:
 
 ```text
@@ -156,7 +158,7 @@ curl -sS -X POST \
   -H "Content-Type: application/json" \
   -d '{
     "namespace": "demo",
-    "incident": "example-api pods keep restarting with CrashLoopBackOff shortly after startup.",
+    "incident": "orders-api pods keep restarting with CrashLoopBackOff shortly after startup.",
     "workflow": "balanced"
   }' \
   "${RCANNON_URL}/api/analyze"
@@ -170,7 +172,7 @@ curl -sS -X POST \
   -H "Content-Type: application/json" \
   -d '{
     "namespace": "demo",
-    "incident": "example-api pods keep restarting with CrashLoopBackOff.",
+    "incident": "orders-api pods keep restarting with CrashLoopBackOff.",
     "workflow": "deep",
     "time_window": {
       "start": "2026-12-05T20:00:00Z",
