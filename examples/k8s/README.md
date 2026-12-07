@@ -24,7 +24,7 @@ The cluster is then available through the `kind-local` kubectl context.
 
 ## Dedicated Read-Only Kubeconfig (`kind-local`)
 
-The read-only RBAC manifest (`examples/k8s/rbac/manifest.yaml`) creates the `rcannon-system/rcannon-collector` ServiceAccount and binds it to read-only RBAC in the `demo` namespace. To issue a dedicated `chmod 0600` kubeconfig for that ServiceAccount without copying an admin kubeconfig or printing the token:
+The read-only RBAC manifest (`examples/k8s/rbac/manifest.yaml`) creates the `rcannon-system/rcannon-collector` ServiceAccount, grants read-only `get`/`list` on cluster `namespaces` (so RCAnnon discovers `default`, `demo`, `kube-system`, etc. in the dropdown when `RCANNON_RESTRICT_NAMESPACES=false`), and binds it to read-only workload/event/log RBAC in the `demo` namespace. To issue a dedicated `chmod 0600` kubeconfig for that ServiceAccount without copying an admin kubeconfig or printing the token:
 
 ```sh
 KUBECONFIG_OUT="${HOME}/.kube/rcannon-kind-local.kubeconfig"
@@ -50,7 +50,7 @@ chmod 0600 "${KUBECONFIG_OUT}"
 kubectl --kubeconfig "${KUBECONFIG_OUT}" auth can-i list pods -n demo
 ```
 
-Put the resulting absolute path (`"${HOME}/.kube/rcannon-kind-local.kubeconfig"` expanded) into `RCA_KUBECONFIG_FILE` in `.env`.
+Put the resulting absolute path (`"${HOME}/.kube/rcannon-kind-local.kubeconfig"` expanded) into `RCANNON_KUBECONFIG_FILE` in `.env`.
 
 > [!NOTE]
 > The ServiceAccount token is short-lived (`--duration=24h`), and recreating the `kind-local` cluster changes both its loopback API port and CA certificate. Whenever the token expires (`HTTP 401`) or you recreate the cluster (`connection refused` / `MaxRetryError`), remove `${HOME}/.kube/rcannon-kind-local.kubeconfig`, re-run the commands above, and recreate the Compose container (`docker compose -f compose.yaml -f examples/local-mcp/compose.yaml down` followed by `up -d`) so Docker mounts the new file inode instead of the deleted one.

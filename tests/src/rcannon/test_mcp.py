@@ -24,7 +24,7 @@ from rcannon.service import RCAnnonService
 def _settings(*, enable_local_mcp: bool) -> Settings:
     return Settings(
         openai_api_key="test-openai-key",
-        rca_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
+        rcannon_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
         allowed_namespaces=("demo",),
         restrict_namespaces=True,
         rcannon_api_token="test-secret-token",
@@ -61,7 +61,7 @@ def _fake_collector(
 
 
 def _fake_k8s_factory(
-    rca_kubeconfig_file: Path | None,
+    rcannon_kubeconfig_file: Path | None,
 ) -> tuple[Any, Any, Any]:
     return object(), object(), None
 
@@ -301,7 +301,7 @@ def test_mcp_reports_missing_kubeconfig_before_allowlist() -> None:
 
     settings = Settings(
         openai_api_key=None,
-        rca_kubeconfig_file=None,
+        rcannon_kubeconfig_file=None,
         allowed_namespaces=(),
         rcannon_api_token="rcannon-local-test",
         enable_local_mcp=True,
@@ -325,7 +325,7 @@ def test_mcp_reports_missing_kubeconfig_before_allowlist() -> None:
                     await mcp_client.call_tool(
                         "collect_evidence", {"namespace": "kube-system"}
                     )
-                assert "RCA_KUBECONFIG_FILE is not configured." in str(
+                assert "RCANNON_KUBECONFIG_FILE is not configured." in str(
                     exc_info.value
                 )
 

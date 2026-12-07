@@ -17,11 +17,10 @@ services:
       RCANNON_DEFAULT_WORKFLOW: ${RCANNON_DEFAULT_WORKFLOW:-balanced}
       RCANNON_ENABLE_LOCAL_MCP: "false"
       RCANNON_UI_LOOPBACK_PUBLISH: "true"
-      RCA_KUBECONFIG_FILE: ${RCA_KUBECONFIG_FILE:+/etc/rcannon/kubeconfig}
-      KUBECONFIG_FILE: ${KUBECONFIG_FILE:+/etc/rcannon/kubeconfig}
+      RCANNON_KUBECONFIG_FILE: ${RCANNON_KUBECONFIG_FILE:+/etc/rcannon/kubeconfig}
     volumes:
       - type: bind
-        source: ${RCA_KUBECONFIG_FILE:-${KUBECONFIG_FILE:-./examples/k8s/unconfigured-kubeconfig.yaml}}
+        source: ${RCANNON_KUBECONFIG_FILE:-./examples/k8s/unconfigured-kubeconfig.yaml}
         target: /etc/rcannon/kubeconfig
         read_only: true
         bind:

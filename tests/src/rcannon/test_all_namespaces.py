@@ -82,7 +82,7 @@ def _settings(
         allowed_namespaces=allowed_namespaces,
         restrict_namespaces=restrict_namespaces,
         default_workflow=Workflow.BALANCED,
-        rca_kubeconfig_file=kubeconfig,
+        rcannon_kubeconfig_file=kubeconfig,
         enable_local_mcp=False,
     )
 

@@ -6,7 +6,7 @@ RCAnnon is a pure Python Kubernetes root cause analysis (RCA) service under `src
 
 ## Design Goals
 
-- **Flexible Deployment:** Run RCAnnon standalone with Python (`uv` + `uvicorn rcannon.server:create_app --factory`), with Docker Compose (`Dockerfile` + `compose.yaml` and `examples/local-mcp/compose.yaml` for Linux host-network `/mcp`), or directly inside a Kubernetes cluster (`ghcr.io/jkuzel02/rcannon` with read-only RBAC). All deployment modes share the same environment variables (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`, `RCANNON_API_TOKEN`, `RCANNON_ALLOWED_NAMESPACES`, and `RCA_KUBECONFIG_FILE` when running outside a cluster).
+- **Flexible Deployment:** Run RCAnnon standalone with Python (`uv` + `uvicorn rcannon.server:create_app --factory`), with Docker Compose (`Dockerfile` + `compose.yaml` and `examples/local-mcp/compose.yaml` for Linux host-network `/mcp`), or directly inside a Kubernetes cluster (`ghcr.io/jkuzel02/rcannon` with read-only RBAC). All deployment modes share the same environment variables (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL` and `OPENAI_MODEL`, `RCANNON_API_TOKEN`, `RCANNON_ALLOWED_NAMESPACES`, and `RCANNON_KUBECONFIG_FILE` when running outside a cluster).
 - **Single ASGI Server (Port `8000`):**
   - **Web UI (`/`):** Stateless run-and-view web interface that submits same-origin requests to `/ui/analyze` while keeping `RCANNON_API_TOKEN` server-side.
   - **REST API (`/api`):** `POST /api/analyze`, `GET /api/namespaces`, `GET /api/workflows`, `GET` / `PUT /api/workflows/default`, and `GET /api/health`.

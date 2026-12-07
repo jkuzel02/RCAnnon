@@ -19,7 +19,7 @@ def _settings(
 ) -> Settings:
     return Settings(
         openai_api_key="test-openai-key",
-        rca_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
+        rcannon_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
         allowed_namespaces=namespaces,
         rcannon_api_token=token,
         enable_local_mcp=False,

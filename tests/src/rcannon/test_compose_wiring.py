@@ -11,7 +11,6 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 def _fake_compose_env(
     *,
-    use_legacy_kubeconfig: bool = False,
     include_kubeconfig: bool = True,
     extra: dict[str, str] | None = None,
 ) -> dict[str, str]:
@@ -25,17 +24,11 @@ def _fake_compose_env(
     )
     env.pop("OPENAI_BASE_URL", None)
     env.pop("OPENAI_MODEL", None)
-    env.pop("RCA_KUBECONFIG_FILE", None)
-    env.pop("KUBECONFIG_FILE", None)
+    env.pop("RCANNON_KUBECONFIG_FILE", None)
     env.pop("RCANNON_UID", None)
     env.pop("RCANNON_GID", None)
     if include_kubeconfig:
-        key = (
-            "KUBECONFIG_FILE"
-            if use_legacy_kubeconfig
-            else "RCA_KUBECONFIG_FILE"
-        )
-        env[key] = "/tmp/fake-kubeconfig"
+        env["RCANNON_KUBECONFIG_FILE"] = "/tmp/fake-kubeconfig"
     if extra:
         env.update(extra)
     return env
@@ -70,7 +63,7 @@ def test_dockerfile_wiring() -> None:
     assert "UV_PYTHON_DOWNLOADS=never" in dockerfile
     assert "RCANNON_ENABLE_LOCAL_MCP=false" in dockerfile
     assert "RCANNON_UI_LOOPBACK_PUBLISH=true" not in dockerfile
-    assert "RCA_KUBECONFIG_FILE=/etc/rcannon/kubeconfig" in dockerfile
+    assert "RCANNON_KUBECONFIG_FILE=/etc/rcannon/kubeconfig" in dockerfile
     assert "UVICORN_LOG_CONFIG=/app/logging.json" in dockerfile
     assert "/app/src/rcannon/logging.json /app/logging.json" in dockerfile
     assert '"rcannon.server:create_app"' in dockerfile
@@ -92,8 +85,9 @@ def test_compose_default_wiring() -> None:
     assert env["RCANNON_ENABLE_LOCAL_MCP"] == "false"
     assert env["RCANNON_UI_LOOPBACK_PUBLISH"] == "true"
     assert env["RCANNON_ALLOWED_NAMESPACES"] == "default"
-    assert env["RCA_KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
-    assert env["KUBECONFIG_FILE"] == ""
+    assert env["RCANNON_KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
+    assert "RCA_KUBECONFIG_FILE" not in env
+    assert "KUBECONFIG_FILE" not in env
     assert env["OPENAI_BASE_URL"] == "https://api.openai.com/v1"
     assert env["OPENAI_MODEL"] == "gpt-4o-mini"
     assert "UVICORN_LOG_CONFIG" not in env
@@ -132,11 +126,10 @@ def test_compose_custom_provider_overrides() -> None:
     assert env["OPENAI_MODEL"] == "custom-model"
 
 
-def test_compose_legacy_kubeconfig_fallback_and_overrides() -> None:
+def test_compose_uid_gid_overrides() -> None:
     cfg = _run_compose_config(
         "compose.yaml",
         env=_fake_compose_env(
-            use_legacy_kubeconfig=True,
             extra={
                 "RCANNON_UID": "1000",
                 "RCANNON_GID": "1000",
@@ -146,7 +139,10 @@ def test_compose_legacy_kubeconfig_fallback_and_overrides() -> None:
     svc = cfg["services"]["rcannon"]
     assert svc["image"] == "ghcr.io/jkuzel02/rcannon:latest"
     assert svc["user"] == "1000:1000"
-    assert svc["environment"]["KUBECONFIG_FILE"] == "/etc/rcannon/kubeconfig"
+    assert (
+        svc["environment"]["RCANNON_KUBECONFIG_FILE"]
+        == "/etc/rcannon/kubeconfig"
+    )
     assert svc["volumes"][0]["source"] == "/tmp/fake-kubeconfig"
 
 
@@ -157,8 +153,7 @@ def test_compose_minimal_openai_key_only() -> None:
         "OPENAI_MODEL",
         "RCANNON_API_TOKEN",
         "RCANNON_ALLOWED_NAMESPACES",
-        "RCA_KUBECONFIG_FILE",
-        "KUBECONFIG_FILE",
+        "RCANNON_KUBECONFIG_FILE",
         "RCANNON_UID",
         "RCANNON_GID",
     ):
@@ -170,8 +165,7 @@ def test_compose_minimal_openai_key_only() -> None:
     svc_env = svc["environment"]
     assert svc_env["OPENAI_API_KEY"] == "sk-test-fake"
     assert svc_env["RCANNON_API_TOKEN"] == "rcannon-local-test"
-    assert svc_env["RCA_KUBECONFIG_FILE"] == ""
-    assert svc_env["KUBECONFIG_FILE"] == ""
+    assert svc_env["RCANNON_KUBECONFIG_FILE"] == ""
     assert svc_env["RCANNON_ALLOWED_NAMESPACES"] == ""
     assert svc_env["OPENAI_BASE_URL"] == "https://api.openai.com/v1"
     assert svc_env["OPENAI_MODEL"] == "gpt-4o-mini"
@@ -354,13 +348,32 @@ def test_docs_cover_standalone_compose_and_kubernetes_deployments() -> None:
     assert "Kubernetes" in getting_started
     assert "RCANNON_ENABLE_LOCAL_MCP=false" in getting_started
     assert (
-        getting_started.index("## Quick start")
+        getting_started.index("## 1. Deploy the testing cluster")
+        < getting_started.index("## 2. Deploy test Kubernetes manifests")
+        < getting_started.index("## 3. Deploy RCAnnon")
         < getting_started.index("### Option 1: Docker Compose")
         < getting_started.index("### Option 2: Kubernetes")
         < getting_started.index("### Option 3: Standalone Python (`uv`)")
-        < getting_started.index("## Run an analysis on local Kind")
-        < getting_started.index("## Clean up the lab")
+        < getting_started.index("## 4. Clean up")
     )
+    import yaml
+
+    for manifest in (
+        "examples/k8s/incidents/crashloop.yaml",
+        "examples/k8s/incidents/missing-configmap-key.yaml",
+        "examples/k8s/incidents/service-selector-mismatch.yaml",
+    ):
+        assert manifest in getting_started
+        manifest_path = REPO_ROOT / manifest
+        assert manifest_path.is_file()
+        docs = [
+            doc
+            for doc in yaml.safe_load_all(
+                manifest_path.read_text(encoding="utf-8")
+            )
+            if doc
+        ]
+        assert docs
 
     architecture = (REPO_ROOT / "docs/architecture.md").read_text(
         encoding="utf-8"

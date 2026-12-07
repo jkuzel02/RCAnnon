@@ -29,7 +29,7 @@ class Settings:
     openai_api_key: str | None = field(default=None, repr=False)
     openai_base_url: str = DEFAULT_OPENAI_BASE_URL
     openai_model: str = DEFAULT_OPENAI_MODEL
-    rca_kubeconfig_file: Path | None = None
+    rcannon_kubeconfig_file: Path | None = None
     allowed_namespaces: tuple[str, ...] = ()
     restrict_namespaces: bool = False
     rcannon_api_token: str | None = field(default=None, repr=False)
@@ -45,11 +45,11 @@ class Settings:
     def __post_init__(self) -> None:
         if (
             self.rcannon_api_token == "rcannon-local-test"
-            and self.rca_kubeconfig_file is not None
+            and self.rcannon_kubeconfig_file is not None
         ):
             raise ValueError(
                 "RCANNON_API_TOKEN must be replaced when "
-                "RCA_KUBECONFIG_FILE is configured."
+                "RCANNON_KUBECONFIG_FILE is configured."
             )
         if (
             self.rcannon_api_token == "rcannon-local-test"
@@ -88,9 +88,7 @@ class Settings:
                 "credentials, a query, or a fragment."
             )
 
-        rca_kubeconfig_file = (
-            read("RCA_KUBECONFIG_FILE") or read("KUBECONFIG_FILE")
-        )
+        rcannon_kubeconfig_file = read("RCANNON_KUBECONFIG_FILE")
         rcannon_api_token = read("RCANNON_API_TOKEN")
         if (
             rcannon_api_token
@@ -137,8 +135,10 @@ class Settings:
             openai_api_key=read("OPENAI_API_KEY") or None,
             openai_base_url=base_url,
             openai_model=read("OPENAI_MODEL") or DEFAULT_OPENAI_MODEL,
-            rca_kubeconfig_file=(
-                Path(rca_kubeconfig_file) if rca_kubeconfig_file else None
+            rcannon_kubeconfig_file=(
+                Path(rcannon_kubeconfig_file)
+                if rcannon_kubeconfig_file
+                else None
             ),
             allowed_namespaces=namespaces,
             restrict_namespaces=restrict_namespaces,

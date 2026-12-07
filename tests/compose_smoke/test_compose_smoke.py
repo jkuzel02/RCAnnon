@@ -60,7 +60,7 @@ def test_mock_upstream_serves_k8s_and_all_openai_modes_with_redaction(
             openai_api_key="sk-mock-smoke-key",
             openai_base_url=f"{base_url}/v1",
             openai_model="mock-model",
-            rca_kubeconfig_file=kubeconfig_path,
+            rcannon_kubeconfig_file=kubeconfig_path,
             allowed_namespaces=("demo",),
             rcannon_api_token="tok-mock-smoke",
             enable_local_mcp=False,
@@ -221,7 +221,7 @@ def test_smoke_checks_ui_submit_missing_kubeconfig_and_all_modes() -> None:
             if mode_state["missing_kubeconfig"]:
                 self._send_json(
                     503,
-                    {"detail": "RCA_KUBECONFIG_FILE is not configured."},
+                    {"detail": "RCANNON_KUBECONFIG_FILE is not configured."},
                 )
                 return
             workflow = payload["workflow"]
@@ -351,7 +351,7 @@ def test_smoke_checks_rest_and_disabled_mcp() -> None:
             if self.path == "/api/analyze":
                 self._send_json(
                     503,
-                    {"detail": "RCA_KUBECONFIG_FILE is not configured."},
+                    {"detail": "RCANNON_KUBECONFIG_FILE is not configured."},
                 )
             else:
                 self._send_json(404, {"detail": "Not Found"})

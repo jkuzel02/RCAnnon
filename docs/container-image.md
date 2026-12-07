@@ -19,30 +19,29 @@ server at `/mcp` (Streamable HTTP).
 | Variable | Required | Default | Notes |
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` | Yes | — | OpenAI or OpenAI-compatible provider key. |
-| `RCANNON_API_TOKEN` | No (Compose default: `rcannon-local-test`) | `""` (app) / `rcannon-local-test` (Compose) | Bearer token for `/api`. Replace `rcannon-local-test` with a generated token (`openssl rand -hex 32`) before configuring `RCA_KUBECONFIG_FILE` or exposing `/api` remotely; the app rejects `rcannon-local-test` when `RCA_KUBECONFIG_FILE` is set. |
+| `RCANNON_API_TOKEN` | No (Compose default: `rcannon-local-test`) | `""` (app) / `rcannon-local-test` (Compose) | Bearer token for `/api`. Replace `rcannon-local-test` with a generated token (`openssl rand -hex 32`) before configuring `RCANNON_KUBECONFIG_FILE` or exposing `/api` remotely; the app rejects `rcannon-local-test` when `RCANNON_KUBECONFIG_FILE` is set. |
 | `RCANNON_RESTRICT_NAMESPACES` | No | `false` | When `false`, RCAnnon discovers and lists all cluster namespaces (ignoring `RCANNON_ALLOWED_NAMESPACES`). Set `true` to enforce `RCANNON_ALLOWED_NAMESPACES`. |
 | `RCANNON_ALLOWED_NAMESPACES` | No | `""` | Comma-separated namespace allowlist (e.g. `demo,rca-01`), enforced only when `RCANNON_RESTRICT_NAMESPACES=true`. |
-| `RCA_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
+| `RCANNON_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
 | `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible base URL. |
 | `OPENAI_MODEL` | No | `gpt-4o-mini` | Model name passed to the provider. |
 | `RCANNON_DEFAULT_WORKFLOW` | No | `balanced` | Default workflow (`quick`, `balanced`, or `deep`). |
 | `RCANNON_UID` | No | `10001` | Container numeric user ID for reading host-owned `0600` kubeconfigs. |
 | `RCANNON_GID` | No | `10001` | Container numeric group ID matching `RCANNON_UID`. |
-| `KUBECONFIG_FILE` | No | — | Legacy alias for `RCA_KUBECONFIG_FILE` during transition. |
 | `RCANNON_ENABLE_LOCAL_MCP` | No | `false` | Hard-disabled in stock `compose.yaml`; enabled via `examples/local-mcp/compose.yaml` overlay (not an env override in stock Compose). |
 
 ## Configuration for Real Analysis
 
-Without `RCA_KUBECONFIG_FILE` and a generated `RCANNON_API_TOKEN`,
+Without `RCANNON_KUBECONFIG_FILE` and a generated `RCANNON_API_TOKEN`,
 `docker compose up -d` confirms container startup and loads the UI only—no
 cluster evidence is collected, no demo report is generated, and analysis
-requests return `503` (`RCA_KUBECONFIG_FILE is not configured.`).
+requests return `503` (`RCANNON_KUBECONFIG_FILE is not configured.`).
 
 To run real cluster analysis:
 
-1. Set `RCA_KUBECONFIG_FILE` in `.env` to the **absolute path** of a dedicated, read-only kubeconfig (`chmod 0600`) scoped to your target namespaces (see [Standalone Read-Only Kubeconfig](#standalone-read-only-kubeconfig) or [Kind setup](../examples/k8s/README.md)).
+1. Set `RCANNON_KUBECONFIG_FILE` in `.env` to the **absolute path** of a dedicated, read-only kubeconfig (`chmod 0600`) scoped to your target namespaces (see [Standalone Read-Only Kubeconfig](#standalone-read-only-kubeconfig) or [Kind setup](../examples/k8s/README.md)).
 2. Optionally set `RCANNON_RESTRICT_NAMESPACES=true` and `RCANNON_ALLOWED_NAMESPACES` in `.env` to restrict RCAnnon to a comma-separated namespace allowlist (for example `demo,rca-01`); leave `RCANNON_RESTRICT_NAMESPACES=false` (default) to discover and list all cluster namespaces permitted by your Kubernetes RBAC.
-3. Export a unique `RCANNON_API_TOKEN` in your current shell (required to replace Compose's `rcannon-local-test` default before configuring `RCA_KUBECONFIG_FILE` or any remote use). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
+3. Export a unique `RCANNON_API_TOKEN` in your current shell (required to replace Compose's `rcannon-local-test` default before configuring `RCANNON_KUBECONFIG_FILE` or any remote use). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
 
    ```sh
    export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
@@ -72,16 +71,14 @@ To run real cluster analysis:
 
 ## Standalone Read-Only Kubeconfig
 
-- Mount a single standalone kubeconfig file via `RCA_KUBECONFIG_FILE` (legacy
-  `KUBECONFIG_FILE` is supported during transition; for example, with embedded
-  certificate-authority/client-certificate data and a read-only ServiceAccount
-  or user scoped only to `RCANNON_ALLOWED_NAMESPACES`). Do not mount `~/.kube`
-  and do not use the Kind admin kubeconfig or open file permissions.
+- Mount a single standalone kubeconfig file via `RCANNON_KUBECONFIG_FILE` (for
+  example, with embedded certificate-authority/client-certificate data and a
+  read-only ServiceAccount or user scoped only to your target namespaces). Do
+  not mount `~/.kube` and do not use the Kind admin kubeconfig or open file
+  permissions.
   Note: `compose.yaml` clears `RCANNON_ALLOWED_NAMESPACES` whenever
   `RCANNON_API_TOKEN` is unset (so the `rcannon-local-test` fallback cannot
-  expose allowed namespaces even on older published images). Older container
-  images that only read `KUBECONFIG_FILE` will not see `RCA_KUBECONFIG_FILE`
-  unless `KUBECONFIG_FILE` is also set on the host.
+  expose allowed namespaces even on older published images).
 - Kind bootstrap grants the `demo` namespace only; for scenario namespaces
   (`rca-NN`), grant the same read-only `Role` and `RoleBinding` in the
   selected `rca-NN` namespace to the dedicated collector `ServiceAccount`
@@ -106,8 +103,8 @@ To run real cluster analysis:
 - Exposes REST on host loopback `127.0.0.1:8000` with `--no-proxy-headers`.
 - Hard-disables `/mcp` (`RCANNON_ENABLE_LOCAL_MCP=false`). Remote deployments
   must use defaults and never expose `/mcp` on public ingress.
-- Mounts `${RCA_KUBECONFIG_FILE}` (or legacy `${KUBECONFIG_FILE}`, absolute
-  path) read-only at `/etc/rcannon/kubeconfig` with `create_host_path: false`.
+- Mounts `${RCANNON_KUBECONFIG_FILE}` (absolute path) read-only at
+  `/etc/rcannon/kubeconfig` with `create_host_path: false`.
 
 ```sh
 docker compose up -d
@@ -147,8 +144,7 @@ docker compose down
 
 ## Local Python Development (`uv`)
 
-Native source runs can use `RCA_KUBECONFIG_FILE` (or `KUBECONFIG_FILE`)
-directly:
+Native source runs can use `RCANNON_KUBECONFIG_FILE` directly:
 
 ```sh
 uv run --locked --env-file .env uvicorn rcannon.server:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers

@@ -39,7 +39,7 @@ def _settings(
 ) -> Settings:
     return Settings(
         openai_api_key=api_key,
-        rca_kubeconfig_file=kubeconfig,
+        rcannon_kubeconfig_file=kubeconfig,
         allowed_namespaces=namespaces,
         restrict_namespaces=(
             bool(namespaces)
@@ -131,7 +131,7 @@ def _fake_collector_factory(
 
 
 def _fake_k8s_factory(
-    rca_kubeconfig_file: Path | None,
+    rcannon_kubeconfig_file: Path | None,
 ) -> tuple[Any, Any, Any]:
     return object(), object(), None
 
@@ -215,7 +215,7 @@ def test_ui_renders_missing_kubeconfig_and_no_namespaces_placeholder() -> None:
     with TestClient(app, client=LOCAL_CLIENT) as client:
         page = client.get("/", headers={"Host": LOCAL_HOST})
         assert page.status_code == 200
-        assert "RCA_KUBECONFIG_FILE" in page.text
+        assert "RCANNON_KUBECONFIG_FILE" in page.text
         assert "No namespaces available" in page.text
         assert "All namespaces" not in page.text
         assert "RCANNON_ALLOWED_NAMESPACES" not in page.text
@@ -382,7 +382,7 @@ def test_ui_unconfigured_token_and_missing_kubeconfig_errors() -> None:
         )
         assert resp.status_code == 503
         assert resp.json() == {
-            "detail": "RCA_KUBECONFIG_FILE is not configured."
+            "detail": "RCANNON_KUBECONFIG_FILE is not configured."
         }
 
 
@@ -1326,7 +1326,7 @@ def test_ui_empty_allowlist_and_no_kubeconfig_return_logged_config_error(
             )
             assert resp.status_code == 503
             assert resp.json() == {
-                "detail": "RCA_KUBECONFIG_FILE is not configured."
+                "detail": "RCANNON_KUBECONFIG_FILE is not configured."
             }
             # Blank incident fails validation even when unconfigured.
             blank_inc = client.post(
@@ -1619,7 +1619,7 @@ def test_ui_analyze_model_selection_error_and_generic_502_sanitized(
         openai_api_key=api_key,
         openai_base_url="https://example.invalid/v1",
         openai_model=bad_model,
-        rca_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
+        rcannon_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
         allowed_namespaces=("demo",),
         rcannon_api_token=token,
     )
@@ -2318,11 +2318,28 @@ def test_ui_header_logo_favicon_and_evidence_expand_threshold() -> None:
     assert ".site-brand" in css
     assert ".site-logo" in css
 
+    # Auto-sizing 3-row incident textarea with capped max-height.
+    assert 'rows="3"' in html
+    assert "autoResizeIncidentInput" in js
+    assert "resize: none;" in css
+    assert "max-height:" in css
+
     # Only collapse excerpts with a substantial hidden remainder and
-    # keep the Show more/Show less button on its own left-aligned line.
+    # style Show more/Show less as a distinct neutral chevron button.
     assert "EVIDENCE_EXCERPT_MIN_HIDDEN" in js
+    assert "evidence-expand-icon" in js
     btn_block = css.split(".evidence-expand-btn {", maxsplit=1)[1].split(
         "}", maxsplit=1
     )[0]
-    assert "display: block;" in btn_block
+    assert "display: flex;" in btn_block
+    assert "width: fit-content;" in btn_block
+    assert "background: var(--surface);" in btn_block
+    assert "var(--accent-soft)" not in btn_block
     assert "margin-left" not in btn_block
+
+    # Copy-as-Markdown report action and dark-mode readability styles.
+    assert 'id="copy-report-btn"' in html
+    assert "formatReportAsMarkdown" in js
+    assert ".btn-copy" in css
+    assert ".evidence-table tbody tr:hover" in css
+    assert "font-variant-numeric: tabular-nums;" in css
