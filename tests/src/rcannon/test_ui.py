@@ -2318,11 +2318,21 @@ def test_ui_header_logo_favicon_and_evidence_expand_threshold() -> None:
     assert ".site-brand" in css
     assert ".site-logo" in css
 
+    # Auto-sizing 3-row incident textarea with capped max-height.
+    assert 'rows="3"' in html
+    assert "autoResizeIncidentInput" in js
+    assert "resize: none;" in css
+    assert "max-height:" in css
+
     # Only collapse excerpts with a substantial hidden remainder and
-    # keep the Show more/Show less button on its own left-aligned line.
+    # style Show more/Show less as a distinct neutral chevron button.
     assert "EVIDENCE_EXCERPT_MIN_HIDDEN" in js
+    assert "evidence-expand-icon" in js
     btn_block = css.split(".evidence-expand-btn {", maxsplit=1)[1].split(
         "}", maxsplit=1
     )[0]
-    assert "display: block;" in btn_block
+    assert "display: flex;" in btn_block
+    assert "width: fit-content;" in btn_block
+    assert "background: var(--surface);" in btn_block
+    assert "var(--accent-soft)" not in btn_block
     assert "margin-left" not in btn_block

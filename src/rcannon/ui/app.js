@@ -1196,12 +1196,34 @@
     const toggleBtn = document.createElement("button");
     toggleBtn.type = "button";
     toggleBtn.className = "evidence-expand-btn";
-    toggleBtn.textContent = "Show more";
     toggleBtn.setAttribute("aria-expanded", "false");
+
+    const chevron = document.createElementNS(SVG_NS, "svg");
+    chevron.setAttribute("class", "evidence-expand-icon");
+    chevron.setAttribute("viewBox", "0 0 24 24");
+    chevron.setAttribute("width", "14");
+    chevron.setAttribute("height", "14");
+    chevron.setAttribute("fill", "none");
+    chevron.setAttribute("stroke", "currentColor");
+    chevron.setAttribute("stroke-width", "2.25");
+    chevron.setAttribute("stroke-linecap", "round");
+    chevron.setAttribute("stroke-linejoin", "round");
+    chevron.setAttribute("aria-hidden", "true");
+    chevron.setAttribute("focusable", "false");
+    const chevronPath = document.createElementNS(SVG_NS, "polyline");
+    chevronPath.setAttribute("points", "6 9 12 15 18 9");
+    chevron.appendChild(chevronPath);
+
+    const toggleLabel = document.createElement("span");
+    toggleLabel.textContent = "Show more";
+
+    toggleBtn.appendChild(chevron);
+    toggleBtn.appendChild(toggleLabel);
+
     toggleBtn.addEventListener("click", () => {
       expanded = !expanded;
       textSpan.textContent = expanded ? fullText : preview;
-      toggleBtn.textContent = expanded ? "Show less" : "Show more";
+      toggleLabel.textContent = expanded ? "Show less" : "Show more";
       toggleBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
     });
 
@@ -1363,6 +1385,20 @@
     }
     reportHeading.focus({ preventScroll: true });
   }
+
+  function autoResizeIncidentInput() {
+    incidentInput.style.height = "auto";
+    const maxHeight = parseFloat(
+      window.getComputedStyle(incidentInput).maxHeight
+    );
+    const nextHeight = Number.isFinite(maxHeight)
+      ? Math.min(incidentInput.scrollHeight, maxHeight)
+      : incidentInput.scrollHeight;
+    incidentInput.style.height = nextHeight + "px";
+  }
+
+  incidentInput.addEventListener("input", autoResizeIncidentInput);
+  autoResizeIncidentInput();
 
   incidentInput.addEventListener("keydown", (event) => {
     if (
