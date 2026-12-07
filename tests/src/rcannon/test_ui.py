@@ -29,6 +29,7 @@ def _settings(
     *,
     token: str | None = "ui-secret-bearer-token",
     namespaces: tuple[str, ...] = ("demo", "rca-01"),
+    restrict_namespaces: bool | None = None,
     api_key: str | None = "ui-secret-openai-key",
     kubeconfig: Path | None = Path("/tmp/ui-secret-kubeconfig.yaml"),
     default_workflow: Workflow = Workflow.BALANCED,
@@ -40,6 +41,11 @@ def _settings(
         openai_api_key=api_key,
         rca_kubeconfig_file=kubeconfig,
         allowed_namespaces=namespaces,
+        restrict_namespaces=(
+            bool(namespaces)
+            if restrict_namespaces is None
+            else restrict_namespaces
+        ),
         rcannon_api_token=token,
         default_workflow=default_workflow,
         allow_remote_ui=allow_remote_ui,
@@ -198,10 +204,11 @@ def test_ui_serves_html_css_js_with_allowlist_and_default_workflow() -> None:
         assert '<option value="quick" selected>' in refreshed.text
 
 
-def test_ui_renders_missing_kubeconfig_notice_with_all_namespaces() -> None:
+def test_ui_renders_missing_kubeconfig_and_no_namespaces_placeholder() -> None:
     settings = _settings(
         kubeconfig=None,
         namespaces=(),
+        restrict_namespaces=False,
         token="rcannon-local-test",
     )
     app = create_app(settings)
@@ -209,9 +216,8 @@ def test_ui_renders_missing_kubeconfig_notice_with_all_namespaces() -> None:
         page = client.get("/", headers={"Host": LOCAL_HOST})
         assert page.status_code == 200
         assert "RCA_KUBECONFIG_FILE" in page.text
-        assert '<option value="all" selected>All namespaces</option>' in (
-            page.text
-        )
+        assert "No namespaces available" in page.text
+        assert "All namespaces" not in page.text
         assert "RCANNON_ALLOWED_NAMESPACES" not in page.text
 
 

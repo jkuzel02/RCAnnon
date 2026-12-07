@@ -31,6 +31,7 @@ class Settings:
     openai_model: str = DEFAULT_OPENAI_MODEL
     rca_kubeconfig_file: Path | None = None
     allowed_namespaces: tuple[str, ...] = ()
+    restrict_namespaces: bool = False
     rcannon_api_token: str | None = field(default=None, repr=False)
     default_workflow: Workflow = Workflow.BALANCED
     enable_local_mcp: bool = False
@@ -115,6 +116,10 @@ class Settings:
                 "RCANNON_DEFAULT_WORKFLOW must be quick, balanced, or deep."
             ) from None
 
+        restrict_namespaces = _parse_bool_env(
+            read("RCANNON_RESTRICT_NAMESPACES"),
+            "RCANNON_RESTRICT_NAMESPACES",
+        )
         enable_local_mcp = _parse_bool_env(
             read("RCANNON_ENABLE_LOCAL_MCP"),
             "RCANNON_ENABLE_LOCAL_MCP",
@@ -136,6 +141,7 @@ class Settings:
                 Path(rca_kubeconfig_file) if rca_kubeconfig_file else None
             ),
             allowed_namespaces=namespaces,
+            restrict_namespaces=restrict_namespaces,
             rcannon_api_token=rcannon_api_token or None,
             default_workflow=default_workflow,
             enable_local_mcp=enable_local_mcp,

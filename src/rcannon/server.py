@@ -20,7 +20,6 @@ from starlette.routing import Route
 
 from rcannon.config import Settings
 from rcannon.contracts import (
-    ALL_NAMESPACES,
     EvidenceRow,
     NonBlankText,
     RCAReport,
@@ -157,7 +156,7 @@ def _ui_status_reason(
 class AnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    namespace: NonBlankText = ALL_NAMESPACES
+    namespace: NonBlankText
     incident: NonBlankText
     workflow: Workflow | None = None
     time_window: TimeWindow | None = None
@@ -179,7 +178,7 @@ class AnalyzeResponse(BaseModel):
 class UIAnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    namespace: str = ALL_NAMESPACES
+    namespace: str
     incident: NonBlankText
     workflow: Workflow | None = None
 
@@ -494,11 +493,11 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
 
     @mcp.tool()
     async def analyze_incident(
+        namespace: str,
         incident: str,
-        namespace: str = ALL_NAMESPACES,
         workflow: str | None = None,
     ) -> dict[str, Any]:
-        """Analyze a Kubernetes incident (all namespaces by default)."""
+        """Analyze a Kubernetes incident in the target namespace."""
         started = time.perf_counter()
         logger.info("MCP tool started tool=analyze_incident")
         try:
@@ -561,10 +560,8 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
         }
 
     @mcp.tool()
-    async def collect_evidence(
-        namespace: str = ALL_NAMESPACES,
-    ) -> dict[str, Any]:
-        """Collect redacted evidence (defaults to all namespaces)."""
+    async def collect_evidence(namespace: str) -> dict[str, Any]:
+        """Collect redacted evidence for the target namespace."""
         started = time.perf_counter()
         logger.info("MCP tool started tool=collect_evidence")
         try:
@@ -965,6 +962,7 @@ def create_app(
                 resolved_settings.rca_kubeconfig_file is not None
             ),
             api_token_configured=bool(resolved_settings.rcannon_api_token),
+            restrict_namespaces=resolved_settings.restrict_namespaces,
         )
         return HTMLResponse(
             content=document,
@@ -1261,7 +1259,7 @@ def create_app(
     async def list_namespaces() -> dict[str, Any]:
         return {
             "namespaces": await shared_service.list_namespaces(),
-            "default": ALL_NAMESPACES,
+            "restricted": resolved_settings.restrict_namespaces,
         }
 
     @app.get("/api/workflows", dependencies=auth_dep)

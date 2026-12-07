@@ -26,6 +26,7 @@ def _settings(*, enable_local_mcp: bool) -> Settings:
         openai_api_key="test-openai-key",
         rca_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
         allowed_namespaces=("demo",),
+        restrict_namespaces=True,
         rcannon_api_token="test-secret-token",
         enable_local_mcp=enable_local_mcp,
     )

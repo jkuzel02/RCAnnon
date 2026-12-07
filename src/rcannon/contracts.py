@@ -19,7 +19,6 @@ from pydantic import (
 
 
 _NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
-ALL_NAMESPACES = "all"
 NonBlankText = Annotated[str, StringConstraints(pattern=r"\S")]
 type EvidenceValue = (
     None | bool | int | FiniteFloat | str
