@@ -1,6 +1,6 @@
 # RCAnnon Architecture
 
-RCAnnon is a pure Python Kubernetes root cause analysis (RCA) service under `src/`. It provides a single ASGI application (`rcannon.server:create_app`) on port `8000` with a stateless Web UI (`/`), a bearer-authenticated FastAPI REST API (`/api`), and an opt-in local-only FastMCP server (`/mcp`), backed by three selectable LangGraph workflows (**Quick** / `base`, **Balanced** / `optimal`, and **Deep** / `mas`). See the [User Guide](user-guide.md) for interface usage and examples.
+RCAnnon is a pure Python Kubernetes root cause analysis (RCA) service under `src/`. It provides a single ASGI application (`rcannon.server:create_app`) on port `8000` with a stateless Web UI (`/`), a bearer-authenticated FastAPI REST API (`/api`), and an opt-in local-only FastMCP server (`/mcp`), backed by three selectable LangGraph workflows (`quick`, `balanced`, and `deep`). See the [User Guide](user-guide.md) for interface usage and examples.
 
 ![RCAnnon Architecture](diagrams/architecture.svg)
 
@@ -15,7 +15,7 @@ RCAnnon is a pure Python Kubernetes root cause analysis (RCA) service under `src
 
 ## Runtime Flow
 
-1. **Request (`/`, `/api`, or `/mcp`):** A caller selects a workflow (`base`, `optimal`, or `mas`)—or uses the configured default—and targets one allowlisted namespace in the configured cluster.
+1. **Request (`/`, `/api`, or `/mcp`):** A caller selects a workflow (`quick`, `balanced`, or `deep`)—or uses the configured default—and targets one allowlisted namespace in the configured cluster.
 2. **Collect Evidence:** The Kubernetes Evidence Service gathers the read-only namespace snapshot in memory and redacts ConfigMap values.
 3. **Run Workflow:** `LangGraph` executes the selected workflow against the OpenAI-compatible model provider and returns free text in Baseline or a model output validated against the RCA JSON shape in Optimal and MAS.
 

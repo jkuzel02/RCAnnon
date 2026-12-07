@@ -126,7 +126,7 @@ def check_ui_cross_origin_rejected(
             json={
                 "namespace": namespace,
                 "incident": DEFAULT_INCIDENT,
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
     _assert_no_secrets(resp.text, forbidden_secrets)
@@ -154,7 +154,7 @@ def check_ui_missing_kubeconfig(
             json={
                 "namespace": namespace,
                 "incident": DEFAULT_INCIDENT,
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
     _assert_no_secrets(resp.text, forbidden_secrets)
@@ -182,7 +182,7 @@ def check_ui_all_modes(
     origin = _origin_for_base_url(base_url)
     url = f"{base_url.rstrip('/')}{ui_analyze_path}"
     with _http_client(timeout=30.0) as client:
-        for workflow in ("base", "optimal", "mas"):
+        for workflow in ("quick", "balanced", "deep"):
             resp = client.post(
                 url,
                 headers={"Origin": origin},
@@ -245,7 +245,7 @@ def check_rest_default(
                 f"GET /api/workflows returned {workflows.status_code}."
             )
         wf_body = workflows.json()
-        if wf_body.get("workflows") != ["base", "optimal", "mas"]:
+        if wf_body.get("workflows") != ["quick", "balanced", "deep"]:
             raise AssertionError(f"Unexpected workflows list: {wf_body!r}.")
 
         if expect_missing_kubeconfig:
@@ -255,7 +255,7 @@ def check_rest_default(
                 json={
                     "namespace": namespace,
                     "incident": DEFAULT_INCIDENT,
-                    "workflow": "optimal",
+                    "workflow": "balanced",
                 },
             )
             if analyze.status_code != 503:
@@ -295,7 +295,7 @@ def _validate_analyze_payload(
         )
     report = data.get("report")
     _assert_no_secrets(str(report), forbidden_secrets)
-    if expected_workflow == "base":
+    if expected_workflow == "quick":
         if not isinstance(report, str) or not report.strip():
             raise AssertionError("Baseline report must be non-empty text.")
         if "invoice-settings" not in report.lower():
@@ -328,7 +328,7 @@ def check_rest_all_modes(
             json={
                 "namespace": "kube-system",
                 "incident": DEFAULT_INCIDENT,
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
         if denied.status_code != 403:
@@ -337,7 +337,7 @@ def check_rest_all_modes(
                 "expected 403."
             )
 
-        for workflow in ("base", "optimal", "mas"):
+        for workflow in ("quick", "balanced", "deep"):
             resp = client.post(
                 f"{base_url}/api/analyze",
                 headers=headers,
@@ -377,7 +377,7 @@ def check_local_mcp_enabled(base_url: str) -> None:
                 )
             result = await client.call_tool("list_workflows", {})
             rendered = str(result)
-            for wf in ("base", "optimal", "mas"):
+            for wf in ("quick", "balanced", "deep"):
                 if wf not in rendered:
                     raise AssertionError(
                         f"MCP list_workflows output missing {wf!r}: "
@@ -681,8 +681,8 @@ def run_mock_all_modes_smoke(
                     "Canary credential leaked to mock OpenAI provider."
                 )
             for role in (
-                "base",
-                "optimal",
+                "quick",
+                "balanced",
                 "mas_configuration",
                 "mas_networking",
                 "mas_events",

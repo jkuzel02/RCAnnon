@@ -48,7 +48,7 @@ class _SpyAnalysisService:
         workflow: Workflow | str | None = None,
     ) -> str | RCAReport:
         self.calls.append((context, workflow))
-        if workflow == Workflow.BASE:
+        if workflow == Workflow.QUICK:
             return "Baseline free-text RCA."
         return _sample_report()
 
@@ -99,7 +99,7 @@ def _fake_k8s_factory():
         "Hello, TEST!",
     ],
 )
-@pytest.mark.parametrize("workflow", ["base", "optimal", "mas"])
+@pytest.mark.parametrize("workflow", ["quick", "balanced", "deep"])
 def test_connectivity_probe_short_circuits_without_llm(
     probe: str, workflow: str
 ) -> None:
@@ -147,7 +147,7 @@ def test_real_incident_containing_word_test_is_not_short_circuited() -> None:
             json={
                 "namespace": "demo",
                 "incident": "test pod is crashing with OOMKilled",
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
     assert resp.status_code == 200, resp.text
@@ -167,7 +167,7 @@ def test_real_incident_containing_word_test_is_not_short_circuited() -> None:
         "Write a poem about autumn",
     ],
 )
-@pytest.mark.parametrize("workflow", ["base", "optimal", "mas"])
+@pytest.mark.parametrize("workflow", ["quick", "balanced", "deep"])
 def test_off_topic_query_returns_polite_refusal(
     query: str, workflow: str
 ) -> None:
@@ -228,7 +228,7 @@ def test_real_kubernetes_symptoms_pass_off_topic_guardrail(
             json={
                 "namespace": "demo",
                 "incident": incident,
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
     assert resp.status_code == 200, resp.text

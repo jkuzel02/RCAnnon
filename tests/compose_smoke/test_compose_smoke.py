@@ -72,17 +72,17 @@ def test_mock_upstream_serves_k8s_and_all_openai_modes_with_redaction(
                 base_res = await service.analyze(
                     namespace="demo",
                     incident="Invoice worker pod fails to start",
-                    workflow=Workflow.BASE,
+                    workflow=Workflow.QUICK,
                 )
                 opt_res = await service.analyze(
                     namespace="demo",
                     incident="Invoice worker pod fails to start",
-                    workflow=Workflow.OPTIMAL,
+                    workflow=Workflow.BALANCED,
                 )
                 mas_res = await service.analyze(
                     namespace="demo",
                     incident="Invoice worker pod fails to start",
-                    workflow=Workflow.MAS,
+                    workflow=Workflow.DEEP,
                 )
                 return base_res, opt_res, mas_res
             finally:
@@ -92,24 +92,24 @@ def test_mock_upstream_serves_k8s_and_all_openai_modes_with_redaction(
             asyncio.run(_run_all())
         )
 
-        assert base_wf == Workflow.BASE
+        assert base_wf == Workflow.QUICK
         assert isinstance(base_report, str)
         assert "invoice-settings" in base_report
         assert DEFAULT_CANARY not in base_report
 
-        assert opt_wf == Workflow.OPTIMAL
+        assert opt_wf == Workflow.BALANCED
         assert isinstance(opt_report, RCAReport)
         assert "invoice-settings" in opt_report.cause.lower()
 
-        assert mas_wf == Workflow.MAS
+        assert mas_wf == Workflow.DEEP
         assert isinstance(mas_report, RCAReport)
         assert "invoice-settings" in mas_report.cause.lower()
 
         with httpx.Client(trust_env=False, timeout=5.0) as client:
             stats = client.get(f"{base_url}/stats").json()
         assert stats["canary_leaked"] is False
-        assert stats["openai_roles"]["base"] >= 1
-        assert stats["openai_roles"]["optimal"] >= 1
+        assert stats["openai_roles"]["quick"] >= 1
+        assert stats["openai_roles"]["balanced"] >= 1
         assert stats["openai_roles"]["mas_configuration"] >= 1
         assert stats["openai_roles"]["mas_networking"] >= 1
         assert stats["openai_roles"]["mas_events"] >= 1
@@ -225,7 +225,7 @@ def test_smoke_checks_ui_submit_missing_kubeconfig_and_all_modes() -> None:
                 )
                 return
             workflow = payload["workflow"]
-            if workflow == "base":
+            if workflow == "quick":
                 report: Any = (
                     "ConfigMap invoice-settings is missing key "
                     "invoice-layout."
@@ -333,8 +333,8 @@ def test_smoke_checks_rest_and_disabled_mcp() -> None:
                 self._send_json(
                     200,
                     {
-                        "workflows": ["base", "optimal", "mas"],
-                        "default": "optimal",
+                        "workflows": ["quick", "balanced", "deep"],
+                        "default": "balanced",
                     },
                 )
             else:
@@ -375,7 +375,7 @@ def test_smoke_checks_container_log_timestamps_and_sanitization() -> None:
             "2026-12-05T21:26:10.001Z INFO:     Started server process [1]",
             (
                 "2026-12-05T21:26:10.010Z INFO rcannon.server: "
-                "RCAnnon service started default_workflow=optimal"
+                "RCAnnon service started default_workflow=balanced"
             ),
             (
                 "2026-12-05T21:26:10.020Z INFO:     "
@@ -416,7 +416,7 @@ def test_smoke_checks_container_log_timestamps_and_sanitization() -> None:
     duplicate_rcannon = (
         valid_logs
         + "\n2026-12-05T21:26:10.011Z INFO rcannon.server: "
-        "RCAnnon service started default_workflow=optimal"
+        "RCAnnon service started default_workflow=balanced"
     )
     with pytest.raises(AssertionError, match="duplicate"):
         check_container_logs(duplicate_rcannon)

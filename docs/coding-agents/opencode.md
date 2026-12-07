@@ -68,4 +68,4 @@ Add `--global` to store the entry in your user-level config.
 Restart OpenCode (or check MCP connection status with `opencode mcp list` / `/status`), then ask:
 
 - *"Call `list_workflows` on the `rcannon` MCP server."*
-- *"Use RCAnnon `analyze_incident` in namespace `demo` with workflow `optimal` to investigate `example-api` CrashLoopBackOff."*
+- *"Use RCAnnon `analyze_incident` in namespace `demo` with workflow `balanced` to investigate `example-api` CrashLoopBackOff."*

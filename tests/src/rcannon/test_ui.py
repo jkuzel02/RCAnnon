@@ -31,7 +31,7 @@ def _settings(
     namespaces: tuple[str, ...] = ("demo", "rca-01"),
     api_key: str | None = "ui-secret-openai-key",
     kubeconfig: Path | None = Path("/tmp/ui-secret-kubeconfig.yaml"),
-    default_workflow: Workflow = Workflow.OPTIMAL,
+    default_workflow: Workflow = Workflow.BALANCED,
     allow_remote_ui: bool = False,
     ui_loopback_publish: bool = False,
     enable_local_mcp: bool = False,
@@ -48,7 +48,7 @@ def _settings(
     )
 
 
-def _sample_report(label: str = "optimal") -> RCAReport:
+def _sample_report(label: str = "balanced") -> RCAReport:
     return RCAReport(
         cause=f"Missing ConfigMap key ({label})",
         causal_chain=(
@@ -84,11 +84,11 @@ class _StubAnalysisService:
             raise self._error
         if self._result is not None:
             return self._result
-        if workflow == Workflow.BASE:
+        if workflow == Workflow.QUICK:
             return "Baseline free-text RCA.\nLine 2 <script>alert(1)</script>"
-        if workflow == Workflow.MAS:
-            return _sample_report("mas")
-        return _sample_report("optimal")
+        if workflow == Workflow.DEEP:
+            return _sample_report("deep")
+        return _sample_report("balanced")
 
     async def close(self) -> None:
         return None
@@ -148,7 +148,7 @@ def _local_headers(
 
 
 def test_ui_serves_html_css_js_with_allowlist_and_default_workflow() -> None:
-    settings = _settings(default_workflow=Workflow.MAS)
+    settings = _settings(default_workflow=Workflow.DEEP)
     service = RCAnnonService(
         settings,
         analysis_service=_StubAnalysisService(),
@@ -170,7 +170,7 @@ def test_ui_serves_html_css_js_with_allowlist_and_default_workflow() -> None:
         html = page.text
         assert '<option value="demo">demo</option>' in html
         assert '<option value="rca-01">rca-01</option>' in html
-        assert '<option value="mas" selected>' in html
+        assert '<option value="deep" selected>' in html
         assert 'name="incident"' in html
         assert 'href="/ui/styles.css"' in html
         assert 'src="/ui/app.js"' in html
@@ -190,12 +190,12 @@ def test_ui_serves_html_css_js_with_allowlist_and_default_workflow() -> None:
         upd = client.put(
             "/api/workflows/default",
             headers={"Authorization": "Bearer ui-secret-bearer-token"},
-            json={"workflow": "base"},
+            json={"workflow": "quick"},
         )
         assert upd.status_code == 200
         refreshed = client.get("/", headers={"Host": LOCAL_HOST})
         assert refreshed.status_code == 200
-        assert '<option value="base" selected>' in refreshed.text
+        assert '<option value="quick" selected>' in refreshed.text
 
 
 def test_ui_renders_missing_kubeconfig_and_empty_allowlist_notices() -> None:
@@ -214,7 +214,7 @@ def test_ui_renders_missing_kubeconfig_and_empty_allowlist_notices() -> None:
 
 def test_ui_analyze_all_modes_and_preserves_process_default() -> None:
     stub = _StubAnalysisService()
-    settings = _settings(default_workflow=Workflow.OPTIMAL)
+    settings = _settings(default_workflow=Workflow.BALANCED)
     service = RCAnnonService(
         settings,
         analysis_service=stub,
@@ -232,12 +232,12 @@ def test_ui_analyze_all_modes_and_preserves_process_default() -> None:
             json={
                 "namespace": "demo",
                 "incident": "Pod failing",
-                "workflow": "base",
+                "workflow": "quick",
             },
         )
         assert base_resp.status_code == 200, base_resp.text
         base_data = base_resp.json()
-        assert base_data["workflow"] == "base"
+        assert base_data["workflow"] == "quick"
         assert isinstance(base_data["report"], str)
         assert "Baseline free-text RCA." in base_data["report"]
 
@@ -248,12 +248,12 @@ def test_ui_analyze_all_modes_and_preserves_process_default() -> None:
             json={
                 "namespace": "demo",
                 "incident": "Pod failing",
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
         assert opt_resp.status_code == 200, opt_resp.text
         opt_data = opt_resp.json()
-        assert opt_data["workflow"] == "optimal"
+        assert opt_data["workflow"] == "balanced"
         assert set(opt_data["report"].keys()) == {
             "cause",
             "causal_chain",
@@ -269,13 +269,13 @@ def test_ui_analyze_all_modes_and_preserves_process_default() -> None:
             json={
                 "namespace": "rca-01",
                 "incident": "DNS lookup failing",
-                "workflow": "mas",
+                "workflow": "deep",
             },
         )
         assert mas_resp.status_code == 200, mas_resp.text
         mas_data = mas_resp.json()
-        assert mas_data["workflow"] == "mas"
-        assert mas_data["report"]["cause"] == "Missing ConfigMap key (mas)"
+        assert mas_data["workflow"] == "deep"
+        assert mas_data["report"]["cause"] == "Missing ConfigMap key (deep)"
         assert set(mas_data["report"].keys()) == {
             "cause",
             "causal_chain",
@@ -287,13 +287,13 @@ def test_ui_analyze_all_modes_and_preserves_process_default() -> None:
         # UI submissions must not mutate process-local default workflow.
         default_check = client.get("/api/workflows/default", headers=auth)
         assert default_check.status_code == 200
-        assert default_check.json() == {"workflow": "optimal"}
+        assert default_check.json() == {"workflow": "balanced"}
 
         # Omitting workflow uses current process default workflow.
         upd = client.put(
             "/api/workflows/default",
             headers=auth,
-            json={"workflow": "base"},
+            json={"workflow": "quick"},
         )
         assert upd.status_code == 200
         default_run = client.post(
@@ -302,7 +302,7 @@ def test_ui_analyze_all_modes_and_preserves_process_default() -> None:
             json={"namespace": "demo", "incident": "Pod failing"},
         )
         assert default_run.status_code == 200
-        assert default_run.json()["workflow"] == "base"
+        assert default_run.json()["workflow"] == "quick"
 
 
 def test_ui_dispatch_attaches_configured_bearer_and_ignores_client_auth(
@@ -332,7 +332,7 @@ def test_ui_dispatch_attaches_configured_bearer_and_ignores_client_auth(
             json={
                 "namespace": "demo",
                 "incident": "Pod failing",
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
         assert resp.status_code == 200, resp.text
@@ -722,7 +722,7 @@ def test_ui_no_credential_exposure_in_assets_responses_or_logs(
                     json={
                         "namespace": "demo",
                         "incident": incident_canary,
-                        "workflow": "optimal",
+                        "workflow": "balanced",
                     },
                 ),
             ]
@@ -958,8 +958,8 @@ def test_ui_missing_openai_key_unexpected_error_and_html_escaping() -> None:
 
     rendered = render_ui_page(
         allowed_namespaces=('demo"><script>alert(1)</script>',),
-        workflows=["base", "optimal", "mas"],
-        default_workflow=Workflow.OPTIMAL,
+        workflows=["quick", "balanced", "deep"],
+        default_workflow=Workflow.BALANCED,
         kubeconfig_configured=True,
         api_token_configured=True,
     )
@@ -1312,7 +1312,7 @@ def test_ui_empty_allowlist_and_no_kubeconfig_return_logged_config_error(
                 json={
                     "namespace": "",
                     "incident": "Pods stuck in CrashLoopBackOff",
-                    "workflow": "optimal",
+                    "workflow": "balanced",
                 },
             )
             assert resp.status_code == 503
@@ -1326,7 +1326,7 @@ def test_ui_empty_allowlist_and_no_kubeconfig_return_logged_config_error(
                 json={
                     "namespace": "",
                     "incident": "   ",
-                    "workflow": "optimal",
+                    "workflow": "balanced",
                 },
             )
             assert blank_inc.status_code == 422
@@ -1458,7 +1458,7 @@ def test_ui_logging_start_outcomes_server_failures_and_redaction(
                 json={
                     "namespace": "demo",
                     "incident": incident_canary,
-                    "workflow": "optimal",
+                    "workflow": "balanced",
                 },
             )
             assert ok_resp.status_code == 200
@@ -1518,12 +1518,12 @@ def test_ui_logging_start_outcomes_server_failures_and_redaction(
         assert record.exc_text is None
     joined = "\n".join(r.getMessage() for r in rcannon_records)
 
-    assert "Web UI request started path=/ui/analyze workflow=optimal" in (
+    assert "Web UI request started path=/ui/analyze workflow=balanced" in (
         joined
     )
     assert (
         "Web UI request completed path=/ui/analyze status=200 "
-        "workflow=optimal duration_ms="
+        "workflow=balanced duration_ms="
     ) in joined
     assert "Web UI request rejected path=/ui/analyze status=403" in joined
     assert "Web UI request failed path=/ui/analyze status=415" in joined
@@ -1655,7 +1655,7 @@ def test_ui_analyze_model_selection_error_and_generic_502_sanitized(
                     json={
                         "namespace": "demo",
                         "incident": "Pod failing",
-                        "workflow": "optimal",
+                        "workflow": "balanced",
                     },
                 )
                 assert resp.status_code == 502
@@ -1675,7 +1675,7 @@ def test_ui_analyze_model_selection_error_and_generic_502_sanitized(
                     json={
                         "namespace": "demo",
                         "incident": "Pod failing",
-                        "workflow": "optimal",
+                        "workflow": "balanced",
                     },
                 )
                 assert resp.status_code == 502
@@ -1977,7 +1977,7 @@ def test_ui_incident_enter_submits_and_shift_enter_adds_newline() -> None:
 def test_ui_workflow_labels_indicate_token_usage_and_keep_wire_values(
 ) -> None:
     repo_root = Path(__file__).resolve().parents[3]
-    settings = _settings(default_workflow=Workflow.OPTIMAL)
+    settings = _settings(default_workflow=Workflow.BALANCED)
     service = RCAnnonService(
         settings,
         analysis_service=_StubAnalysisService(),
@@ -1992,12 +1992,12 @@ def test_ui_workflow_labels_indicate_token_usage_and_keep_wire_values(
         js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
 
         # Dropdown keeps wire values with concise labels.
-        assert '<option value="base">Quick (Plain text)</option>' in html
+        assert '<option value="quick">Quick (Plain text)</option>' in html
         assert (
-            '<option value="optimal" selected>'
+            '<option value="balanced" selected>'
             "Balanced (Structured RCA)</option>"
         ) in html
-        assert '<option value="mas">Deep (Multi-Agent RCA)</option>' in html
+        assert '<option value="deep">Deep (Multi-Agent RCA)</option>' in html
         assert "Low tokens" not in html
         assert "Medium tokens" not in html
         assert "High tokens" not in html
@@ -2010,7 +2010,7 @@ def test_ui_workflow_labels_indicate_token_usage_and_keep_wire_values(
             assert old_label not in html
 
         # Switching default via REST updates the preselected option.
-        for wire_value in ("base", "mas"):
+        for wire_value in ("quick", "deep"):
             upd = client.put(
                 "/api/workflows/default",
                 headers={"Authorization": "Bearer ui-secret-bearer-token"},
@@ -2021,9 +2021,9 @@ def test_ui_workflow_labels_indicate_token_usage_and_keep_wire_values(
             assert f'<option value="{wire_value}" selected>' in refreshed
 
     # Browser JS maps wire values to short labels for summary display.
-    assert 'base: "Quick"' in js
-    assert 'optimal: "Balanced"' in js
-    assert 'mas: "Deep"' in js
+    assert 'quick: "Quick"' in js
+    assert 'balanced: "Balanced"' in js
+    assert 'deep: "Deep"' in js
     assert "formatWorkflowLabel(data.workflow)" in js
     assert "summaryWorkflow.textContent = data.workflow;" not in js
 
@@ -2035,9 +2035,9 @@ def test_ui_workflow_labels_indicate_token_usage_and_keep_wire_values(
         "Quick",
         "Balanced",
         "Deep",
-        "`base`",
-        "`optimal`",
-        "`mas`",
+        "`quick`",
+        "`balanced`",
+        "`deep`",
         "Low tokens",
         "Medium tokens",
         "High tokens",

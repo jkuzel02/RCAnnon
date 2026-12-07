@@ -45,7 +45,7 @@ def _valid_rca_payload(cause: str = "Missing ConfigMap key") -> str:
     )
 
 
-def _settings(default_workflow: Workflow = Workflow.OPTIMAL) -> Settings:
+def _settings(default_workflow: Workflow = Workflow.BALANCED) -> Settings:
     return Settings(
         openai_api_key="sk-test-secret",
         openai_base_url="https://example.invalid/v1",
@@ -108,7 +108,7 @@ def test_baseline_default_mode_and_payload() -> None:
 
     fake_client = FakeOpenAIClient(handler)
     service = AnalysisService(
-        _settings(default_workflow=Workflow.BASE), client=fake_client
+        _settings(default_workflow=Workflow.QUICK), client=fake_client
     )
     incident = _load_incident()
 
@@ -129,11 +129,11 @@ def test_optimal_override_and_strict_report() -> None:
 
     fake_client = FakeOpenAIClient(handler)
     service = AnalysisService(
-        _settings(default_workflow=Workflow.BASE), client=fake_client
+        _settings(default_workflow=Workflow.QUICK), client=fake_client
     )
 
     result = asyncio.run(
-        service.analyze(_load_incident(), workflow=Workflow.OPTIMAL)
+        service.analyze(_load_incident(), workflow=Workflow.BALANCED)
     )
 
     assert isinstance(result, RCAReport)
@@ -152,7 +152,7 @@ def test_optimal_malformed_json_raises_execution_error() -> None:
 
     with pytest.raises(WorkflowExecutionError):
         asyncio.run(
-            service.analyze(_load_incident(), workflow=Workflow.OPTIMAL)
+            service.analyze(_load_incident(), workflow=Workflow.BALANCED)
         )
 
 
@@ -190,7 +190,7 @@ def test_mas_parallel_specialists_slices_and_single_synthesizer() -> None:
     service = AnalysisService(_settings(), client=fake_client)
 
     result = asyncio.run(
-        service.analyze(_load_incident(), workflow=Workflow.MAS)
+        service.analyze(_load_incident(), workflow=Workflow.DEEP)
     )
 
     assert isinstance(result, RCAReport)
@@ -242,7 +242,7 @@ def test_mas_omits_malformed_or_unavailable_specialists() -> None:
     service = AnalysisService(_settings(), client=fake_client)
 
     result = asyncio.run(
-        service.analyze(_load_incident(), workflow=Workflow.MAS)
+        service.analyze(_load_incident(), workflow=Workflow.DEEP)
     )
 
     assert isinstance(result, RCAReport)
@@ -268,8 +268,8 @@ def test_concurrent_calls_have_no_cross_request_state() -> None:
 
     async def run() -> tuple[RCAReport, RCAReport]:
         r1, r2 = await asyncio.gather(
-            service.analyze(inc1, workflow=Workflow.OPTIMAL),
-            service.analyze(inc2, workflow=Workflow.OPTIMAL),
+            service.analyze(inc1, workflow=Workflow.BALANCED),
+            service.analyze(inc2, workflow=Workflow.BALANCED),
         )
         assert isinstance(r1, RCAReport)
         assert isinstance(r2, RCAReport)
@@ -308,7 +308,7 @@ def test_workflow_logging_execution_specialist_omission_and_redaction(
     )
 
     with caplog.at_level(logging.INFO, logger="rcannon"):
-        result = asyncio.run(service.analyze(incident, workflow=Workflow.MAS))
+        result = asyncio.run(service.analyze(incident, workflow=Workflow.DEEP))
         assert isinstance(result, RCAReport)
 
         with pytest.raises(ValueError):
@@ -317,7 +317,7 @@ def test_workflow_logging_execution_specialist_omission_and_redaction(
             )
 
         with pytest.raises(WorkflowExecutionError):
-            asyncio.run(service.analyze(incident, workflow=Workflow.OPTIMAL))
+            asyncio.run(service.analyze(incident, workflow=Workflow.BALANCED))
 
     rcannon_records = [
         r for r in caplog.records if r.name.startswith("rcannon")
@@ -327,12 +327,12 @@ def test_workflow_logging_execution_specialist_omission_and_redaction(
         assert record.exc_text is None
     joined = "\n".join(r.getMessage() for r in rcannon_records)
 
-    assert "RCA workflow started workflow=mas" in joined
+    assert "RCA workflow started workflow=deep" in joined
     assert "MAS specialist omitted specialist=configuration" in joined
-    assert "RCA workflow completed workflow=mas" in joined
+    assert "RCA workflow completed workflow=deep" in joined
     assert "duration_ms=" in joined
     assert "RCA workflow rejected reason=invalid_workflow" in joined
-    assert "RCA workflow failed workflow=optimal" in joined
+    assert "RCA workflow failed workflow=balanced" in joined
 
     for forbidden in (
         "sk-test-secret",
@@ -370,11 +370,11 @@ def test_workflow_logging_partial_mas_and_report_parse_failures(
     incident = _load_incident()
 
     with caplog.at_level(logging.INFO, logger="rcannon"):
-        result = asyncio.run(service.analyze(incident, workflow=Workflow.MAS))
+        result = asyncio.run(service.analyze(incident, workflow=Workflow.DEEP))
         assert isinstance(result, RCAReport)
 
         with pytest.raises(WorkflowExecutionError):
-            asyncio.run(service.analyze(incident, workflow=Workflow.OPTIMAL))
+            asyncio.run(service.analyze(incident, workflow=Workflow.BALANCED))
 
     async def bad_json_handler(kwargs):
         return f"not-json-{malformed_canary}", "stop"
@@ -385,7 +385,7 @@ def test_workflow_logging_partial_mas_and_report_parse_failures(
     with caplog.at_level(logging.INFO, logger="rcannon"):
         with pytest.raises(WorkflowExecutionError):
             asyncio.run(
-                bad_json_service.analyze(incident, workflow=Workflow.OPTIMAL)
+                bad_json_service.analyze(incident, workflow=Workflow.BALANCED)
             )
 
     records = [r for r in caplog.records if r.name.startswith("rcannon")]
@@ -444,7 +444,7 @@ def test_mas_fails_fast_on_model_selection_error_without_synthesizer(
             settings, http_client=http_client
         ) as service:
             with pytest.raises(WorkflowModelSelectionError) as exc_info:
-                await service.analyze(_load_incident(), workflow=Workflow.MAS)
+                await service.analyze(_load_incident(), workflow=Workflow.DEEP)
             assert secret not in str(exc_info.value)
             assert raw_canary not in str(exc_info.value)
         await http_client.aclose()
@@ -455,6 +455,6 @@ def test_mas_fails_fast_on_model_selection_error_without_synthesizer(
     assert all("Report Synthesizer" not in p for p in seen_prompts)
     records = [r for r in caplog.records if r.name.startswith("rcannon")]
     joined = "\n".join(r.getMessage() for r in records)
-    assert "RCA workflow failed workflow=mas reason=invalid_model" in joined
+    assert "RCA workflow failed workflow=deep reason=invalid_model" in joined
     for forbidden in (secret, raw_canary, "oss-gpt-120b", "Traceback"):
         assert forbidden not in joined

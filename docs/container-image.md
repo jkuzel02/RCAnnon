@@ -24,7 +24,7 @@ server at `/mcp` (Streamable HTTP).
 | `RCA_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
 | `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible base URL. |
 | `OPENAI_MODEL` | No | `gpt-4o-mini` | Model name passed to the provider. |
-| `RCANNON_DEFAULT_WORKFLOW` | No | `optimal` | Default workflow (`base`, `optimal`, or `mas`). |
+| `RCANNON_DEFAULT_WORKFLOW` | No | `balanced` | Default workflow (`quick`, `balanced`, or `deep`). |
 | `RCANNON_UID` | No | `10001` | Container numeric user ID for reading host-owned `0600` kubeconfigs. |
 | `RCANNON_GID` | No | `10001` | Container numeric group ID matching `RCANNON_UID`. |
 | `KUBECONFIG_FILE` | No | — | Legacy alias for `RCA_KUBECONFIG_FILE` during transition. |

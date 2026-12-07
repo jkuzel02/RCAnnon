@@ -43,7 +43,7 @@ url = "http://127.0.0.1:8000/mcp"
 Start `vibe` and ask:
 
 - *"Call `list_workflows` on the `rcannon` MCP server."*
-- *"Use RCAnnon to analyze `example-api` startup failures in namespace `demo` with workflow `optimal`."*
+- *"Use RCAnnon to analyze `example-api` startup failures in namespace `demo` with workflow `balanced`."*
 
 To remove the CLI-registered server later:
 

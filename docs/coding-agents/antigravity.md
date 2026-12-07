@@ -48,7 +48,7 @@ Start a new Antigravity session after editing the file so the MCP tools are load
 In a local Antigravity session, ask:
 
 - *"Call `list_workflows` from the `rcannon` MCP server."*
-- *"Run `analyze_incident` with RCAnnon in namespace `demo` using workflow `optimal` for `example-api` CrashLoopBackOff."*
+- *"Run `analyze_incident` with RCAnnon in namespace `demo` using workflow `balanced` for `example-api` CrashLoopBackOff."*
 
 To remove the server later:
 

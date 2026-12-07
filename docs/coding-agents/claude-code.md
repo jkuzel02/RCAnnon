@@ -57,7 +57,7 @@ claude --mcp-config rcannon-mcp.json --strict-mcp-config
 In a Claude Code session, ask:
 
 - *"List the available workflows from the `rcannon` MCP server."*
-- *"Use RCAnnon `analyze_incident` on namespace `demo` with workflow `optimal` to investigate why `example-api` exits on startup."*
+- *"Use RCAnnon `analyze_incident` on namespace `demo` with workflow `balanced` to investigate why `example-api` exits on startup."*
 
 To remove the persistent configuration later:
 

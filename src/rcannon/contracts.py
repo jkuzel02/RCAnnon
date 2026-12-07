@@ -33,9 +33,9 @@ def is_kubernetes_namespace(value: object) -> bool:
 
 
 class Workflow(StrEnum):
-    BASE = "base"
-    OPTIMAL = "optimal"
-    MAS = "mas"
+    QUICK = "quick"
+    BALANCED = "balanced"
+    DEEP = "deep"
 
 
 class EvidenceSnapshot(BaseModel):

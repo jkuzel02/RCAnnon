@@ -50,7 +50,7 @@ class _FakeAnalysisService:
         self.calls.append((selected, context))
         if self._fail_mode == selected:
             raise RuntimeError("secret-token-12345 failure in provider")
-        if selected == Workflow.BASE:
+        if selected == Workflow.QUICK:
             return AnalysisMetricsResult(
                 output="Baseline cause: OOMKilled in api.",
                 latency_ms=12.5,
@@ -124,9 +124,9 @@ async def test_run_benchmark_collects_once_and_preserves_mode_order(
 
     assert len(collector.collect_calls) == 1
     assert [c[0] for c in analyzer.calls] == [
-        Workflow.BASE,
-        Workflow.OPTIMAL,
-        Workflow.MAS,
+        Workflow.QUICK,
+        Workflow.BALANCED,
+        Workflow.DEEP,
     ]
     for _, passed_ctx in analyzer.calls:
         assert canary not in passed_ctx.model_dump_json()
@@ -135,9 +135,9 @@ async def test_run_benchmark_collects_once_and_preserves_mode_order(
     written = json.loads(output_path.read_text(encoding="utf-8"))
     assert "raw_evidence" not in written
     assert [r["mode"] for r in written["results"]] == [
-        "base",
-        "optimal",
-        "mas",
+        "quick",
+        "balanced",
+        "deep",
     ]
     assert written["results"][0]["adherence"]["valid"] is True
     assert written["results"][1]["adherence"]["valid"] is True
@@ -154,7 +154,7 @@ async def test_run_benchmark_isolates_failed_mode_and_sanitizes_error() -> (
         incident=fixture.incident,
     )
     collector = _FakeRCAnnonService(context)
-    analyzer = _FakeAnalysisService(fail_mode=Workflow.OPTIMAL)
+    analyzer = _FakeAnalysisService(fail_mode=Workflow.BALANCED)
 
     artifact = await run_benchmark(
         BenchmarkConfig(scenario="01", mode="all"),
@@ -164,10 +164,10 @@ async def test_run_benchmark_isolates_failed_mode_and_sanitizes_error() -> (
     )
 
     by_mode = {r["mode"]: r for r in artifact["results"]}
-    assert by_mode["base"]["status"] == "ok", by_mode["base"]
-    assert by_mode["optimal"]["status"] == "error"
-    assert "secret-token-12345" not in by_mode["optimal"]["error"]
-    assert by_mode["mas"]["status"] == "ok"
+    assert by_mode["quick"]["status"] == "ok", by_mode["quick"]
+    assert by_mode["balanced"]["status"] == "error"
+    assert "secret-token-12345" not in by_mode["balanced"]["error"]
+    assert by_mode["deep"]["status"] == "ok"
 
 
 def test_load_all_16_actual_fixtures_and_fullmatch() -> None:
@@ -313,9 +313,9 @@ async def test_run_benchmark_integration_wiring_and_canary(
     assert any("unique-flow-log-xyz" in p for p in captured_prompts)
     assert any("unique-resource-limit-xyz" in p for p in captured_prompts)
     by_mode = {r["mode"]: r for r in artifact["results"]}
-    assert by_mode["base"]["status"] == "ok", by_mode["base"]
-    assert by_mode["base"]["comparison"]["exact_match"] is None
-    assert by_mode["optimal"]["status"] == "ok"
+    assert by_mode["quick"]["status"] == "ok", by_mode["quick"]
+    assert by_mode["quick"]["comparison"]["exact_match"] is None
+    assert by_mode["balanced"]["status"] == "ok"
 
 
 def test_cli_returns_nonzero_on_failed_mode_and_writes_artifact(
@@ -328,11 +328,11 @@ def test_cli_returns_nonzero_on_failed_mode_and_writes_artifact(
         artifact = {
             "scenario": "01",
             "namespace": "rca-01",
-            "mode_selection": "base",
+            "mode_selection": "quick",
             "ground_truth": {},
             "results": [
                 {
-                    "mode": "base",
+                    "mode": "quick",
                     "status": "error",
                     "error": "RuntimeError: workflow execution failed.",
                     "latency_ms": 1.0,
@@ -350,7 +350,7 @@ def test_cli_returns_nonzero_on_failed_mode_and_writes_artifact(
     monkeypatch.setattr(runner, "run_benchmark", fake_run_benchmark)
     out_path = tmp_path / "partial.json"
     rc = runner.main(
-        ["--scenario", "01", "--mode", "base", "--output", str(out_path)]
+        ["--scenario", "01", "--mode", "quick", "--output", str(out_path)]
     )
     assert rc != 0
     assert out_path.is_file()
@@ -366,11 +366,11 @@ def test_cli_returns_nonzero_on_invalid_adherence_and_preserves_report(
         artifact = {
             "scenario": "01",
             "namespace": "rca-01",
-            "mode_selection": "base",
+            "mode_selection": "quick",
             "ground_truth": {},
             "results": [
                 {
-                    "mode": "base",
+                    "mode": "quick",
                     "status": "ok",
                     "report": "",
                     "adherence": {"format": "free_text", "valid": False},
@@ -389,7 +389,7 @@ def test_cli_returns_nonzero_on_invalid_adherence_and_preserves_report(
     monkeypatch.setattr(runner, "run_benchmark", fake_run_benchmark)
     out_path = tmp_path / "invalid_adherence.json"
     rc = runner.main(
-        ["--scenario", "01", "--mode", "base", "--output", str(out_path)]
+        ["--scenario", "01", "--mode", "quick", "--output", str(out_path)]
     )
     assert rc != 0
     assert out_path.is_file()

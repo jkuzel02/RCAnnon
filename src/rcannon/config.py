@@ -32,7 +32,7 @@ class Settings:
     rca_kubeconfig_file: Path | None = None
     allowed_namespaces: tuple[str, ...] = ()
     rcannon_api_token: str | None = field(default=None, repr=False)
-    default_workflow: Workflow = Workflow.OPTIMAL
+    default_workflow: Workflow = Workflow.BALANCED
     enable_local_mcp: bool = False
     # Keep Web UI loopback-only unless an authenticating deployment
     # gateway sits in front of RCAnnon and authenticates remote users.
@@ -107,12 +107,12 @@ class Settings:
                 "list of Kubernetes namespace names."
             )
 
-        workflow = read("RCANNON_DEFAULT_WORKFLOW") or Workflow.OPTIMAL
+        workflow = read("RCANNON_DEFAULT_WORKFLOW") or Workflow.BALANCED
         try:
             default_workflow = Workflow(workflow)
         except ValueError:
             raise ValueError(
-                "RCANNON_DEFAULT_WORKFLOW must be base, optimal, or mas."
+                "RCANNON_DEFAULT_WORKFLOW must be quick, balanced, or deep."
             ) from None
 
         enable_local_mcp = _parse_bool_env(

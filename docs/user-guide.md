@@ -1,6 +1,6 @@
 # User Guide
 
-RCAnnon exposes three interfaces on port `8000`, all backed by the same read-only Kubernetes evidence collector and LangGraph workflows (`base`, `optimal`, and `mas`):
+RCAnnon exposes three interfaces on port `8000`, all backed by the same read-only Kubernetes evidence collector and LangGraph workflows (`quick`, `balanced`, and `deep`):
 
 1. [Web UI](#web-ui) — stateless dark-mode run-and-view web interface at `/`.
 2. [REST API](#rest-api) — bearer-authenticated HTTP API under `/api` for scripts and integrations.
@@ -19,10 +19,10 @@ Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The Web U
 The **Analyze Incident** form contains three controls:
 
 1. **Namespace** — dropdown restricted to the allowlisted namespaces configured in `RCANNON_ALLOWED_NAMESPACES` on the server. If no namespaces are allowlisted or `RCA_KUBECONFIG_FILE` / `RCANNON_API_TOKEN` is missing, RCAnnon displays a **Configuration Required** banner above the form.
-2. **Workflow** — preselected to the server's default (`RCANNON_DEFAULT_WORKFLOW`, defaulting to `optimal` / **Balanced**). Your selection applies to the current analysis run only:
-   - **Quick (Plain text)** (API/MCP value: `base`, Low tokens) — single-pass plain-text Markdown analysis with the lowest token usage.
-   - **Balanced (Structured RCA)** (API/MCP value: `optimal`, Medium tokens) — single-pass structured RCA report validated against a JSON schema.
-   - **Deep (Multi-Agent RCA)** (API/MCP value: `mas`, High tokens) — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report with the highest token usage.
+2. **Workflow** — preselected to the server's default (`RCANNON_DEFAULT_WORKFLOW`, defaulting to `balanced` / **Balanced**). Your selection applies to the current analysis run only:
+   - **Quick (Plain text)** (API/MCP value: `quick`, Low tokens) — single-pass plain-text Markdown analysis with the lowest token usage.
+   - **Balanced (Structured RCA)** (API/MCP value: `balanced`, Medium tokens) — single-pass structured RCA report validated against a JSON schema.
+   - **Deep (Multi-Agent RCA)** (API/MCP value: `deep`, High tokens) — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report with the highest token usage.
 3. **Incident Description** — free-text summary of the observed symptoms. Press `Enter` to submit or `Shift+Enter` to insert a new line, or click **Run Analysis**.
 
 ![RCAnnon Web UI incident form](figures/web-ui-form.png)
@@ -31,13 +31,13 @@ The **Analyze Incident** form contains three controls:
 
 While RCAnnon collects redacted cluster evidence and runs the selected workflow, a compact spinner panel appears. Once the analysis completes, the form collapses into a top **Incident Summary** bar showing the target **Namespace**, **Workflow**, and **Incident Description**, alongside an **Edit incident** button that reopens the prefilled form while keeping the current report visible underneath.
 
-#### Mode 1: Quick (`base`)
+#### Mode 1: Quick (`quick`)
 
 **Quick** mode returns a concise Markdown report rendered directly inside the **Root Cause Analysis** panel—ideal for fast triage with minimal token usage.
 
 ![RCAnnon Web UI Quick mode report](figures/web-ui-report-quick.png)
 
-#### Mode 2: Balanced (`optimal`)
+#### Mode 2: Balanced (`balanced`)
 
 **Balanced** mode returns a schema-validated structured RCA rendered in reading order:
 
@@ -50,7 +50,7 @@ While RCAnnon collects redacted cluster evidence and runs the selected workflow,
 
 ![RCAnnon Web UI Balanced mode structured RCA report](figures/web-ui-report-balanced.png)
 
-#### Mode 3: Deep (`mas`)
+#### Mode 3: Deep (`deep`)
 
 **Deep** mode uses the same structured RCA layout as **Balanced**, but runs four specialist agents (**Configuration**, **Networking**, **Events**, and **Telemetry**) in parallel before synthesizing their findings—especially useful for cross-layer or infrastructure incidents such as CNI sandbox failures.
 
@@ -110,7 +110,7 @@ curl -sS \
 Example response:
 
 ```json
-{"workflows": ["base", "optimal", "mas"], "default": "optimal"}
+{"workflows": ["quick", "balanced", "deep"], "default": "balanced"}
 ```
 
 ### View or update the default workflow (`GET` / `PUT /api/workflows/default`)
@@ -123,19 +123,19 @@ curl -sS \
   "${RCANNON_URL}/api/workflows/default"
 ```
 
-Change the default workflow (`"base"`, `"optimal"`, or `"mas"`) for subsequent requests that omit `workflow` (resets when the container restarts):
+Change the default workflow (`"quick"`, `"balanced"`, or `"deep"`) for subsequent requests that omit `workflow` (resets when the container restarts):
 
 ```sh
 curl -sS -X PUT \
   -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
   -H "Content-Type: application/json" \
-  -d '{"workflow": "mas"}' \
+  -d '{"workflow": "deep"}' \
   "${RCANNON_URL}/api/workflows/default"
 ```
 
 ### Run an incident analysis (`POST /api/analyze`)
 
-Send the target `namespace` (must be in `RCANNON_ALLOWED_NAMESPACES`), the `incident` description, and an optional `workflow` (`base`, `optimal`, or `mas`):
+Send the target `namespace` (must be in `RCANNON_ALLOWED_NAMESPACES`), the `incident` description, and an optional `workflow` (`quick`, `balanced`, or `deep`):
 
 ```sh
 curl -sS -X POST \
@@ -144,7 +144,7 @@ curl -sS -X POST \
   -d '{
     "namespace": "demo",
     "incident": "example-api pods keep restarting with CrashLoopBackOff shortly after startup.",
-    "workflow": "optimal"
+    "workflow": "balanced"
   }' \
   "${RCANNON_URL}/api/analyze"
 ```
@@ -158,7 +158,7 @@ curl -sS -X POST \
   -d '{
     "namespace": "demo",
     "incident": "example-api pods keep restarting with CrashLoopBackOff.",
-    "workflow": "mas",
+    "workflow": "deep",
     "time_window": {
       "start": "2026-12-05T20:00:00Z",
       "end": "2026-12-05T20:30:00Z"
@@ -169,9 +169,9 @@ curl -sS -X POST \
 
 ### Output modes
 
-- `base` (**Quick**, Low tokens): `report` is a plain-text string.
-- `optimal` (**Balanced**, Medium tokens): `report` is a validated JSON object with `cause`, `causal_chain`, `supporting_evidence`, `remediation`, and `recovery_check`.
-- `mas` (**Deep**, High tokens): `report` has the same validated JSON structure as `optimal`, synthesized from parallel Configuration, Networking, Events, and Telemetry specialists.
+- `quick` (**Quick**, Low tokens): `report` is a plain-text string.
+- `balanced` (**Balanced**, Medium tokens): `report` is a validated JSON object with `cause`, `causal_chain`, `supporting_evidence`, `remediation`, and `recovery_check`.
+- `deep` (**Deep**, High tokens): `report` has the same validated JSON structure as `balanced`, synthesized from parallel Configuration, Networking, Events, and Telemetry specialists.
 
 ### Error responses
 
@@ -213,9 +213,9 @@ RCAnnon includes an opt-in local FastMCP server over Streamable HTTP at `http://
 
 | Tool | Arguments | What it does |
 | --- | --- | --- |
-| `list_workflows` | *(none)* | Returns available workflows (`base`, `optimal`, `mas`) and the current default. |
+| `list_workflows` | *(none)* | Returns available workflows (`quick`, `balanced`, `deep`) and the current default. |
 | `collect_evidence` | `namespace` | Collects redacted, read-only Kubernetes evidence for an allowlisted namespace. |
-| `analyze_incident` | `namespace`, `incident`, optional `workflow` | Runs `base`, `optimal`, or `mas` RCA and returns `{"workflow": "...", "report": ...}`. |
+| `analyze_incident` | `namespace`, `incident`, optional `workflow` | Runs `quick`, `balanced`, or `deep` RCA and returns `{"workflow": "...", "report": ...}`. |
 
 ### Coding agent setup guides
 

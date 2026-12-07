@@ -240,7 +240,7 @@ class RCAnnonService:
         except ValueError:
             logger.warning("Default workflow update rejected")
             raise InvalidInputError(
-                "Workflow must be base, optimal, or mas."
+                "Workflow must be quick, balanced, or deep."
             ) from None
         self._default_workflow = selected
         return selected
@@ -506,7 +506,7 @@ class RCAnnonService:
 
         topology: TopologyDiagram | None = None
         evidence_rows: list[EvidenceRow] | None = None
-        if selected != Workflow.BASE and isinstance(result, RCAReport):
+        if selected != Workflow.QUICK and isinstance(result, RCAReport):
             topology = build_topology(context, result)
             evidence_rows = build_evidence_rows(context, result)
 
@@ -524,7 +524,7 @@ class RCAnnonService:
         except ValueError:
             logger.warning("Invalid workflow requested")
             raise InvalidInputError(
-                "Workflow must be base, optimal, or mas."
+                "Workflow must be quick, balanced, or deep."
             ) from None
 
     async def close(self) -> None:

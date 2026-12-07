@@ -51,9 +51,9 @@
   }
 
   const WORKFLOW_SHORT_LABELS = Object.freeze({
-    base: "Quick",
-    optimal: "Balanced",
-    mas: "Deep",
+    quick: "Quick",
+    balanced: "Balanced",
+    deep: "Deep",
   });
 
   function formatWorkflowLabel(workflow) {
@@ -1300,7 +1300,7 @@
 
     renderSupportingEvidence(evidenceRows, report.supporting_evidence);
 
-    if (workflow === "optimal" || workflow === "mas") {
+    if (workflow === "balanced" || workflow === "deep") {
       renderTopologyDiagram(topology);
     } else {
       clearTopologyDiagram();
