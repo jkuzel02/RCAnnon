@@ -198,7 +198,7 @@ def test_ui_serves_html_css_js_with_allowlist_and_default_workflow() -> None:
         assert '<option value="quick" selected>' in refreshed.text
 
 
-def test_ui_renders_missing_kubeconfig_and_empty_allowlist_notices() -> None:
+def test_ui_renders_missing_kubeconfig_notice_with_all_namespaces() -> None:
     settings = _settings(
         kubeconfig=None,
         namespaces=(),
@@ -209,7 +209,10 @@ def test_ui_renders_missing_kubeconfig_and_empty_allowlist_notices() -> None:
         page = client.get("/", headers={"Host": LOCAL_HOST})
         assert page.status_code == 200
         assert "RCA_KUBECONFIG_FILE" in page.text
-        assert "RCANNON_ALLOWED_NAMESPACES" in page.text
+        assert '<option value="all" selected>All namespaces</option>' in (
+            page.text
+        )
+        assert "RCANNON_ALLOWED_NAMESPACES" not in page.text
 
 
 def test_ui_analyze_all_modes_and_preserves_process_default() -> None:
@@ -1348,28 +1351,18 @@ def test_ui_empty_allowlist_and_no_kubeconfig_return_logged_config_error(
     assert "reason=configuration_error" in joined
     assert "duration_ms=" in joined
 
-    # Kubeconfig set, token set, but RCANNON_ALLOWED_NAMESPACES empty.
+    # Non-allowlisted namespace is denied (403) when allowlist is set.
     caplog.clear()
-    empty_ns_settings = _settings(namespaces=())
-    empty_ns_service = RCAnnonService(
-        empty_ns_settings,
+    scoped_settings = _settings(namespaces=("demo",))
+    scoped_service = RCAnnonService(
+        scoped_settings,
         analysis_service=stub,
         collector=_fake_collector_factory(calls=calls),
         k8s_client_factory=_fake_k8s_factory,
     )
-    empty_ns_app = create_app(empty_ns_settings, service=empty_ns_service)
+    scoped_app = create_app(scoped_settings, service=scoped_service)
     with caplog.at_level(logging.INFO, logger="rcannon"):
-        with TestClient(empty_ns_app, client=LOCAL_CLIENT) as client:
-            resp = client.post(
-                "/ui/analyze",
-                headers=_local_headers(),
-                json={"namespace": "", "incident": "Pods crashing"},
-            )
-            assert resp.status_code == 503
-            assert resp.json() == {
-                "detail": "RCANNON_ALLOWED_NAMESPACES is not configured."
-            }
-            # Non-empty unallowlisted namespace is still denied (403).
+        with TestClient(scoped_app, client=LOCAL_CLIENT) as client:
             denied = client.post(
                 "/ui/analyze",
                 headers=_local_headers(),

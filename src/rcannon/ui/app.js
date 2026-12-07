@@ -66,6 +66,10 @@
     return workflow;
   }
 
+  function formatNamespaceLabel(namespace) {
+    return namespace === "all" ? "All namespaces" : namespace;
+  }
+
   let isSubmitting = false;
 
   const COMPOSE_RELOAD_STEP =
@@ -1347,7 +1351,7 @@
       && summaryWorkflow
       && summaryIncident
     ) {
-      summaryNamespace.textContent = namespace;
+      summaryNamespace.textContent = formatNamespaceLabel(namespace);
       summaryWorkflow.textContent = formatWorkflowLabel(data.workflow);
       summaryIncident.textContent = incident;
       inputPanel.hidden = true;

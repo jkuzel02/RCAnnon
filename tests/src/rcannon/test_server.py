@@ -253,7 +253,7 @@ def test_deny_namespace_without_collector_call() -> None:
     assert calls == []
 
 
-def test_empty_allowed_namespaces_denies_all() -> None:
+def test_empty_allowed_namespaces_allows_cluster_access() -> None:
     calls: list[str] = []
     service = RCAnnonService(
         _settings(namespaces=()),
@@ -261,9 +261,9 @@ def test_empty_allowed_namespaces_denies_all() -> None:
         collector=_fake_collector_factory(calls=calls),
         k8s_client_factory=_fake_k8s_factory(),
     )
-    with pytest.raises(NamespaceDeniedError):
-        asyncio.run(service.collect_evidence("demo"))
-    assert calls == []
+    snapshot = asyncio.run(service.collect_evidence("demo"))
+    assert calls == ["demo"]
+    assert "manifests" in snapshot
 
 
 def test_invalid_input_and_raw_evidence_rejected_sanitized() -> None:
