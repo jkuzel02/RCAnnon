@@ -2336,3 +2336,10 @@ def test_ui_header_logo_favicon_and_evidence_expand_threshold() -> None:
     assert "background: var(--surface);" in btn_block
     assert "var(--accent-soft)" not in btn_block
     assert "margin-left" not in btn_block
+
+    # Copy-as-Markdown report action and dark-mode readability styles.
+    assert 'id="copy-report-btn"' in html
+    assert "formatReportAsMarkdown" in js
+    assert ".btn-copy" in css
+    assert ".evidence-table tbody tr:hover" in css
+    assert "font-variant-numeric: tabular-nums;" in css

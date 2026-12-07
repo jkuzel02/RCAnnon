@@ -29,7 +29,7 @@ The **Analyze Incident** form contains three controls:
 
 ### 2. Read the report and rerun if needed
 
-While RCAnnon collects redacted cluster evidence and runs the selected workflow, a compact spinner panel appears below the form. Once the analysis completes, the **Analyze Incident** form stays visible at the top with the same layout, the button changes from **Run Analysis** to **Rerun Analysis**, and the report is appended directly underneath (automatically scrolling into view). You can adjust the namespace, workflow, or incident description at any time and click **Rerun Analysis** (or press `Enter`).
+While RCAnnon collects redacted cluster evidence and runs the selected workflow, a compact spinner panel appears below the form. Once the analysis completes, the **Analyze Incident** form stays visible at the top with the same layout, the button changes from **Run Analysis** to **Rerun Analysis**, and the report is appended directly underneath (automatically scrolling into view). Use the **Copy** button in the report header to copy the report as Markdown, or adjust the namespace, workflow, or incident description at any time and click **Rerun Analysis** (or press `Enter`).
 
 #### Mode 1: Quick (`quick`)
 

@@ -22,6 +22,8 @@
   const errorCode = document.getElementById("error-code");
   const reportPanel = document.getElementById("report-panel");
   const reportHeading = document.getElementById("report-heading");
+  const copyReportBtn = document.getElementById("copy-report-btn");
+  const copyReportLabel = document.getElementById("copy-report-label");
   const baselineReport = document.getElementById("baseline-report");
   const baselineText = document.getElementById("baseline-text");
   const structuredReport = document.getElementById("structured-report");
@@ -68,6 +70,98 @@
 
   let isSubmitting = false;
   let hasReport = false;
+  let lastReportMarkdown = "";
+  let copyResetTimer = null;
+
+  function formatReportAsMarkdown(data) {
+    if (!data || typeof data !== "object") {
+      return "";
+    }
+    if (typeof data.report === "string") {
+      return data.report;
+    }
+    const r = data.report;
+    if (!r || typeof r !== "object") {
+      return "";
+    }
+    const sections = [];
+    if (typeof r.cause === "string" && r.cause.trim()) {
+      sections.push("## Cause\n\n" + r.cause.trim());
+    }
+    if (typeof r.causal_chain === "string" && r.causal_chain.trim()) {
+      sections.push("## Causal Chain\n\n" + r.causal_chain.trim());
+    }
+    if (Array.isArray(r.supporting_evidence) && r.supporting_evidence.length) {
+      const bullets = r.supporting_evidence
+        .filter((item) => typeof item === "string" && item.trim())
+        .map((item) => "- " + item.trim());
+      if (bullets.length) {
+        sections.push("## Supporting Evidence\n\n" + bullets.join("\n"));
+      }
+    }
+    if (typeof r.remediation === "string" && r.remediation.trim()) {
+      sections.push("## Remediation\n\n" + r.remediation.trim());
+    }
+    if (typeof r.recovery_check === "string" && r.recovery_check.trim()) {
+      sections.push("## Recovery Check\n\n" + r.recovery_check.trim());
+    }
+    return sections.join("\n\n");
+  }
+
+  function resetCopyButton() {
+    if (copyResetTimer !== null) {
+      window.clearTimeout(copyResetTimer);
+      copyResetTimer = null;
+    }
+    if (copyReportBtn) {
+      copyReportBtn.removeAttribute("data-copied");
+    }
+    if (copyReportLabel) {
+      copyReportLabel.textContent = "Copy";
+    }
+  }
+
+  if (copyReportBtn) {
+    copyReportBtn.addEventListener("click", async () => {
+      if (!lastReportMarkdown) {
+        return;
+      }
+      let copied = false;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        try {
+          await navigator.clipboard.writeText(lastReportMarkdown);
+          copied = true;
+        } catch {
+          copied = false;
+        }
+      }
+      if (!copied) {
+        const helper = document.createElement("textarea");
+        helper.value = lastReportMarkdown;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        try {
+          copied = document.execCommand("copy");
+        } catch {
+          copied = false;
+        }
+        document.body.removeChild(helper);
+      }
+      if (copied) {
+        copyReportBtn.setAttribute("data-copied", "true");
+        if (copyReportLabel) {
+          copyReportLabel.textContent = "Copied";
+        }
+        if (copyResetTimer !== null) {
+          window.clearTimeout(copyResetTimer);
+        }
+        copyResetTimer = window.setTimeout(resetCopyButton, 2000);
+      }
+    });
+  }
 
   function syncSubmitButton() {
     const label = isSubmitting
@@ -1377,6 +1471,8 @@
     }
 
     hasReport = true;
+    lastReportMarkdown = formatReportAsMarkdown(data);
+    resetCopyButton();
     syncSubmitButton();
     errorPanel.hidden = true;
     reportPanel.hidden = false;
