@@ -823,10 +823,14 @@ code {
 }
 
 .evidence-table td {
-  padding: 0.6rem 0.75rem;
+  padding: 0.75rem 0.85rem;
   vertical-align: top;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   color: var(--text);
+}
+
+.evidence-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .evidence-table tbody tr:last-child td {
@@ -867,6 +871,7 @@ code {
   display: inline;
   font-family: var(--font-mono);
   font-size: 0.825rem;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -905,7 +910,6 @@ code {
   height: 0.85rem;
   display: block;
   flex-shrink: 0;
-  transition: transform 0.15s ease;
 }
 
 .evidence-expand-btn[aria-expanded="true"] .evidence-expand-icon {
@@ -963,10 +967,10 @@ code {
 }
 
 .report-section-recovery .report-recovery-box {
-  background: var(--surface-subtle);
-  border-left: 2px solid var(--muted);
+  background: var(--healthy-bg);
+  border-left: 3px solid var(--healthy-border);
   border-radius: 0 6px 6px 0;
-  padding: 0.85rem 1.05rem;
+  padding: 0.95rem 1.15rem;
 }
 
 .report-section-recovery .report-recovery-text {
