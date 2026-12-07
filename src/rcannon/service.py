@@ -45,7 +45,7 @@ CONNECTIVITY_PROBE_RESPONSE = "\u2713 Works..."
 OFF_TOPIC_RESPONSE = (
     "RCAnnon can only help with Kubernetes root cause analysis and cannot "
     "answer unrelated questions. Please describe a Kubernetes or workload "
-    "incident in the selected namespace."
+    "incident."
 )
 _PROBE_NORMALIZE_RE = re.compile(r"[^\w\s]+")
 _CONNECTIVITY_PROBES = frozenset({
@@ -72,46 +72,46 @@ _CONNECTIVITY_PROBES = frozenset({
 })
 _INCIDENT_DOMAIN_RE = re.compile(
     r"\b("
-    r"k8s|kubernetes|cluster|namespace|pod|pods|container|containers|"
-    r"deployment|deployments|replicaset|statefulset|daemonset|job|cronjob|"
-    r"service|services|ingress|endpoint|endpoints|configmap|secret|pvc|pv|"
-    r"volume|volumes|node|nodes|rbac|role|rolebinding|serviceaccount|"
+    r"k8s|kubernetes|cluster|namespace|namespaces|pod|pods|container|"
+    r"containers|containercreating|createcontainerconfigerror|"
+    r"runcontainererror|deployment|deployments|replicaset|replica|replicas|"
+    r"statefulset|daemonset|job|cronjob|service|services|ingress|endpoint|"
+    r"endpoints|configmap|secret|secrets|pvc|pv|storageclass|volume|"
+    r"volumes|node|nodes|rbac|role|rolebinding|serviceaccount|"
     r"networkpolicy|kube|kubectl|helm|etcd|coredns|dns|cni|kubelet|"
-    r"scheduler|apiserver|mesh|istio|envoy|nginx|proxy|gateway|"
-    r"loadbalancer|error|errors|fail|fails|failed|failing|failure|crash|"
-    r"crashes|crashing|crashed|crashloop|crashloopbackoff|backoff|oom|"
-    r"oomkilled|pending|evicted|unhealthy|restart|restarts|restarting|"
-    r"terminated|timeout|timed|unreachable|refused|reset|denied|forbidden|"
-    r"unauthorized|throttle|throttled|throttling|latency|slow|down|outage|"
-    r"degraded|broken|stuck|hung|hang|freeze|spike|leak|full|exhausted|"
-    r"pressure|mismatch|missing|invalid|probe|liveness|readiness|startup|"
-    r"pull|imagepullbackoff|errimagepull|mount|permission|tls|ssl|cert|"
-    r"certificate|port|tcp|udp|http|https|grpc|api|app|application|"
-    r"backend|frontend|db|database|redis|postgres|mysql|mongo|kafka|queue|"
-    r"worker|server|client|request|requests|response|traffic|network|"
-    r"connection|connections|log|logs|metric|metrics|cpu|memory|mem|disk|"
-    r"storage|io|incident|issue|alert|alarm|symptom|debug|diagnose|rca|"
-    r"root|cause|500|502|503|504|400|401|403|404|429"
+    r"scheduler|unschedulable|apiserver|mesh|istio|envoy|nginx|proxy|"
+    r"gateway|loadbalancer|rollout|scaling|hpa|autoscaler|webhook|"
+    r"operator|controller|crd|workload|workloads|sidecar|init|sandbox|"
+    r"error|errors|fail|fails|failed|failing|failure|crash|crashes|"
+    r"crashing|crashed|crashloop|crashloopbackoff|backoff|oom|oomkilled|"
+    r"pending|waiting|evicted|unhealthy|notready|ready|restart|restarts|"
+    r"restarting|terminated|exit|exits|exited|exiting|killed|timeout|"
+    r"timed|unreachable|refused|reset|denied|forbidden|unauthorized|"
+    r"throttle|throttled|throttling|latency|slow|down|outage|degraded|"
+    r"broken|stuck|hung|hang|freeze|spike|leak|full|exhausted|pressure|"
+    r"mismatch|missing|invalid|probe|liveness|readiness|startup|pull|"
+    r"imagepullbackoff|errimagepull|image|registry|mount|permission|tls|"
+    r"ssl|cert|certificate|port|tcp|udp|http|https|grpc|ip|cidr|subnet|"
+    r"route|routing|socket|packet|api|app|application|microservice|"
+    r"backend|frontend|db|database|redis|postgres|mysql|mongo|kafka|"
+    r"queue|worker|server|client|request|requests|response|traffic|"
+    r"network|connection|connections|connect|connecting|disconnect|log|"
+    r"logs|metric|metrics|event|events|manifest|yaml|cpu|memory|mem|ram|"
+    r"disk|storage|quota|limit|io|config|env|incident|issue|alert|alarm|"
+    r"symptom|debug|diagnose|rca|root|cause|"
+    r"5xx|4xx|500|502|503|504|400|401|403|404|429"
     r")\b",
     re.IGNORECASE,
 )
-_OFF_TOPIC_RE = re.compile(
-    r"\b("
-    r"weather|forecast|temperature|rain|snow|sunny|climate|"
-    r"recipe|recipes|cook|cooking|bake|baking|ingredients|pizza|pasta|"
-    r"cake|soup|pancake|pancakes|dinner|breakfast|lunch|"
-    r"joke|jokes|funny|riddle|poem|poetry|story|haiku|limerick|song|"
-    r"lyrics|capital|population|president|king|queen|history|geography|"
-    r"planet|planets|moon|mars|jupiter|translate|translation|horoscope|"
-    r"astrology|zodiac|movie|movies|film|actor|actress|football|soccer|"
-    r"basketball|tennis|sports|score|stock|stocks|bitcoin|crypto"
-    r")\b"
-    r"|(?:\b(?:what\s+is\s+the\s+(?:weather|capital|population|time)"
-    r"|tell\s+me\s+a\s+(?:joke|story|riddle)"
-    r"|write\s+a\s+(?:poem|story|song|haiku)"
+_EXPLICIT_NON_RCA_PROMPT_RE = re.compile(
+    r"\b(?:"
+    r"tell\s+me\s+a\s+(?:joke|story|riddle)"
+    r"|write\s+(?:me\s+)?a\s+(?:poem|story|song|haiku|limerick|essay)"
     r"|give\s+me\s+a\s+recipe"
+    r"|what\s+is\s+the\s+(?:weather|capital|population|time)"
     r"|who\s+(?:won|is\s+the\s+president)"
-    r"|meaning\s+of\s+life)\b)",
+    r"|meaning\s+of\s+life"
+    r")\b",
     re.IGNORECASE,
 )
 
@@ -125,10 +125,10 @@ def is_connectivity_probe(incident: str) -> bool:
 
 
 def is_off_topic_incident(incident: str) -> bool:
-    """Return True for obvious non-Kubernetes off-topic queries."""
-    if _INCIDENT_DOMAIN_RE.search(incident):
-        return False
-    return _OFF_TOPIC_RE.search(incident) is not None
+    """Return True when incident is unrelated to Kubernetes RCA."""
+    if _EXPLICIT_NON_RCA_PROMPT_RE.search(incident):
+        return True
+    return _INCIDENT_DOMAIN_RE.search(incident) is None
 
 
 def _duration_ms(started: float) -> float:
