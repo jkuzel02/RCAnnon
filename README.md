@@ -16,7 +16,7 @@ RCAnnon is a service for read-only Kubernetes root cause analysis — run it sta
   <img src="./docs/figures/web-ui-demo.gif" alt="RCAnnon Web UI dark-mode demo" width="826" />
 </div>
 
-## Highlights
+## Features
 
 - **Three analysis modes:**
   - **Quick** — low tokens, plain-text report.
@@ -24,7 +24,7 @@ RCAnnon is a service for read-only Kubernetes root cause analysis — run it sta
   - **Deep** — high tokens, multi-agent RCA.
 - **Visual Kubernetes topology** — health status of each Kubernetes resource along the incident path.
 - **Grounded evidence table** — verbatim redacted pod status, events, logs, and manifests.
-- **Read-only & private** — namespace allowlist, credential redaction, no Secret reads or pod exec.
+- **Read-only & private** — optional namespace allowlist, credential redaction, and no Secret reads or pod exec ([how to verify](./SECURITY.md#verifying-read-only-and-no-secret-access)).
 - **Web UI, REST API & Local MCP** — run from the browser, `curl`, or local coding agents.
 
 ## Documentation
@@ -33,6 +33,7 @@ RCAnnon is a service for read-only Kubernetes root cause analysis — run it sta
 - [User Guide](./docs/user-guide.md) — Web UI walkthrough (all three modes), REST API `curl` examples, and Local MCP setup guides for coding agents.
 - [Container Image and Compose Deployment](./docs/container-image.md) — `compose.yaml`, local Docker builds, `examples/local-mcp/compose.yaml`, and troubleshooting.
 - [Architecture](./docs/architecture.md) — `src/` service design, LangGraph workflows, and runtime flow.
+- [Security Policy](./SECURITY.md) — read-only Kubernetes boundaries, quick verification steps, redaction rules, and vulnerability reporting.
 - [Testing](./docs/testing.md) — offline suites, live prompt checks, and opt-in same-snapshot scenario benchmarks.
 
 ## Contributing
