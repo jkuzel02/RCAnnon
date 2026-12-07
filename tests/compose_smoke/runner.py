@@ -639,11 +639,11 @@ def run_mock_all_modes_smoke(
         )
         script_copy.chmod(0o644)
 
+        mock_port = _free_loopback_port()
         kubeconfig = write_mock_kubeconfig(
             tmp_dir / "mock-kubeconfig.yaml",
-            server_url="http://mock-upstream:9000",
+            server_url=f"http://127.0.0.1:{mock_port}",
         )
-        mock_port = _free_loopback_port()
         overlay = _write_mock_overlay(
             tmp_dir / "compose.mock-upstream.yaml",
             script_path=script_copy,
@@ -659,7 +659,7 @@ def run_mock_all_modes_smoke(
             compose_files.append(image_overlay)
         env = _base_compose_env(
             kubeconfig=kubeconfig,
-            openai_base_url="http://mock-upstream:9000/v1",
+            openai_base_url=f"http://127.0.0.1:{mock_port}/v1",
             openai_model="mock-model",
         )
         secrets = (DEFAULT_TOKEN, DEFAULT_OPENAI_KEY, DEFAULT_CANARY)

@@ -1,17 +1,6 @@
-# Overlay for local Linux deployments with host networking (Kind) and loopback MCP enabled.
-# Usage: docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up
+# Overlay for local loopback MCP enabled on http://127.0.0.1:8000/mcp.
+# Usage: docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
 services:
   rcannon:
-    network_mode: host
-    ports: !reset []
     environment:
       RCANNON_ENABLE_LOCAL_MCP: "true"
-    command:
-      - uvicorn
-      - rcannon.server:create_app
-      - --factory
-      - --host
-      - 127.0.0.1
-      - --port
-      - "8000"
-      - --no-proxy-headers

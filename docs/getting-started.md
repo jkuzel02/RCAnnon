@@ -90,20 +90,14 @@ namespaces in the Web UI dropdown; set `RCANNON_RESTRICT_NAMESPACES=true` and
 
 2. Start RCAnnon:
 
-   - **Local Kind on Linux Docker** (uses host networking so the container can
-     reach Kind on `127.0.0.1` and enables loopback `/mcp`):
+   ```sh
+   docker compose up -d
+   ```
 
-     ```sh
-     docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
-     ```
-
-   - **Standard Compose** (remote cluster reachable over Docker bridge, or
-     Docker Desktop on macOS/Windows with a container-reachable kubeconfig;
-     `/mcp` stays disabled):
-
-     ```sh
-     docker compose up -d
-     ```
+   *(On macOS/Windows Docker Desktop, enable **Host networking** in Docker
+   Desktop settings so `network_mode: host` binds `127.0.0.1:8000`. To also
+   enable loopback `/mcp` for local coding agents, add
+   `-f examples/local-mcp/compose.yaml`.)*
 
 3. Open `http://127.0.0.1:8000` in your browser, select namespace `demo`, paste
    one of the example prompts above, pick a workflow (**Quick**, **Balanced**,

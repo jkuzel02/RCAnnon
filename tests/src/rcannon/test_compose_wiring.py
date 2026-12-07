@@ -93,11 +93,18 @@ def test_compose_default_wiring() -> None:
     assert env["OPENAI_MODEL"] == "gpt-4o-mini"
     assert "UVICORN_LOG_CONFIG" not in env
 
-    ports = svc["ports"]
-    assert len(ports) == 1
-    assert ports[0]["host_ip"] == "127.0.0.1"
-    assert str(ports[0]["published"]) == "8000"
-    assert ports[0]["target"] == 8000
+    assert svc["network_mode"] == "host"
+    assert not svc.get("ports")
+    assert svc["command"] == [
+        "uvicorn",
+        "rcannon.server:create_app",
+        "--factory",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000",
+        "--no-proxy-headers",
+    ]
 
     compose_header = (REPO_ROOT / "compose.yaml").read_text(
         encoding="utf-8"
@@ -246,11 +253,7 @@ def test_dockerignore_and_packaging_include_src_assets() -> None:
 
     cfg = _run_compose_config("compose.yaml")
     assert list(cfg["services"].keys()) == ["rcannon"]
-    ports = cfg["services"]["rcannon"]["ports"]
-    assert len(ports) == 1
-    assert ports[0]["host_ip"] == "127.0.0.1"
-    assert str(ports[0]["published"]) == "8000"
-    assert ports[0]["target"] == 8000
+    assert cfg["services"]["rcannon"]["network_mode"] == "host"
 
 
 def test_ci_compose_smoke_job_structure() -> None:
