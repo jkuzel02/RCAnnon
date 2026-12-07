@@ -32,16 +32,15 @@ server at `/mcp` (Streamable HTTP).
 
 ## Configuration for Real Analysis
 
-Without `RCA_KUBECONFIG_FILE`, `RCANNON_ALLOWED_NAMESPACES`, and a generated
-`RCANNON_API_TOKEN`, `docker compose up -d` confirms container startup and
-loads the UI only—no cluster evidence is collected, no demo report is
-generated, and analysis requests return `503`
-(`RCA_KUBECONFIG_FILE is not configured.`) or `403` (namespace not allowlisted).
+Without `RCA_KUBECONFIG_FILE` and a generated `RCANNON_API_TOKEN`,
+`docker compose up -d` confirms container startup and loads the UI only—no
+cluster evidence is collected, no demo report is generated, and analysis
+requests return `503` (`RCA_KUBECONFIG_FILE is not configured.`).
 
 To run real cluster analysis:
 
 1. Set `RCA_KUBECONFIG_FILE` in `.env` to the **absolute path** of a dedicated, read-only kubeconfig (`chmod 0600`) scoped to your target namespaces (see [Standalone Read-Only Kubeconfig](#standalone-read-only-kubeconfig) or [Kind setup](../examples/k8s/README.md)).
-2. Set `RCANNON_ALLOWED_NAMESPACES` in `.env` to a comma-separated namespace allowlist (for example `demo,rca-01`).
+2. Optionally set `RCANNON_ALLOWED_NAMESPACES` in `.env` to restrict RCAnnon to a comma-separated namespace allowlist (for example `demo,rca-01`); leave it unset to allow all namespaces permitted by your Kubernetes RBAC (defaulting to `all`).
 3. Export a unique `RCANNON_API_TOKEN` in your current shell (required to replace Compose's `rcannon-local-test` default before configuring `RCA_KUBECONFIG_FILE` or any remote use). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
 
    ```sh

@@ -23,7 +23,7 @@ The **Analyze Incident** form contains three controls:
    - **Quick (Plain text)** (API/MCP value: `quick`, Low tokens) — single-pass plain-text Markdown analysis with the lowest token usage.
    - **Balanced (Structured RCA)** (API/MCP value: `balanced`, Medium tokens) — single-pass structured RCA report validated against a JSON schema.
    - **Deep (Multi-Agent RCA)** (API/MCP value: `deep`, High tokens) — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report with the highest token usage.
-3. **Incident Description** — free-text summary of the observed symptoms. Press `Enter` to submit or `Shift+Enter` to insert a new line, or click **Run Analysis**.
+3. **Incident Description** — free-text summary of the observed symptoms. Press `Enter` to submit or `Shift+Enter` to insert a new line, or click **Run Analysis**. RCAnnon enforces a Kubernetes/workload RCA scope guardrail: unrelated queries, random chatter, or gibberish (such as `"wtf"` or trivia questions) are refused immediately without collecting cluster evidence or calling the model provider.
 
 ![RCAnnon Web UI incident form](figures/web-ui-form.png)
 
@@ -97,6 +97,20 @@ Example response:
 
 ```json
 {"status": "ok"}
+```
+
+### List namespaces (`GET /api/namespaces`)
+
+```sh
+curl -sS \
+  -H "Authorization: Bearer ${RCANNON_API_TOKEN}" \
+  "${RCANNON_URL}/api/namespaces"
+```
+
+Example response:
+
+```json
+{"namespaces": ["default", "demo"], "default": "all"}
 ```
 
 ### List workflows (`GET /api/workflows`)
