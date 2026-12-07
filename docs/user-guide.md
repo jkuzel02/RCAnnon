@@ -12,7 +12,7 @@ For installation, `.env` settings, and standalone Python, Docker Compose, or Kub
 
 ## Web UI
 
-Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The Web UI is stateless (no login or saved report history), dark-mode only, and runs one incident analysis at a time.
+Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The Web UI is stateless (no login or saved report history), dark-mode only, and runs one incident analysis at a time. Clicking the **RCAnnon** logo and title in the top bar opens the RCAnnon GitHub repository.
 
 ### 1. Submit an incident
 

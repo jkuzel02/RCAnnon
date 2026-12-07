@@ -2304,8 +2304,14 @@ def test_ui_header_logo_favicon_and_evidence_expand_threshold() -> None:
         )
         assert denied.status_code == 403
 
+    assert "<title>RCAnnon</title>" in html
     assert '<link rel="icon" type="image/png" href="/ui/logo.png">' in html
+    assert (
+        '<link rel="shortcut icon" type="image/png" href="/ui/logo.png">'
+        in html
+    )
     assert 'class="site-brand"' in html
+    assert 'href="https://github.com/jkuzel02/RCAnnon"' in html
     assert 'class="site-logo"' in html
     assert 'src="/ui/logo.png"' in html
     assert ".site-brand" in css
