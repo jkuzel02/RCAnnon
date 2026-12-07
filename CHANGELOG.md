@@ -4,6 +4,14 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.15.1](https://github.com/jkuzel02/RCAnnon/compare/0.15.0...0.15.1) (2026-12-07)
+
+
+### Code Refactoring
+
+* **ui:** remove Web UI IP/loopback guards and rcannon-local-test startup refusal ([902ad22](https://github.com/jkuzel02/RCAnnon/commit/902ad229abf8a613b332f87e0e17aa1aae0f1040))
+* **ui:** remove Web UI IP/loopback guards and rcannon-local-test startup refusal ([b13c183](https://github.com/jkuzel02/RCAnnon/commit/b13c1839090bd0896da55a98c74f382b0af53774)), closes [#216](https://github.com/jkuzel02/RCAnnon/issues/216)
+
 ## [0.15.0](https://github.com/jkuzel02/RCAnnon/compare/0.14.0...0.15.0) (2026-12-07)
 
 
