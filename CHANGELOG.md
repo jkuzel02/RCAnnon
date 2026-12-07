@@ -4,6 +4,20 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.15.0](https://github.com/jkuzel02/RCAnnon/compare/0.14.0...0.15.0) (2026-12-07)
+
+
+### Features
+
+* **ui:** add one-click Copy report action, dark-mode polish, and fuller GIF viewport ([0fdb346](https://github.com/jkuzel02/RCAnnon/commit/0fdb3466faf0cc9dae64a0f8914e351be8435426)), closes [#213](https://github.com/jkuzel02/RCAnnon/issues/213)
+* **ui:** auto-sizing 3-row incident textarea, distinct Show more button, and representative namespace list ([897ff3d](https://github.com/jkuzel02/RCAnnon/commit/897ff3ded9146cc1af2b12989da323a62db8e0bc))
+* **ui:** auto-sizing 3-row incident textarea, distinct Show more chevron button, and Kind list-namespaces RBAC ([a050104](https://github.com/jkuzel02/RCAnnon/commit/a0501044ca351e6cb5c4edd60654cd905ad6e62b)), closes [#213](https://github.com/jkuzel02/RCAnnon/issues/213)
+
+
+### Code Refactoring
+
+* **config:** standardize kubeconfig variable to RCANNON_KUBECONFIG_FILE ([3b66739](https://github.com/jkuzel02/RCAnnon/commit/3b66739a4721c489ee57be0a5598e96deefcf461)), closes [#213](https://github.com/jkuzel02/RCAnnon/issues/213)
+
 ## [0.14.0](https://github.com/jkuzel02/RCAnnon/compare/0.13.0...0.14.0) (2026-12-07)
 
 
