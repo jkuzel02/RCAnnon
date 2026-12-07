@@ -20,6 +20,7 @@ from starlette.routing import Route
 
 from rcannon.config import Settings
 from rcannon.contracts import (
+    ALL_NAMESPACES,
     EvidenceRow,
     NonBlankText,
     RCAReport,
@@ -156,7 +157,7 @@ def _ui_status_reason(
 class AnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    namespace: NonBlankText
+    namespace: NonBlankText = ALL_NAMESPACES
     incident: NonBlankText
     workflow: Workflow | None = None
     time_window: TimeWindow | None = None
@@ -178,7 +179,7 @@ class AnalyzeResponse(BaseModel):
 class UIAnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    namespace: str
+    namespace: str = ALL_NAMESPACES
     incident: NonBlankText
     workflow: Workflow | None = None
 
@@ -493,11 +494,11 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
 
     @mcp.tool()
     async def analyze_incident(
-        namespace: str,
         incident: str,
+        namespace: str = ALL_NAMESPACES,
         workflow: str | None = None,
     ) -> dict[str, Any]:
-        """Analyze a Kubernetes incident in an allowlisted namespace."""
+        """Analyze a Kubernetes incident (all namespaces by default)."""
         started = time.perf_counter()
         logger.info("MCP tool started tool=analyze_incident")
         try:
@@ -560,8 +561,10 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
         }
 
     @mcp.tool()
-    async def collect_evidence(namespace: str) -> dict[str, Any]:
-        """Collect redacted evidence for an allowlisted namespace."""
+    async def collect_evidence(
+        namespace: str = ALL_NAMESPACES,
+    ) -> dict[str, Any]:
+        """Collect redacted evidence (defaults to all namespaces)."""
         started = time.perf_counter()
         logger.info("MCP tool started tool=collect_evidence")
         try:
@@ -953,8 +956,9 @@ def create_app(
         require_ui_access(
             request, require_same_origin=False, started=started
         )
+        namespaces = await shared_service.list_namespaces()
         document = render_ui_page(
-            allowed_namespaces=resolved_settings.allowed_namespaces,
+            allowed_namespaces=namespaces,
             workflows=shared_service.list_workflows(),
             default_workflow=shared_service.get_default_workflow(),
             kubeconfig_configured=(
@@ -1252,6 +1256,13 @@ def create_app(
     @app.get("/api/health", dependencies=auth_dep)
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/namespaces", dependencies=auth_dep)
+    async def list_namespaces() -> dict[str, Any]:
+        return {
+            "namespaces": await shared_service.list_namespaces(),
+            "default": ALL_NAMESPACES,
+        }
 
     @app.get("/api/workflows", dependencies=auth_dep)
     async def list_workflows() -> dict[str, Any]:

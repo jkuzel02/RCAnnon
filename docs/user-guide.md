@@ -18,7 +18,7 @@ Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The Web U
 
 The **Analyze Incident** form contains three controls:
 
-1. **Namespace** — dropdown restricted to the allowlisted namespaces configured in `RCANNON_ALLOWED_NAMESPACES` on the server. If no namespaces are allowlisted or `RCA_KUBECONFIG_FILE` / `RCANNON_API_TOKEN` is missing, RCAnnon displays a **Configuration Required** banner above the form.
+1. **Namespace** — defaults to **All namespaces** (`all`), collecting redacted evidence across all cluster namespaces accessible to the configured Kubernetes RBAC (or filtered to `RCANNON_ALLOWED_NAMESPACES` when that optional allowlist is set). You can also narrow analysis to any individual discovered namespace. If `RCA_KUBECONFIG_FILE` or `RCANNON_API_TOKEN` is missing, RCAnnon displays a **Configuration Required** banner above the form.
 2. **Workflow** — preselected to the server's default (`RCANNON_DEFAULT_WORKFLOW`, defaulting to `balanced` / **Balanced**). Your selection applies to the current analysis run only:
    - **Quick (Plain text)** (API/MCP value: `quick`, Low tokens) — single-pass plain-text Markdown analysis with the lowest token usage.
    - **Balanced (Structured RCA)** (API/MCP value: `balanced`, Medium tokens) — single-pass structured RCA report validated against a JSON schema.
@@ -135,7 +135,7 @@ curl -sS -X PUT \
 
 ### Run an incident analysis (`POST /api/analyze`)
 
-Send the target `namespace` (must be in `RCANNON_ALLOWED_NAMESPACES`), the `incident` description, and an optional `workflow` (`quick`, `balanced`, or `deep`):
+Send the `incident` description, an optional target `namespace` (defaults to `"all"` for all accessible/allowlisted namespaces), and an optional `workflow` (`quick`, `balanced`, or `deep`):
 
 ```sh
 curl -sS -X POST \
@@ -214,8 +214,8 @@ RCAnnon includes an opt-in local FastMCP server over Streamable HTTP at `http://
 | Tool | Arguments | What it does |
 | --- | --- | --- |
 | `list_workflows` | *(none)* | Returns available workflows (`quick`, `balanced`, `deep`) and the current default. |
-| `collect_evidence` | `namespace` | Collects redacted, read-only Kubernetes evidence for an allowlisted namespace. |
-| `analyze_incident` | `namespace`, `incident`, optional `workflow` | Runs `quick`, `balanced`, or `deep` RCA and returns `{"workflow": "...", "report": ...}`. |
+| `collect_evidence` | optional `namespace` (default `"all"`) | Collects redacted, read-only Kubernetes evidence across all accessible/allowlisted namespaces or one namespace. |
+| `analyze_incident` | `incident`, optional `namespace` (default `"all"`), optional `workflow` | Runs `quick`, `balanced`, or `deep` RCA and returns `{"workflow": "...", "report": ...}`. |
 
 ### Coding agent setup guides
 

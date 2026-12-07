@@ -97,21 +97,16 @@ def render_ui_page(
     api_token_configured: bool,
 ) -> str:
     """Render the stateless UI document with escaped server state."""
-    if allowed_namespaces:
-        namespace_options = "\n".join(
-            (
-                f'<option value="{html.escape(ns, quote=True)}">'
-                f"{html.escape(ns)}</option>"
-            )
-            for ns in allowed_namespaces
+    namespace_lines = ['<option value="all" selected>All namespaces</option>']
+    for ns in allowed_namespaces:
+        if ns == "all":
+            continue
+        namespace_lines.append(
+            f'<option value="{html.escape(ns, quote=True)}">'
+            f"{html.escape(ns)}</option>"
         )
-        namespace_disabled = ""
-    else:
-        namespace_options = (
-            '<option value="" disabled selected>'
-            "No allowlisted namespaces configured</option>"
-        )
-        namespace_disabled = " disabled"
+    namespace_options = "\n".join(namespace_lines)
+    namespace_disabled = ""
 
     workflow_lines: list[str] = []
     for name in workflows:
@@ -128,11 +123,6 @@ def render_ui_page(
         notices.append(
             "RCA_KUBECONFIG_FILE is not configured. Configure a dedicated "
             "read-only kubeconfig before running cluster analysis."
-        )
-    if not allowed_namespaces:
-        notices.append(
-            "RCANNON_ALLOWED_NAMESPACES is empty. Add at least one "
-            "Kubernetes namespace to the allowlist before running analysis."
         )
     if not api_token_configured:
         notices.append(

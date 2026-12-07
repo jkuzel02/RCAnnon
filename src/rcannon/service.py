@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from rcannon.config import Settings
 from rcannon.contracts import (
+    ALL_NAMESPACES,
     EvidenceRow,
     IncidentContext,
     RCAReport,
@@ -260,14 +261,73 @@ class RCAnnonService:
             raise ConfigurationError("RCA_KUBECONFIG_FILE is not configured.")
 
     def _authorize_namespace(self, namespace: str) -> None:
+        if namespace == ALL_NAMESPACES:
+            return
         if not is_kubernetes_namespace(namespace):
             logger.warning("Namespace validation failed")
             raise InvalidInputError("Invalid Kubernetes namespace.")
-        if namespace not in self._settings.allowed_namespaces:
+        if (
+            self._settings.allowed_namespaces
+            and namespace not in self._settings.allowed_namespaces
+        ):
             logger.warning("Namespace access denied")
             raise NamespaceDeniedError(
                 "Namespace is not in the configured allowlist."
             )
+
+    def _discover_namespaces_with_api(self, core_api: Any) -> list[str]:
+        list_ns = getattr(core_api, "list_namespace", None)
+        if not callable(list_ns):
+            return list(self._settings.allowed_namespaces)
+        response = list_ns(_request_timeout=(3, 10))
+        items = (
+            response.get("items")
+            if isinstance(response, dict)
+            else getattr(response, "items", None)
+        )
+        names: list[str] = []
+        for item in items or []:
+            if isinstance(item, dict):
+                name = (item.get("metadata") or {}).get("name")
+            else:
+                meta = getattr(item, "metadata", None)
+                name = getattr(meta, "name", None)
+            if isinstance(name, str) and is_kubernetes_namespace(name):
+                names.append(name)
+        discovered = sorted(set(names))
+        if self._settings.allowed_namespaces:
+            allowed = set(self._settings.allowed_namespaces)
+            return [ns for ns in discovered if ns in allowed]
+        return discovered
+
+    async def list_namespaces(self) -> list[str]:
+        """List discovered namespaces, filtered by allowlist if set."""
+        fallback = list(self._settings.allowed_namespaces)
+        if self.is_kubeconfig_missing():
+            return fallback
+
+        def _list_once() -> list[str]:
+            core_api, _custom_api, api_client = self._k8s_factory(
+                self._settings.rca_kubeconfig_file
+            )
+            try:
+                return self._discover_namespaces_with_api(core_api)
+            finally:
+                close_fn = getattr(api_client, "close", None)
+                if callable(close_fn):
+                    try:
+                        close_fn()
+                    except Exception:
+                        pass
+
+        try:
+            return await asyncio.to_thread(_list_once)
+        except Exception as exc:
+            logger.warning(
+                "Namespace discovery failed error_type=%s; using fallback",
+                type(exc).__name__,
+            )
+            return fallback
 
     def _get_analysis_service(self) -> Any:
         if self._analysis_service is not None:
@@ -283,10 +343,10 @@ class RCAnnonService:
 
     async def collect_evidence(
         self,
-        namespace: str,
+        namespace: str = ALL_NAMESPACES,
         criteria: Iterable[str] | None = None,
     ) -> dict[str, list[Record]]:
-        """Collect redacted evidence for an allowlisted namespace."""
+        """Collect redacted evidence for one or all namespaces."""
         self._require_kubeconfig()
         self._authorize_namespace(namespace)
         selected_criteria = (
@@ -307,12 +367,67 @@ class RCAnnonService:
                 self._settings.rca_kubeconfig_file
             )
             try:
-                return self._collector(
-                    namespace=namespace,
-                    criteria=selected_criteria,
-                    core_api=core_api,
-                    custom_api=custom_api,
-                )
+                if namespace != ALL_NAMESPACES:
+                    return self._collector(
+                        namespace=namespace,
+                        criteria=selected_criteria,
+                        core_api=core_api,
+                        custom_api=custom_api,
+                    )
+
+                if self._settings.allowed_namespaces:
+                    target_namespaces = list(self._settings.allowed_namespaces)
+                else:
+                    try:
+                        target_namespaces = (
+                            self._discover_namespaces_with_api(core_api)
+                        )
+                    except Exception as err:
+                        status = getattr(err, "status", None)
+                        detail = (
+                            f"HTTP {status}"
+                            if type(status) is int
+                            else "request failed"
+                        )
+                        raise EvidenceReadError(
+                            f"Kubernetes namespaces: {detail}"
+                        ) from None
+
+                merged: dict[str, list[Record]] = {
+                    criterion: [] for criterion in selected_criteria
+                }
+                if not target_namespaces:
+                    return merged
+
+                last_forbidden: EvidenceReadError | None = None
+                succeeded = 0
+                for target_ns in target_namespaces:
+                    try:
+                        part = self._collector(
+                            namespace=target_ns,
+                            criteria=selected_criteria,
+                            core_api=core_api,
+                            custom_api=custom_api,
+                        )
+                    except EvidenceReadError as err:
+                        if "HTTP 403" in str(err):
+                            last_forbidden = err
+                            logger.warning(
+                                "Skipping forbidden namespace=%s during "
+                                "all-namespaces collection",
+                                target_ns,
+                            )
+                            continue
+                        raise
+                    succeeded += 1
+                    for criterion in selected_criteria:
+                        items = part.get(criterion)
+                        if isinstance(items, list):
+                            merged[criterion].extend(items)
+
+                if succeeded == 0 and last_forbidden is not None:
+                    raise last_forbidden
+                return merged
             finally:
                 close_fn = getattr(api_client, "close", None)
                 if callable(close_fn):
@@ -383,7 +498,7 @@ class RCAnnonService:
     async def analyze(
         self,
         *,
-        namespace: str,
+        namespace: str = ALL_NAMESPACES,
         incident: str,
         workflow: Workflow | str | None = None,
         time_window: TimeWindow | dict[str, Any] | None = None,
@@ -400,7 +515,7 @@ class RCAnnonService:
     async def analyze_detailed(
         self,
         *,
-        namespace: str,
+        namespace: str = ALL_NAMESPACES,
         incident: str,
         workflow: Workflow | str | None = None,
         time_window: TimeWindow | dict[str, Any] | None = None,
