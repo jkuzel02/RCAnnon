@@ -1,0 +1,41 @@
+# Example incident 2: missing required ConfigMap key causing CreateContainerConfigError.
+# Apply:  kubectl --context kind-local apply -f examples/k8s/incidents/missing-configmap-key.yaml
+# Delete: kubectl --context kind-local delete -f examples/k8s/incidents/missing-configmap-key.yaml
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-config
+  namespace: demo
+data:
+  BILLING_CURRENCY: USD
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing-worker
+  namespace: demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: billing-worker
+  template:
+    metadata:
+      labels:
+        app: billing-worker
+    spec:
+      containers:
+        - name: worker
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - 'sleep 3600'
+          env:
+            - name: BILLING_DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: billing-config
+                  key: BILLING_DB_HOST
+                  optional: false
