@@ -4,6 +4,25 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.14.0](https://github.com/jkuzel02/RCAnnon/compare/0.13.0...0.14.0) (2026-12-07)
+
+
+### Features
+
+* add RCANNON_RESTRICT_NAMESPACES flag, discover all namespaces, and polish form/evidence UI ([dbc6a42](https://github.com/jkuzel02/RCAnnon/commit/dbc6a42a161001d86ebf9a131ca92b009cc5b332))
+* add RCANNON_RESTRICT_NAMESPACES flag, remove all option, and polish form/evidence UI ([f5f3d2b](https://github.com/jkuzel02/RCAnnon/commit/f5f3d2b99e064db48d0286f4f21d069f7bb405a6)), closes [#211](https://github.com/jkuzel02/RCAnnon/issues/211)
+* dynamic namespace discovery and default "All namespaces" view ([fc64698](https://github.com/jkuzel02/RCAnnon/commit/fc646986fe7a3ee21e7bfe5a81d4800f70a24e5f))
+* support dynamic namespace discovery and default all-namespaces view ([9b65ed0](https://github.com/jkuzel02/RCAnnon/commit/9b65ed06a7ac27fff66779778d57562dc6e5a1cf)), closes [#204](https://github.com/jkuzel02/RCAnnon/issues/204)
+* **ui:** keep Analyze Incident form visible with Run/Rerun Analysis icons ([92c2f68](https://github.com/jkuzel02/RCAnnon/commit/92c2f686e13bb65c264ced1d70358d274b531d72))
+* **ui:** keep Analyze Incident form visible with Run/Rerun Analysis icons ([e53c1f5](https://github.com/jkuzel02/RCAnnon/commit/e53c1f515117d2927512fb187c1c767c50771a4c)), closes [#209](https://github.com/jkuzel02/RCAnnon/issues/209)
+
+
+### Bug Fixes
+
+* **guardrails:** enforce default-deny Kubernetes RCA relevance check ([a53553c](https://github.com/jkuzel02/RCAnnon/commit/a53553c1ce7ff8aab129a8259525c3d7b6efe0f7))
+* **guardrails:** enforce default-deny Kubernetes RCA relevance check ([3915268](https://github.com/jkuzel02/RCAnnon/commit/3915268f8d5e174439ac6131c0b36e37b8baa1c7)), closes [#203](https://github.com/jkuzel02/RCAnnon/issues/203)
+* **smoke:** set RCANNON_RESTRICT_NAMESPACES=true in allowlist smoke tests ([07fa270](https://github.com/jkuzel02/RCAnnon/commit/07fa270f775443ec8570f27a2ede2f3d52d88731)), closes [#211](https://github.com/jkuzel02/RCAnnon/issues/211)
+
 ## [0.13.0](https://github.com/jkuzel02/RCAnnon/compare/0.12.0...0.13.0) (2026-12-07)
 
 
