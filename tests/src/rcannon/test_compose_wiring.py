@@ -192,25 +192,17 @@ def test_compose_passes_allowed_namespaces_with_default_api_token() -> None:
     assert svc_env["RCANNON_ALLOWED_NAMESPACES"] == "default"
 
 
-def test_compose_root_layout_and_image_override_wiring() -> None:
+def test_compose_root_layout_and_image_defaults() -> None:
     assert (REPO_ROOT / "Dockerfile").is_file()
     assert (REPO_ROOT / "compose.yaml").is_file()
     assert not (REPO_ROOT / "compose.build.yaml").exists()
     assert not (REPO_ROOT / "compose.local-mcp.yaml").exists()
     assert (REPO_ROOT / "examples/local-mcp/compose.yaml").is_file()
 
-    cfg = _run_compose_config(
-        "compose.yaml",
-        env=_fake_compose_env(
-            extra={
-                "RCANNON_IMAGE": "rcannon:local",
-                "RCANNON_PULL_POLICY": "never",
-            }
-        ),
-    )
+    cfg = _run_compose_config("compose.yaml")
     svc = cfg["services"]["rcannon"]
-    assert svc["image"] == "rcannon:local"
-    assert svc["pull_policy"] == "never"
+    assert svc["image"] == "ghcr.io/jkuzel02/rcannon:latest"
+    assert svc["pull_policy"] == "always"
 
 
 def test_compose_local_mcp_overlay_wiring() -> None:

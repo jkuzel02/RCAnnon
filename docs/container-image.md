@@ -109,13 +109,12 @@ docker compose up -d
 
 ## Local Build from `Dockerfile`
 
-To build the image locally from `Dockerfile` instead of pulling from GHCR,
-build a local tag and pass `RCANNON_IMAGE` and `RCANNON_PULL_POLICY=never` to
-`compose.yaml`:
+To build and test the image locally from `Dockerfile` instead of pulling from
+GHCR:
 
 ```sh
 docker build -t rcannon:local .
-RCANNON_IMAGE=rcannon:local RCANNON_PULL_POLICY=never docker compose up -d
+docker run --rm --env-file .env -p 127.0.0.1:8000:8000 rcannon:local
 ```
 
 ## Local Kind & MCP Overlay (`examples/local-mcp/compose.yaml`, Linux)

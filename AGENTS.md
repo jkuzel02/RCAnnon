@@ -155,3 +155,4 @@ there is a linked issue.
 - **NEVER** approve or merge a pull request—a human must review and merge via their own GitHub session.
 - **NEVER** push directly to `main` or force-push / rewrite history on shared branches.
 - **NEVER** commit secrets, tokens, or kubeconfig files.
+- **NEVER** add CI-only environment variable interpolations (such as `RCANNON_IMAGE` or `RCANNON_PULL_POLICY`) to `compose.yaml`—keep `image: ghcr.io/jkuzel02/rcannon:latest` and `pull_policy: always` literal in `compose.yaml`, and handle CI image/pull-policy overrides in `tests/compose_smoke/runner.py`.
