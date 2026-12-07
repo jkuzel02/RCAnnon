@@ -4,6 +4,14 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.15.4](https://github.com/jkuzel02/RCAnnon/compare/0.15.3...0.15.4) (2026-12-07)
+
+
+### Bug Fixes
+
+* **compose:** keep literal image and pull_policy in compose.yaml and move CI override to smoke runner ([bac6585](https://github.com/jkuzel02/RCAnnon/commit/bac65858969db2d3c7e63dbd9f4d8612caf06c5f))
+* **compose:** keep literal image/pull_policy in compose.yaml and move CI override to smoke runner ([23f9361](https://github.com/jkuzel02/RCAnnon/commit/23f93614d4b5c5f52cfe0fc8cc94df63808a364f))
+
 ## [0.15.3](https://github.com/jkuzel02/RCAnnon/compare/0.15.2...0.15.3) (2026-12-07)
 
 
