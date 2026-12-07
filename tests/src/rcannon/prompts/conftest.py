@@ -10,6 +10,16 @@ import pytest
 REPO = Path(__file__).resolve().parents[4]
 PROMPTS_DIR = REPO / "src/rcannon/prompts"
 FIXTURES_DIR = REPO / "tests/src/rcannon/prompts/fixtures"
+# Normalize Unicode hyphens/dashes (e.g. U+2011 non-breaking hyphen)
+# to ASCII '-' so substring checks match Kubernetes resource names.
+_UNICODE_HYPHENS = str.maketrans({
+    "\u2010": "-",
+    "\u2011": "-",
+    "\u2012": "-",
+    "\u2013": "-",
+    "\u2014": "-",
+    "\u2212": "-",
+})
 
 
 @pytest.fixture(scope="session")
@@ -91,7 +101,7 @@ OpenAI API model: {model}
 {content}
 """)
 
-            return content
+            return content.translate(_UNICODE_HYPHENS)
 
         yield complete
 
