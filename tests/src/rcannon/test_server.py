@@ -40,7 +40,7 @@ def _settings(
 ) -> Settings:
     return Settings(
         openai_api_key=api_key,
-        rca_kubeconfig_file=kubeconfig,
+        rcannon_kubeconfig_file=kubeconfig,
         allowed_namespaces=namespaces,
         restrict_namespaces=(
             bool(namespaces)
@@ -128,7 +128,9 @@ def _fake_k8s_factory(
     *,
     error: Exception | None = None,
 ):
-    def _factory(rca_kubeconfig_file: Path | None) -> tuple[Any, Any, Any]:
+    def _factory(
+        rcannon_kubeconfig_file: Path | None,
+    ) -> tuple[Any, Any, Any]:
         if error is not None:
             raise error
         return object(), object(), None
@@ -332,7 +334,7 @@ def test_local_test_token_health_and_missing_kubeconfig_analyze() -> None:
 
     settings = Settings(
         openai_api_key=None,
-        rca_kubeconfig_file=None,
+        rcannon_kubeconfig_file=None,
         allowed_namespaces=(),
         rcannon_api_token="rcannon-local-test",
     )
@@ -355,7 +357,7 @@ def test_local_test_token_health_and_missing_kubeconfig_analyze() -> None:
         )
         assert analyze.status_code == 503
         assert analyze.json() == {
-            "detail": "RCA_KUBECONFIG_FILE is not configured."
+            "detail": "RCANNON_KUBECONFIG_FILE is not configured."
         }
     assert calls == {"collect": 0, "analyze": 0}
 
@@ -1784,7 +1786,7 @@ def test_rest_analyze_model_selection_error_vs_generic_upstream_502(
         openai_api_key=api_key,
         openai_base_url="https://example.invalid/v1",
         openai_model=bad_model,
-        rca_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
+        rcannon_kubeconfig_file=Path("/tmp/fake-kubeconfig"),
         allowed_namespaces=("demo",),
         rcannon_api_token=token,
     )

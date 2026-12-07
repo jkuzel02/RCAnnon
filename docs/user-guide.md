@@ -18,7 +18,7 @@ Once RCAnnon is running, open `http://127.0.0.1:8000` in your browser. The Web U
 
 The **Analyze Incident** form contains three controls:
 
-1. **Namespace** — lists all namespaces discovered from the Kubernetes cluster (`default` first, then alphabetical) when `RCANNON_RESTRICT_NAMESPACES=false` (default), or only the namespaces in `RCANNON_ALLOWED_NAMESPACES` when `RCANNON_RESTRICT_NAMESPACES=true`. If `RCA_KUBECONFIG_FILE` or `RCANNON_API_TOKEN` is missing (or namespaces cannot be listed), RCAnnon displays a **Configuration Required** banner above the form.
+1. **Namespace** — lists all namespaces discovered from the Kubernetes cluster (`default` first, then alphabetical) when `RCANNON_RESTRICT_NAMESPACES=false` (default), or only the namespaces in `RCANNON_ALLOWED_NAMESPACES` when `RCANNON_RESTRICT_NAMESPACES=true`. If `RCANNON_KUBECONFIG_FILE` or `RCANNON_API_TOKEN` is missing (or namespaces cannot be listed), RCAnnon displays a **Configuration Required** banner above the form.
 2. **Workflow** — preselected to the server's default (`RCANNON_DEFAULT_WORKFLOW`, defaulting to `balanced` / **Balanced**). Your selection applies to the current analysis run only:
    - **Quick (Plain text)** (API/MCP value: `quick`, Low tokens) — single-pass plain-text Markdown analysis with the lowest token usage.
    - **Balanced (Structured RCA)** (API/MCP value: `balanced`, Medium tokens) — single-pass structured RCA report validated against a JSON schema.

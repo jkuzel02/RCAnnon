@@ -701,7 +701,7 @@ def create_app(
             resolved_settings.allow_remote_ui,
             resolved_settings.ui_loopback_publish,
             len(resolved_settings.allowed_namespaces),
-            resolved_settings.rca_kubeconfig_file is not None,
+            resolved_settings.rcannon_kubeconfig_file is not None,
             bool(resolved_settings.rcannon_api_token),
             bool(resolved_settings.openai_api_key),
         )
@@ -959,7 +959,7 @@ def create_app(
             workflows=shared_service.list_workflows(),
             default_workflow=shared_service.get_default_workflow(),
             kubeconfig_configured=(
-                resolved_settings.rca_kubeconfig_file is not None
+                resolved_settings.rcannon_kubeconfig_file is not None
             ),
             api_token_configured=bool(resolved_settings.rcannon_api_token),
             restrict_namespaces=resolved_settings.restrict_namespaces,
@@ -1140,7 +1140,7 @@ def create_app(
                     "Configuration check failed "
                     "reason=kubeconfig_not_configured"
                 )
-                detail = "RCA_KUBECONFIG_FILE is not configured."
+                detail = "RCANNON_KUBECONFIG_FILE is not configured."
             else:
                 logger.error(
                     "Configuration check failed "

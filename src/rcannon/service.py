@@ -169,18 +169,18 @@ class AnalysisOutcome:
 
 
 def _default_k8s_factory(
-    rca_kubeconfig_file: Path | None,
+    rcannon_kubeconfig_file: Path | None,
 ) -> tuple[Any, Any, Any]:
     """Load one configured kubeconfig and build read-only clients."""
-    if rca_kubeconfig_file is None:
+    if rcannon_kubeconfig_file is None:
         logger.error(
             "Kubernetes client setup failed reason=kubeconfig_not_configured"
         )
-        raise ConfigurationError("RCA_KUBECONFIG_FILE is not configured.")
+        raise ConfigurationError("RCANNON_KUBECONFIG_FILE is not configured.")
     try:
         configuration = k8s_client.Configuration()
         k8s_config.load_kube_config(
-            config_file=str(rca_kubeconfig_file),
+            config_file=str(rcannon_kubeconfig_file),
             client_configuration=configuration,
             persist_config=False,
         )
@@ -248,7 +248,7 @@ class RCAnnonService:
     def is_kubeconfig_missing(self) -> bool:
         """Check whether the default Kubernetes factory lacks config."""
         return (
-            self._settings.rca_kubeconfig_file is None
+            self._settings.rcannon_kubeconfig_file is None
             and self._k8s_factory is _default_k8s_factory
         )
 
@@ -257,7 +257,9 @@ class RCAnnonService:
             logger.error(
                 "Configuration check failed reason=kubeconfig_not_configured"
             )
-            raise ConfigurationError("RCA_KUBECONFIG_FILE is not configured.")
+            raise ConfigurationError(
+                "RCANNON_KUBECONFIG_FILE is not configured."
+            )
 
     def _authorize_namespace(self, namespace: str) -> None:
         if not is_kubernetes_namespace(namespace):
@@ -302,7 +304,7 @@ class RCAnnonService:
 
         def _list_once() -> list[str]:
             core_api, _custom_api, api_client = self._k8s_factory(
-                self._settings.rca_kubeconfig_file
+                self._settings.rcannon_kubeconfig_file
             )
             try:
                 return self._discover_namespaces_with_api(core_api)
@@ -358,7 +360,7 @@ class RCAnnonService:
 
         def _collect_once() -> dict[str, list[Record]]:
             core_api, custom_api, api_client = self._k8s_factory(
-                self._settings.rca_kubeconfig_file
+                self._settings.rcannon_kubeconfig_file
             )
             try:
                 return self._collector(

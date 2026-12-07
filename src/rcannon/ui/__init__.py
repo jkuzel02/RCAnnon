@@ -131,7 +131,7 @@ def render_ui_page(
     notices: list[str] = []
     if not kubeconfig_configured:
         notices.append(
-            "RCA_KUBECONFIG_FILE is not configured. Configure a dedicated "
+            "RCANNON_KUBECONFIG_FILE is not configured. Configure a dedicated "
             "read-only kubeconfig before running cluster analysis."
         )
     if not allowed_namespaces:

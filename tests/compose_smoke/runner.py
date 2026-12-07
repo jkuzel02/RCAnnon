@@ -164,7 +164,7 @@ def check_ui_missing_kubeconfig(
             f"HTTP {resp.status_code}; expected 503."
         )
     detail = str(resp.json().get("detail", ""))
-    if "RCA_KUBECONFIG_FILE" not in detail:
+    if "RCANNON_KUBECONFIG_FILE" not in detail:
         raise AssertionError(
             f"POST {ui_analyze_path} missing kubeconfig detail was "
             f"{detail!r}."
@@ -264,7 +264,7 @@ def check_rest_default(
                     f"{analyze.status_code}; expected 503."
                 )
             detail = str(analyze.json().get("detail", ""))
-            if "RCA_KUBECONFIG_FILE is not configured." not in detail:
+            if "RCANNON_KUBECONFIG_FILE is not configured." not in detail:
                 raise AssertionError(
                     f"Unexpected missing-kubeconfig detail: {detail!r}."
                 )
@@ -495,8 +495,7 @@ def _base_compose_env(
         "RCANNON_ALLOWED_NAMESPACES",
         "RCANNON_DEFAULT_WORKFLOW",
         "RCANNON_ENABLE_LOCAL_MCP",
-        "RCA_KUBECONFIG_FILE",
-        "KUBECONFIG_FILE",
+        "RCANNON_KUBECONFIG_FILE",
         "RCANNON_UID",
         "RCANNON_GID",
     ):
@@ -507,7 +506,7 @@ def _base_compose_env(
     env["RCANNON_RESTRICT_NAMESPACES"] = "true"
     env["RCANNON_ALLOWED_NAMESPACES"] = namespaces
     if kubeconfig is not None:
-        env["RCA_KUBECONFIG_FILE"] = str(kubeconfig)
+        env["RCANNON_KUBECONFIG_FILE"] = str(kubeconfig)
     if openai_base_url is not None:
         env["OPENAI_BASE_URL"] = openai_base_url
     if openai_model is not None:

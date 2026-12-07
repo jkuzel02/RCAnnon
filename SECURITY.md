@@ -100,7 +100,7 @@ Before collected evidence is returned to any caller (REST API, Web UI, Local MCP
 - **REST API (`POST /api/analyze`, `GET /api/namespaces`, `GET /api/workflows`):**
   - Protected by `Authorization: Bearer <token>` configured via `RCANNON_API_TOKEN`.
   - Generate a strong token with `openssl rand -hex 32`.
-  - RCAnnon refuses to start with the test placeholder `rcannon-local-test` whenever `RCA_KUBECONFIG_FILE` or `RCANNON_ALLOW_REMOTE_UI=true` is configured ([`src/rcannon/config.py`](./src/rcannon/config.py)).
+  - RCAnnon refuses to start with the test placeholder `rcannon-local-test` whenever `RCANNON_KUBECONFIG_FILE` or `RCANNON_ALLOW_REMOTE_UI=true` is configured ([`src/rcannon/config.py`](./src/rcannon/config.py)).
 - **Web UI (`/` and `/ui/analyze`):**
   - Restricted to loopback peers by default (`RCANNON_ALLOW_REMOTE_UI=false`).
   - The Web UI server attaches `RCANNON_API_TOKEN` server-side when calling the internal analysis API — the token is never exposed to browser JavaScript, model requests, or application logs.
