@@ -79,7 +79,7 @@ def test_compose_default_wiring() -> None:
     assert "build" not in svc
     assert svc["image"] == "ghcr.io/jkuzel02/rcannon:latest"
     assert svc["pull_policy"] == "always"
-    assert svc["user"] == "10001:10001"
+    assert svc["user"] == "1000:1000"
 
     env = svc["environment"]
     assert env["RCANNON_ENABLE_LOCAL_MCP"] == "false"
@@ -132,14 +132,14 @@ def test_compose_uid_gid_overrides() -> None:
         "compose.yaml",
         env=_fake_compose_env(
             extra={
-                "RCANNON_UID": "1000",
-                "RCANNON_GID": "1000",
+                "RCANNON_UID": "10001",
+                "RCANNON_GID": "10001",
             },
         ),
     )
     svc = cfg["services"]["rcannon"]
     assert svc["image"] == "ghcr.io/jkuzel02/rcannon:latest"
-    assert svc["user"] == "1000:1000"
+    assert svc["user"] == "10001:10001"
     assert (
         svc["environment"]["RCANNON_KUBECONFIG_FILE"]
         == "/etc/rcannon/kubeconfig"
