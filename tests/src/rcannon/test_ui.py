@@ -1991,19 +1991,16 @@ def test_ui_workflow_labels_indicate_token_usage_and_keep_wire_values(
         html = page.text
         js = client.get("/ui/app.js", headers={"Host": LOCAL_HOST}).text
 
-        # Dropdown keeps wire values while showing token-aware labels.
-        assert (
-            '<option value="base">'
-            "Quick (Plain text \u00b7 Low tokens)</option>"
-        ) in html
+        # Dropdown keeps wire values with concise labels.
+        assert '<option value="base">Quick (Plain text)</option>' in html
         assert (
             '<option value="optimal" selected>'
-            "Balanced (Structured RCA \u00b7 Medium tokens)</option>"
+            "Balanced (Structured RCA)</option>"
         ) in html
-        assert (
-            '<option value="mas">'
-            "Deep (Multi-Agent RCA \u00b7 High tokens)</option>"
-        ) in html
+        assert '<option value="mas">Deep (Multi-Agent RCA)</option>' in html
+        assert "Low tokens" not in html
+        assert "Medium tokens" not in html
+        assert "High tokens" not in html
 
         for old_label in (
             "Baseline (free text)",

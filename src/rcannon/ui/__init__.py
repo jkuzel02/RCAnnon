@@ -32,9 +32,9 @@ _FONT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
 _WORKFLOW_LABELS = {
-    Workflow.BASE.value: "Quick (Plain text \u00b7 Low tokens)",
-    Workflow.OPTIMAL.value: "Balanced (Structured RCA \u00b7 Medium tokens)",
-    Workflow.MAS.value: "Deep (Multi-Agent RCA \u00b7 High tokens)",
+    Workflow.BASE.value: "Quick (Plain text)",
+    Workflow.OPTIMAL.value: "Balanced (Structured RCA)",
+    Workflow.MAS.value: "Deep (Multi-Agent RCA)",
 }
 
 

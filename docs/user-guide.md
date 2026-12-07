@@ -20,9 +20,9 @@ The **Analyze Incident** form contains three controls:
 
 1. **Namespace** — dropdown restricted to the allowlisted namespaces configured in `RCANNON_ALLOWED_NAMESPACES` on the server. If no namespaces are allowlisted or `RCA_KUBECONFIG_FILE` / `RCANNON_API_TOKEN` is missing, RCAnnon displays a **Configuration Required** banner above the form.
 2. **Workflow** — preselected to the server's default (`RCANNON_DEFAULT_WORKFLOW`, defaulting to `optimal` / **Balanced**). Your selection applies to the current analysis run only:
-   - **Quick (Plain text · Low tokens)** (API/MCP value: `base`) — single-pass plain-text Markdown analysis with the lowest token usage.
-   - **Balanced (Structured RCA · Medium tokens)** (API/MCP value: `optimal`) — single-pass structured RCA report validated against a JSON schema.
-   - **Deep (Multi-Agent RCA · High tokens)** (API/MCP value: `mas`) — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report with the highest token usage.
+   - **Quick (Plain text)** (API/MCP value: `base`, Low tokens) — single-pass plain-text Markdown analysis with the lowest token usage.
+   - **Balanced (Structured RCA)** (API/MCP value: `optimal`, Medium tokens) — single-pass structured RCA report validated against a JSON schema.
+   - **Deep (Multi-Agent RCA)** (API/MCP value: `mas`, High tokens) — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report with the highest token usage.
 3. **Incident Description** — free-text summary of the observed symptoms. Press `Enter` to submit or `Shift+Enter` to insert a new line, or click **Run Analysis**.
 
 ![RCAnnon Web UI incident form](figures/web-ui-form.png)
