@@ -2,8 +2,8 @@
 # Pair with examples/local-mcp/compose.yaml for local Kind + MCP, or set RCANNON_IMAGE/RCANNON_PULL_POLICY for a local Dockerfile build.
 services:
   rcannon:
-    image: ${RCANNON_IMAGE:-ghcr.io/jkuzel02/rcannon:latest}
-    pull_policy: ${RCANNON_PULL_POLICY:-always}
+    image: ghcr.io/jkuzel02/rcannon:latest
+    pull_policy: always
     user: "${RCANNON_UID:-10001}:${RCANNON_GID:-10001}"
     ports:
       - "127.0.0.1:8000:8000"
