@@ -20,7 +20,8 @@ server at `/mcp` (Streamable HTTP).
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` | Yes | — | OpenAI or OpenAI-compatible provider key. |
 | `RCANNON_API_TOKEN` | No (Compose default: `rcannon-local-test`) | `""` (app) / `rcannon-local-test` (Compose) | Bearer token for `/api`. Replace `rcannon-local-test` with a generated token (`openssl rand -hex 32`) before configuring `RCA_KUBECONFIG_FILE` or exposing `/api` remotely; the app rejects `rcannon-local-test` when `RCA_KUBECONFIG_FILE` is set. |
-| `RCANNON_ALLOWED_NAMESPACES` | No | `""` | Optional comma-separated namespace allowlist (e.g. `demo,rca-01`); when unset, all namespaces permitted by Kubernetes RBAC are accessible (defaulting to `all`). |
+| `RCANNON_RESTRICT_NAMESPACES` | No | `false` | When `false`, RCAnnon discovers and lists all cluster namespaces (ignoring `RCANNON_ALLOWED_NAMESPACES`). Set `true` to enforce `RCANNON_ALLOWED_NAMESPACES`. |
+| `RCANNON_ALLOWED_NAMESPACES` | No | `""` | Comma-separated namespace allowlist (e.g. `demo,rca-01`), enforced only when `RCANNON_RESTRICT_NAMESPACES=true`. |
 | `RCA_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
 | `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible base URL. |
 | `OPENAI_MODEL` | No | `gpt-4o-mini` | Model name passed to the provider. |
@@ -40,7 +41,7 @@ requests return `503` (`RCA_KUBECONFIG_FILE is not configured.`).
 To run real cluster analysis:
 
 1. Set `RCA_KUBECONFIG_FILE` in `.env` to the **absolute path** of a dedicated, read-only kubeconfig (`chmod 0600`) scoped to your target namespaces (see [Standalone Read-Only Kubeconfig](#standalone-read-only-kubeconfig) or [Kind setup](../examples/k8s/README.md)).
-2. Optionally set `RCANNON_ALLOWED_NAMESPACES` in `.env` to restrict RCAnnon to a comma-separated namespace allowlist (for example `demo,rca-01`); leave it unset to allow all namespaces permitted by your Kubernetes RBAC (defaulting to `all`).
+2. Optionally set `RCANNON_RESTRICT_NAMESPACES=true` and `RCANNON_ALLOWED_NAMESPACES` in `.env` to restrict RCAnnon to a comma-separated namespace allowlist (for example `demo,rca-01`); leave `RCANNON_RESTRICT_NAMESPACES=false` (default) to discover and list all cluster namespaces permitted by your Kubernetes RBAC.
 3. Export a unique `RCANNON_API_TOKEN` in your current shell (required to replace Compose's `rcannon-local-test` default before configuring `RCA_KUBECONFIG_FILE` or any remote use). Use the same shell for Compose and `curl`, and optionally store/reuse that same unique token in `.env` when needed across sessions:
 
    ```sh

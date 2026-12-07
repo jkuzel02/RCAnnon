@@ -297,7 +297,7 @@ body {
 }
 
 .field textarea {
-  resize: vertical;
+  resize: none;
 }
 
 .field select:focus,
@@ -874,21 +874,26 @@ code {
 .evidence-expand-btn {
   appearance: none;
   display: block;
-  margin-top: 0.45rem;
-  padding: 0.15rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface-subtle);
+  margin-top: 0.55rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid rgba(121, 192, 255, 0.35);
+  border-radius: 6px;
+  background: var(--accent-soft);
   color: var(--accent-text);
   font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .evidence-expand-btn:hover {
   border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .evidence-expand-btn:focus-visible {

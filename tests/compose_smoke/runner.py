@@ -491,6 +491,7 @@ def _base_compose_env(
         "OPENAI_BASE_URL",
         "OPENAI_MODEL",
         "RCANNON_API_TOKEN",
+        "RCANNON_RESTRICT_NAMESPACES",
         "RCANNON_ALLOWED_NAMESPACES",
         "RCANNON_DEFAULT_WORKFLOW",
         "RCANNON_ENABLE_LOCAL_MCP",
@@ -503,6 +504,7 @@ def _base_compose_env(
 
     env["OPENAI_API_KEY"] = openai_key
     env["RCANNON_API_TOKEN"] = token
+    env["RCANNON_RESTRICT_NAMESPACES"] = "true"
     env["RCANNON_ALLOWED_NAMESPACES"] = namespaces
     if kubeconfig is not None:
         env["RCA_KUBECONFIG_FILE"] = str(kubeconfig)

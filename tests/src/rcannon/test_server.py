@@ -33,6 +33,7 @@ def _settings(
     *,
     token: str | None = "test-secret-token",
     namespaces: tuple[str, ...] = ("demo",),
+    restrict_namespaces: bool | None = None,
     api_key: str | None = "test-openai-key",
     kubeconfig: Path | None = Path("/tmp/fake-kubeconfig"),
     enable_local_mcp: bool = False,
@@ -41,6 +42,11 @@ def _settings(
         openai_api_key=api_key,
         rca_kubeconfig_file=kubeconfig,
         allowed_namespaces=namespaces,
+        restrict_namespaces=(
+            bool(namespaces)
+            if restrict_namespaces is None
+            else restrict_namespaces
+        ),
         rcannon_api_token=token,
         enable_local_mcp=enable_local_mcp,
     )

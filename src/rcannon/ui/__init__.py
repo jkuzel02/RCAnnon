@@ -95,18 +95,28 @@ def render_ui_page(
     default_workflow: Workflow,
     kubeconfig_configured: bool,
     api_token_configured: bool,
+    restrict_namespaces: bool = False,
 ) -> str:
     """Render the stateless UI document with escaped server state."""
-    namespace_lines = ['<option value="all" selected>All namespaces</option>']
-    for ns in allowed_namespaces:
-        if ns == "all":
-            continue
-        namespace_lines.append(
-            f'<option value="{html.escape(ns, quote=True)}">'
-            f"{html.escape(ns)}</option>"
+    if allowed_namespaces:
+        namespace_options = "\n".join(
+            (
+                f'<option value="{html.escape(ns, quote=True)}">'
+                f"{html.escape(ns)}</option>"
+            )
+            for ns in allowed_namespaces
         )
-    namespace_options = "\n".join(namespace_lines)
-    namespace_disabled = ""
+        namespace_disabled = ""
+    else:
+        placeholder = (
+            "No allowlisted namespaces configured"
+            if restrict_namespaces
+            else "No namespaces available"
+        )
+        namespace_options = (
+            f'<option value="" disabled selected>{placeholder}</option>'
+        )
+        namespace_disabled = " disabled"
 
     workflow_lines: list[str] = []
     for name in workflows:
@@ -124,6 +134,21 @@ def render_ui_page(
             "RCA_KUBECONFIG_FILE is not configured. Configure a dedicated "
             "read-only kubeconfig before running cluster analysis."
         )
+    if not allowed_namespaces:
+        if restrict_namespaces:
+            notices.append(
+                "RCANNON_RESTRICT_NAMESPACES is enabled but "
+                "RCANNON_ALLOWED_NAMESPACES is empty. Add at least one "
+                "Kubernetes namespace to the allowlist before running "
+                "analysis."
+            )
+        elif kubeconfig_configured:
+            notices.append(
+                "No Kubernetes namespaces could be discovered. Grant "
+                "read-only 'list namespaces' RBAC or set "
+                "RCANNON_RESTRICT_NAMESPACES=true with "
+                "RCANNON_ALLOWED_NAMESPACES."
+            )
     if not api_token_configured:
         notices.append(
             "RCANNON_API_TOKEN is not configured on the server. Set a bearer "

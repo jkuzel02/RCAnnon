@@ -11,11 +11,11 @@ RCAnnon is a pure Python Kubernetes root cause analysis (RCA) service under `src
   - **Web UI (`/`):** Stateless run-and-view web interface that submits same-origin requests to `/ui/analyze` while keeping `RCANNON_API_TOKEN` server-side.
   - **REST API (`/api`):** `POST /api/analyze`, `GET /api/namespaces`, `GET /api/workflows`, `GET` / `PUT /api/workflows/default`, and `GET /api/health`.
   - **Local MCP Server (`/mcp`, Streamable HTTP):** Opt-in local-only server exposing `analyze_incident`, `list_workflows`, and `collect_evidence`.
-- **Stateless Evidence + Selectable Workflows:** Across all accessible namespaces (`all` by default) or one selected namespace (optionally restricted by `RCANNON_ALLOWED_NAMESPACES`), the Kubernetes Evidence Service collects a read-only snapshot in memory (Pods, Services, ConfigMaps, events, pod/container logs, pod metrics when available, and status-based checks with no active probes), redacts ConfigMap values, and never reads Secrets, runs `exec`, or mutates resources.
+- **Stateless Evidence + Selectable Workflows:** For a target namespace (discovered from all cluster namespaces by default, or restricted to `RCANNON_ALLOWED_NAMESPACES` when `RCANNON_RESTRICT_NAMESPACES=true`), the Kubernetes Evidence Service collects a read-only snapshot in memory (Pods, Services, ConfigMaps, events, pod/container logs, pod metrics when available, and status-based checks with no active probes), redacts ConfigMap values, and never reads Secrets, runs `exec`, or mutates resources.
 
 ## Runtime Flow
 
-1. **Request (`/`, `/api`, or `/mcp`):** A caller selects a workflow (`quick`, `balanced`, or `deep`)—or uses the configured default—and targets all accessible namespaces (`all`, default) or one specific namespace. Non-RCA / off-topic inputs are refused before evidence collection or model calls.
+1. **Request (`/`, `/api`, or `/mcp`):** A caller selects a workflow (`quick`, `balanced`, or `deep`)—or uses the configured default—and targets a Kubernetes namespace. Non-RCA / off-topic inputs are refused before evidence collection or model calls.
 2. **Collect Evidence:** The Kubernetes Evidence Service gathers the read-only namespace snapshot in memory and redacts ConfigMap values.
 3. **Run Workflow:** `LangGraph` executes the selected workflow against the OpenAI-compatible model provider and returns free text in Baseline or a model output validated against the RCA JSON shape in Optimal and MAS.
 
