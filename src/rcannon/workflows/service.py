@@ -71,9 +71,9 @@ class AnalysisService:
             timeout=timeout,
         )
         self._graphs = {
-            Workflow.BASE: build_baseline_graph(self._adapter),
-            Workflow.OPTIMAL: build_optimal_graph(self._adapter),
-            Workflow.MAS: build_mas_graph(self._adapter),
+            Workflow.QUICK: build_baseline_graph(self._adapter),
+            Workflow.BALANCED: build_optimal_graph(self._adapter),
+            Workflow.DEEP: build_mas_graph(self._adapter),
         }
 
     async def __aenter__(self) -> "AnalysisService":
@@ -161,7 +161,9 @@ class AnalysisService:
 
         token_usage, usage_status = _aggregate_usage(output.get("usages", []))
         result_output: str | RCAReport = (
-            output["result"] if selected == Workflow.BASE else output["report"]
+            output["result"]
+            if selected == Workflow.QUICK
+            else output["report"]
         )
         logger.info(
             "RCA workflow completed workflow=%s duration_ms=%.1f "

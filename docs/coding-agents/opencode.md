@@ -4,11 +4,11 @@ Connect OpenCode to RCAnnon's local Streamable HTTP MCP server at `http://127.0.
 
 ## Prerequisites
 
-Start RCAnnon with local MCP enabled (see [Local MCP](../usage.md#local-mcp)):
+Start RCAnnon with local MCP enabled (see [Local MCP](../user-guide.md#local-mcp)):
 
 ```sh
 RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" \
-  docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+  docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
 ```
 
 If your shell sets `HTTP_PROXY` or `HTTPS_PROXY`, bypass the proxy for loopback:
@@ -68,4 +68,4 @@ Add `--global` to store the entry in your user-level config.
 Restart OpenCode (or check MCP connection status with `opencode mcp list` / `/status`), then ask:
 
 - *"Call `list_workflows` on the `rcannon` MCP server."*
-- *"Use RCAnnon `analyze_incident` in namespace `demo` with workflow `optimal` to investigate `example-api` CrashLoopBackOff."*
+- *"Use RCAnnon `analyze_incident` in namespace `demo` with workflow `balanced` to investigate `example-api` CrashLoopBackOff."*

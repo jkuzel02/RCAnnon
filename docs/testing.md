@@ -46,7 +46,7 @@ See the [MAS prompt guide](prompts.md#multi-agent-system-mas).
 
 ## Same-Snapshot Scenario Benchmark (Opt-In Manual)
 
-Deploy one scenario (`01`–`16`) manually at a time in Kind, then compare `base`, `optimal`, and `mas` using a single collected `IncidentContext` snapshot:
+Deploy one scenario (`01`–`16`) manually at a time in Kind, then compare `quick`, `balanced`, and `deep` using a single collected `IncidentContext` snapshot:
 
 ```sh
 uv run --env-file .env --locked python -m tests.benchmarks.runner --scenario 01 --mode all --output /tmp/bench-01.json

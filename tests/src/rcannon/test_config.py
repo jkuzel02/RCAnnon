@@ -15,7 +15,7 @@ def test_settings_defaults_leave_credentials_and_kubeconfig_unset() -> None:
     assert settings.rcannon_api_token is None
     assert settings.rca_kubeconfig_file is None
     assert settings.allowed_namespaces == ()
-    assert settings.default_workflow is Workflow.OPTIMAL
+    assert settings.default_workflow is Workflow.BALANCED
     assert settings.enable_local_mcp is False
     assert settings.allow_remote_ui is False
     assert settings.ui_loopback_publish is False
@@ -29,7 +29,7 @@ def test_settings_load_overrides_and_hide_credentials_in_repr() -> None:
         "RCANNON_API_TOKEN": "api-secret",
         "RCA_KUBECONFIG_FILE": " /etc/rcannon/kubeconfig ",
         "RCANNON_ALLOWED_NAMESPACES": " demo,rca-01, demo ",
-        "RCANNON_DEFAULT_WORKFLOW": "mas",
+        "RCANNON_DEFAULT_WORKFLOW": "deep",
     })
 
     assert settings.openai_base_url == "https://llm.example.org/v1"
@@ -38,7 +38,7 @@ def test_settings_load_overrides_and_hide_credentials_in_repr() -> None:
     assert settings.rcannon_api_token == "api-secret"
     assert settings.rca_kubeconfig_file == Path("/etc/rcannon/kubeconfig")
     assert settings.allowed_namespaces == ("demo", "rca-01")
-    assert settings.default_workflow is Workflow.MAS
+    assert settings.default_workflow is Workflow.DEEP
     assert "secret" not in repr(settings)
 
 
@@ -52,7 +52,7 @@ def test_settings_reads_real_environment(
     monkeypatch.setenv("RCA_KUBECONFIG_FILE", " ")
     monkeypatch.setenv("KUBECONFIG_FILE", " ")
     monkeypatch.setenv("RCANNON_ALLOWED_NAMESPACES", " demo ")
-    monkeypatch.setenv("RCANNON_DEFAULT_WORKFLOW", "base")
+    monkeypatch.setenv("RCANNON_DEFAULT_WORKFLOW", "quick")
 
     settings = Settings.from_env()
 
@@ -62,7 +62,7 @@ def test_settings_reads_real_environment(
     assert settings.openai_base_url == "https://api.openai.com/v1"
     assert settings.openai_model == "gpt-4o-mini"
     assert settings.allowed_namespaces == ("demo",)
-    assert settings.default_workflow is Workflow.BASE
+    assert settings.default_workflow is Workflow.QUICK
 
 
 @pytest.mark.parametrize(

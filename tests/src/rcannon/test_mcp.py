@@ -145,7 +145,7 @@ def test_mcp_streamable_http_tools_and_invocation() -> None:
                     "list_workflows",
                 ]
                 result = await mcp_client.call_tool("list_workflows", {})
-                assert "optimal" in str(result)
+                assert "balanced" in str(result)
 
     asyncio.run(_run())
 
@@ -252,7 +252,7 @@ def test_mcp_all_tools_denied_namespace_and_masked_error() -> None:
                     "analyze_incident",
                     {"namespace": "demo", "incident": "Pod failing"},
                 )
-                assert "optimal" in str(rca)
+                assert "balanced" in str(rca)
 
                 with pytest.raises(ToolError):
                     await mcp_client.call_tool(
@@ -447,7 +447,7 @@ def test_mcp_logging_outcomes_guard_rejections_and_redaction(
     assert "MCP tool started tool=analyze_incident" in joined
     assert "MCP tool completed tool=list_workflows" in joined
     assert "MCP tool completed tool=collect_evidence" in joined
-    assert "MCP tool completed tool=analyze_incident workflow=optimal" in (
+    assert "MCP tool completed tool=analyze_incident workflow=balanced" in (
         joined
     )
     assert "MCP tool failed tool=collect_evidence reason=namespace_denied" in (
@@ -479,8 +479,10 @@ class _WorkflowAwareStubAnalysisService:
         context: IncidentContext,
         workflow: Workflow | str | None = None,
     ) -> str | RCAReport:
-        selected = Workflow.OPTIMAL if workflow is None else Workflow(workflow)
-        if selected is Workflow.BASE:
+        selected = (
+            Workflow.BALANCED if workflow is None else Workflow(workflow)
+        )
+        if selected is Workflow.QUICK:
             return "Baseline free-text RCA."
         return RCAReport(
             cause=f"Synthetic {selected.value} cause for {context.incident}.",
@@ -570,8 +572,8 @@ def test_mcp_disposable_loopback_http_tools_default_off_and_guards() -> None:
                     await mcp_client.call_tool("list_workflows", {})
                 )
                 assert workflows_payload == {
-                    "workflows": ["base", "optimal", "mas"],
-                    "default": "optimal",
+                    "workflows": ["quick", "balanced", "deep"],
+                    "default": "balanced",
                 }
 
                 evidence_payload = _parse_tool_payload(
@@ -593,16 +595,16 @@ def test_mcp_disposable_loopback_http_tools_default_off_and_guards() -> None:
                         {
                             "namespace": "demo",
                             "incident": "Pod failing",
-                            "workflow": "base",
+                            "workflow": "quick",
                         },
                     )
                 )
                 assert base_payload == {
-                    "workflow": "base",
+                    "workflow": "quick",
                     "report": "Baseline free-text RCA.",
                 }
 
-                for mode in ("optimal", "mas"):
+                for mode in ("balanced", "deep"):
                     rca_payload = _parse_tool_payload(
                         await mcp_client.call_tool(
                             "analyze_incident",

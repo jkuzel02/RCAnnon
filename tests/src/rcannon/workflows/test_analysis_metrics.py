@@ -12,7 +12,7 @@ from rcannon.contracts import IncidentContext, RCAReport, Workflow
 from rcannon.workflows.service import AnalysisService
 
 
-def _make_settings(default_workflow: str = "optimal") -> Settings:
+def _make_settings(default_workflow: str = "balanced") -> Settings:
     return Settings(
         openai_api_key="test-key",
         openai_base_url="https://example.invalid/v1",
@@ -125,7 +125,7 @@ async def test_analyze_with_metrics_aggregates_mas_usage_and_timing() -> None:
          "completion_tokens": 25, "total_tokens": 75}),
     ]
     service = AnalysisService(_make_settings(), client=_FakeClient(responses))
-    result = await service.analyze_with_metrics(_make_context(), Workflow.MAS)
+    result = await service.analyze_with_metrics(_make_context(), Workflow.DEEP)
 
     assert isinstance(result.output, RCAReport)
     assert result.latency_ms >= 0.0
@@ -152,7 +152,7 @@ async def test_analyze_with_metrics_marks_partial_and_unknown_usage() -> None:
         _make_settings(), client=_FakeClient(partial_responses)
     )
     partial_result = await service_partial.analyze_with_metrics(
-        _make_context(), Workflow.MAS
+        _make_context(), Workflow.DEEP
     )
     assert partial_result.usage_status == "partial"
     assert partial_result.token_usage is not None
@@ -163,7 +163,7 @@ async def test_analyze_with_metrics_marks_partial_and_unknown_usage() -> None:
         _make_settings(), client=_FakeClient(unknown_responses)
     )
     unknown_result = await service_unknown.analyze_with_metrics(
-        _make_context(), Workflow.OPTIMAL
+        _make_context(), Workflow.BALANCED
     )
     assert unknown_result.usage_status == "unknown"
     assert unknown_result.token_usage is None
@@ -180,9 +180,9 @@ async def test_analyze_preserves_signature_and_no_cross_request_state() -> (
          "completion_tokens": 2, "total_tokens": 6}),
     ]
     service = AnalysisService(_make_settings(), client=_FakeClient(responses))
-    first = await service.analyze(_make_context(), Workflow.OPTIMAL)
+    first = await service.analyze(_make_context(), Workflow.BALANCED)
     second = await service.analyze_with_metrics(
-        _make_context(), Workflow.BASE
+        _make_context(), Workflow.QUICK
     )
 
     assert isinstance(first, RCAReport)
@@ -206,7 +206,7 @@ async def test_mas_preserves_usage_when_specialist_returns_malformed_json(
         (_valid_rca_json(), u3),
     ]
     service = AnalysisService(_make_settings(), client=_FakeClient(responses))
-    result = await service.analyze_with_metrics(_make_context(), Workflow.MAS)
+    result = await service.analyze_with_metrics(_make_context(), Workflow.DEEP)
     assert result.usage_status == "complete"
     assert result.token_usage is not None
     assert result.token_usage.prompt_tokens == 61

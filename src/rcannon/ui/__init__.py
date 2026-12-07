@@ -1,4 +1,4 @@
-"""Package-native HTML, CSS, and JS assets for the browser UI."""
+"""Package-native HTML, CSS, and JS assets for the Web UI."""
 
 from collections.abc import Sequence
 from functools import lru_cache
@@ -28,18 +28,13 @@ K8S_KIND_ICON_MAP: dict[str, str] = {
 }
 
 _ICON_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+_FONT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
 _WORKFLOW_LABELS = {
-    Workflow.BASE.value: "Quick (Plain text \u00b7 Low tokens)",
-    Workflow.OPTIMAL.value: "Balanced (Structured RCA \u00b7 Medium tokens)",
-    Workflow.MAS.value: "Deep (Multi-Agent RCA \u00b7 High tokens)",
-}
-
-_WORKFLOW_SHORT_LABELS = {
-    Workflow.BASE.value: "Quick",
-    Workflow.OPTIMAL.value: "Balanced",
-    Workflow.MAS.value: "Deep",
+    Workflow.QUICK.value: "Quick (Plain text)",
+    Workflow.BALANCED.value: "Balanced (Structured RCA)",
+    Workflow.DEEP.value: "Deep (Multi-Agent RCA)",
 }
 
 
@@ -72,6 +67,25 @@ def load_ui_icon(name: str) -> bytes | None:
     if not _ICON_NAME_RE.fullmatch(stem):
         return None
     return _read_ui_icon(stem)
+
+
+@lru_cache(maxsize=8)
+def _read_ui_font(stem: str) -> bytes | None:
+    """Read a validated WOFF2 font from rcannon.ui.fonts."""
+    font_file = files("rcannon.ui").joinpath("fonts", f"{stem}.woff2")
+    if not font_file.is_file():
+        return None
+    return font_file.read_bytes()
+
+
+def load_ui_font(name: str) -> bytes | None:
+    """Load a bundled WOFF2 font by stem or filename safely."""
+    if not isinstance(name, str) or not name:
+        return None
+    stem = name[:-6] if name.endswith(".woff2") else name
+    if not _FONT_NAME_RE.fullmatch(stem):
+        return None
+    return _read_ui_font(stem)
 
 
 def render_ui_page(
@@ -150,13 +164,5 @@ def render_ui_page(
     )
     rendered = rendered.replace(
         "<!--RCANNON_WORKFLOW_OPTIONS-->", workflow_options
-    )
-    default_label = _WORKFLOW_SHORT_LABELS.get(
-        default_workflow.value,
-        default_workflow.value,
-    )
-    rendered = rendered.replace(
-        "<!--RCANNON_DEFAULT_WORKFLOW-->",
-        html.escape(default_label),
     )
     return rendered

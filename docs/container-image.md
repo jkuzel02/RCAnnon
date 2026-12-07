@@ -1,12 +1,16 @@
 # Container Image and Compose Deployment
 
+Container and Docker Compose deployment is one option for running RCAnnon
+alongside standalone Python (`uv` + `uvicorn`) and in-cluster Kubernetes
+deployment (see [Getting Started](getting-started.md)).
+
 RCAnnon ships a multi-stage `Dockerfile` based on `python:3.14-slim-bookworm`
 and pinned `uv` (`0.11.7`). Only the runtime virtual environment is copied into
 the final image, and `.dockerignore` uses an allowlist so `.env`, kubeconfig
 files, and test fixtures never enter the build context.
 
 RCAnnon ships one **FastAPI** application (`src/`,
-`rcannon.server:create_app` on port `8000`): the browser UI at `/`, a
+`rcannon.server:create_app` on port `8000`): the Web UI at `/`, a
 bearer-authenticated REST API at `/api`, and an opt-in local **FastMCP**
 server at `/mcp` (Streamable HTTP).
 
@@ -20,11 +24,11 @@ server at `/mcp` (Streamable HTTP).
 | `RCA_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
 | `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible base URL. |
 | `OPENAI_MODEL` | No | `gpt-4o-mini` | Model name passed to the provider. |
-| `RCANNON_DEFAULT_WORKFLOW` | No | `optimal` | Default workflow (`base`, `optimal`, or `mas`). |
+| `RCANNON_DEFAULT_WORKFLOW` | No | `balanced` | Default workflow (`quick`, `balanced`, or `deep`). |
 | `RCANNON_UID` | No | `10001` | Container numeric user ID for reading host-owned `0600` kubeconfigs. |
 | `RCANNON_GID` | No | `10001` | Container numeric group ID matching `RCANNON_UID`. |
 | `KUBECONFIG_FILE` | No | — | Legacy alias for `RCA_KUBECONFIG_FILE` during transition. |
-| `RCANNON_ENABLE_LOCAL_MCP` | No | `false` | Hard-disabled in stock `compose.yaml`; enabled via `compose.local-mcp.yaml` overlay (not an env override in stock Compose). |
+| `RCANNON_ENABLE_LOCAL_MCP` | No | `false` | Hard-disabled in stock `compose.yaml`; enabled via `examples/local-mcp/compose.yaml` overlay (not an env override in stock Compose). |
 
 ## Configuration for Real Analysis
 
@@ -44,7 +48,7 @@ To run real cluster analysis:
    export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
    ```
 
-4. For the default `compose.yaml` deployment, start the container from the same shell so Compose picks up the updated environment (if you launch with overlays such as `compose.local-mcp.yaml` for Kind, rerun the same `docker compose up -d` command with the same `-f` files instead of an unqualified command):
+4. For the default `compose.yaml` deployment, start the container from the same shell so Compose picks up the updated environment (if you launch with overlays such as `examples/local-mcp/compose.yaml` for Kind, rerun the same `docker compose up -d` command with the same `-f` files instead of an unqualified command):
 
    ```sh
    docker compose up -d
@@ -56,7 +60,7 @@ To run real cluster analysis:
    curl -sf -H "Authorization: Bearer ${RCANNON_API_TOKEN}" http://127.0.0.1:8000/api/health
    ```
 
-6. Run analysis in the browser UI at `http://127.0.0.1:8000` or send an authenticated `/api/analyze` request:
+6. Run analysis in the Web UI at `http://127.0.0.1:8000` or send an authenticated `/api/analyze` request:
 
    ```sh
    curl -sf -X POST \
@@ -109,22 +113,24 @@ To run real cluster analysis:
 docker compose up -d
 ```
 
-## Local Build Overlay (`compose.build.yaml`)
+## Local Build from `Dockerfile`
 
-To build the image locally from `Dockerfile` instead of pulling from GHCR:
+To build the image locally from `Dockerfile` instead of pulling from GHCR,
+build a local tag and pass `RCANNON_IMAGE` and `RCANNON_PULL_POLICY=never` to
+`compose.yaml`:
 
 ```sh
-docker compose -f compose.yaml -f compose.build.yaml build
-docker compose -f compose.yaml -f compose.build.yaml up --no-build -d
+docker build -t rcannon:local .
+RCANNON_IMAGE=rcannon:local RCANNON_PULL_POLICY=never docker compose up -d
 ```
 
-## Local Kind & MCP Overlay (`compose.local-mcp.yaml`, Linux)
+## Local Kind & MCP Overlay (`examples/local-mcp/compose.yaml`, Linux)
 
 For local Linux Docker with a Kind cluster listening on `127.0.0.1` and
 loopback `/mcp` enabled, use the host-network overlay:
 
 ```sh
-RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
 ```
 
 - Uses `network_mode: host` and `ports: !reset []`.
@@ -158,7 +164,7 @@ docker compose logs rcannon
 ```
 
 In both the default container image (`Dockerfile`) and the local MCP overlay
-(`compose.local-mcp.yaml`), the image sets
+(`examples/local-mcp/compose.yaml`), the image sets
 `UVICORN_LOG_CONFIG=/app/logging.json` so Uvicorn loads the packaged
 `/app/logging.json` (`src/rcannon/logging.json`) configuration via its
 `UVICORN` environment variable prefix without passing `--log-config` in `CMD`
@@ -208,7 +214,7 @@ errors, and tracebacks.
   when `RCANNON_API_TOKEN` is configured, `403` indicates the target namespace
   is not in `RCANNON_ALLOWED_NAMESPACES`, and `502`/`503` indicate unconfigured
   server token (`503`) or cluster/model provider failures. See
-  [Using RCAnnon](usage.md).
+  [User Guide](user-guide.md).
 - **Check available model IDs (`OPENAI_MODEL` / `invalid_model`):** When
   analysis fails with HTTP `502` and `code: "invalid_model"`, the configured
   `OPENAI_MODEL` was rejected by the provider (for example, a typo such as
@@ -228,9 +234,9 @@ errors, and tracebacks.
   with the same `-f` files used to launch it so Compose recreates the
   container with the updated environment. Do not run an unqualified
   `docker compose up -d` when using overlays—for example, it drops the Kind
-  `compose.local-mcp.yaml` overlay. When running with the local Kind & MCP
+  `examples/local-mcp/compose.yaml` overlay. When running with the local Kind & MCP
   overlay, rerun:
 
   ```sh
-  RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+  RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
   ```

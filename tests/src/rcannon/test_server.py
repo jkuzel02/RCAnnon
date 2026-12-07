@@ -80,7 +80,7 @@ class _StubAnalysisService:
             raise self._error
         if self._result is not None:
             return self._result
-        if workflow == Workflow.BASE:
+        if workflow == Workflow.QUICK:
             return "Baseline free-text RCA."
         return _sample_report()
 
@@ -176,21 +176,21 @@ def test_workflows_and_default_switching() -> None:
     with TestClient(app) as client:
         listed = client.get("/api/workflows", headers=_auth_headers())
         assert listed.status_code == 200
-        assert listed.json()["workflows"] == ["base", "optimal", "mas"]
+        assert listed.json()["workflows"] == ["quick", "balanced", "deep"]
 
         default_resp = client.get(
             "/api/workflows/default", headers=_auth_headers()
         )
         assert default_resp.status_code == 200
-        assert default_resp.json() == {"workflow": "optimal"}
+        assert default_resp.json() == {"workflow": "balanced"}
 
         updated = client.put(
             "/api/workflows/default",
             headers=_auth_headers(),
-            json={"workflow": "base"},
+            json={"workflow": "quick"},
         )
         assert updated.status_code == 200
-        assert updated.json() == {"workflow": "base"}
+        assert updated.json() == {"workflow": "quick"}
 
         analyzed = client.post(
             "/api/analyze",
@@ -199,7 +199,7 @@ def test_workflows_and_default_switching() -> None:
         )
         assert analyzed.status_code == 200
         body = analyzed.json()
-        assert body["workflow"] == "base"
+        assert body["workflow"] == "quick"
         assert body["report"] == "Baseline free-text RCA."
 
 
@@ -219,12 +219,12 @@ def test_analyze_structured_report() -> None:
             json={
                 "namespace": "demo",
                 "incident": "Pod crashing",
-                "workflow": "mas",
+                "workflow": "deep",
             },
         )
         assert resp.status_code == 200, resp.text
         data = resp.json()
-        assert data["workflow"] == "mas"
+        assert data["workflow"] == "deep"
         assert data["report"]["cause"] == "Missing ConfigMap key"
         assert len(stub.calls) == 1
         assert stub.calls[0][0].resources == [{"kind": "Pod", "name": "api-0"}]
@@ -578,7 +578,7 @@ def test_logging_lifecycle_rest_outcomes_and_no_duplicate_access_logs(
             ]
             assert any(
                 "RCAnnon service started" in msg
-                and "default_workflow=optimal" in msg
+                and "default_workflow=balanced" in msg
                 and "local_mcp_enabled=False" in msg
                 and "allowed_namespaces=1" in msg
                 and "kubeconfig_configured=True" in msg
@@ -604,13 +604,13 @@ def test_logging_lifecycle_rest_outcomes_and_no_duplicate_access_logs(
             upd = client.put(
                 "/api/workflows/default",
                 headers=_auth_headers(),
-                json={"workflow": "base"},
+                json={"workflow": "quick"},
             )
             assert upd.status_code == 200
             assert any(
                 r.name == "rcannon.server"
                 and r.levelno == logging.INFO
-                and "workflow=base" in r.getMessage()
+                and "workflow=quick" in r.getMessage()
                 for r in caplog.records
             )
 
@@ -621,7 +621,7 @@ def test_logging_lifecycle_rest_outcomes_and_no_duplicate_access_logs(
                 json={
                     "namespace": "demo",
                     "incident": "Pod failing",
-                    "workflow": "optimal",
+                    "workflow": "balanced",
                 },
             )
             assert resp.status_code == 200
@@ -639,7 +639,7 @@ def test_logging_lifecycle_rest_outcomes_and_no_duplicate_access_logs(
                 r.name == "rcannon.server"
                 and r.levelno == logging.INFO
                 and "REST analyze completed" in r.getMessage()
-                and "workflow=optimal" in r.getMessage()
+                and "workflow=balanced" in r.getMessage()
                 and "duration_ms=" in r.getMessage()
                 for r in caplog.records
             )
@@ -775,7 +775,7 @@ def test_logging_omits_sensitive_data_and_tracebacks(
                 json={
                     "namespace": "demo",
                     "incident": incident,
-                    "workflow": "base",
+                    "workflow": "quick",
                 },
             )
             assert resp.status_code == 200
@@ -851,7 +851,7 @@ def test_uvicorn_default_logging_shows_rcannon_info_without_duplicates(
         "    resp = client.put(\n"
         "        '/api/workflows/default',\n"
         "        headers=headers,\n"
-        "        json={'workflow': 'base'},\n"
+        "        json={'workflow': 'quick'},\n"
         "    )\n"
         "    assert resp.status_code == 200\n"
     )
@@ -875,7 +875,7 @@ def test_uvicorn_default_logging_shows_rcannon_info_without_duplicates(
     ]
     updated_lines = [
         line for line in result.stderr.splitlines()
-        if "REST default workflow updated workflow=base" in line
+        if "REST default workflow updated workflow=quick" in line
     ]
     assert len(started_lines) == 1, result.stderr
     assert len(stopped_lines) == 1, result.stderr
@@ -1345,7 +1345,7 @@ def test_logging_rest_analyze_start_and_unexpected_500_sanitized(
         assert record.exc_text is None
     joined = "\n".join(r.getMessage() for r in rcannon_records)
 
-    assert "REST analyze started workflow=optimal" in joined
+    assert "REST analyze started workflow=balanced" in joined
     assert "Evidence collection started namespace=demo criteria=5" in joined
     assert (
         "REST request failed path=/api/analyze status=500 "
@@ -1561,11 +1561,11 @@ def test_unexpected_errors_consumed_at_asgi_boundary_without_escape(
         "reason=unexpected_error error_type=RuntimeError"
     ) in joined
     assert (
-        "Browser UI request failed path=/ status=500 "
+        "Web UI request failed path=/ status=500 "
         "reason=unexpected_error error_type=RuntimeError duration_ms="
     ) in joined
     assert (
-        "Browser UI request failed path=/ui/analyze status=500 "
+        "Web UI request failed path=/ui/analyze status=500 "
         "reason=unexpected_error error_type=RuntimeError duration_ms="
     ) in joined
     assert (

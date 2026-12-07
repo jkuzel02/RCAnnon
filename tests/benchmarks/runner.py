@@ -46,7 +46,7 @@ class BenchmarkConfig:
     """Configuration for a same-snapshot benchmark run."""
 
     scenario: str
-    mode: Literal["base", "optimal", "mas", "all"] = "all"
+    mode: Literal["quick", "balanced", "deep", "all"] = "all"
     output_path: Path | None = None
 
 
@@ -87,7 +87,7 @@ def load_scenario_fixture(
 
 def _select_workflows(mode: str) -> list[Workflow]:
     if mode == "all":
-        return [Workflow.BASE, Workflow.OPTIMAL, Workflow.MAS]
+        return [Workflow.QUICK, Workflow.BALANCED, Workflow.DEEP]
     return [Workflow(mode)]
 
 
@@ -100,7 +100,7 @@ def _score_result(
     output: str | RCAReport,
     ground_truth: RCAReport,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    if mode == Workflow.BASE:
+    if mode == Workflow.QUICK:
         valid = isinstance(output, str) and bool(output.strip())
         adherence = {"format": "free_text", "valid": valid}
         comparison = {
@@ -249,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=["base", "optimal", "mas", "all"],
+        choices=["quick", "balanced", "deep", "all"],
         default="all",
         help="Workflow mode or 'all' (default: all).",
     )

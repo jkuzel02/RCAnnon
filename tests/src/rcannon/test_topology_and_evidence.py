@@ -181,7 +181,7 @@ class _StubAnalysisService:
         context: IncidentContext,
         workflow: Workflow | str | None = None,
     ) -> str | RCAReport:
-        if workflow == Workflow.BASE:
+        if workflow == Workflow.QUICK:
             return "Baseline free-text RCA."
         return _sample_report()
 
@@ -261,7 +261,7 @@ def test_analyze_api_includes_topology_only_for_structured_workflows() -> None:
             json={
                 "namespace": "demo",
                 "incident": "Pod failing",
-                "workflow": "base",
+                "workflow": "quick",
             },
         )
         assert base_resp.status_code == 200
@@ -273,7 +273,7 @@ def test_analyze_api_includes_topology_only_for_structured_workflows() -> None:
             json={
                 "namespace": "demo",
                 "incident": "Pod failing",
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
         assert opt_resp.status_code == 200
@@ -288,7 +288,7 @@ def test_analyze_api_includes_topology_only_for_structured_workflows() -> None:
             json={
                 "namespace": "demo",
                 "incident": "Pod failing",
-                "workflow": "mas",
+                "workflow": "deep",
             },
         )
         assert mas_resp.status_code == 200
@@ -300,7 +300,7 @@ def test_analyze_api_includes_topology_only_for_structured_workflows() -> None:
             json={
                 "namespace": "demo",
                 "incident": "test",
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
         assert probe_resp.status_code == 200
@@ -432,7 +432,7 @@ def test_analyze_api_includes_evidence_rows_only_for_structured_modes(
             json={
                 "namespace": "demo",
                 "incident": "Pod failing",
-                "workflow": "base",
+                "workflow": "quick",
             },
         )
         assert base_resp.status_code == 200
@@ -444,7 +444,7 @@ def test_analyze_api_includes_evidence_rows_only_for_structured_modes(
             json={
                 "namespace": "demo",
                 "incident": "Pod failing",
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
         assert opt_resp.status_code == 200
@@ -458,7 +458,7 @@ def test_analyze_api_includes_evidence_rows_only_for_structured_modes(
             json={
                 "namespace": "demo",
                 "incident": "Pod failing",
-                "workflow": "mas",
+                "workflow": "deep",
             },
         )
         assert mas_resp.status_code == 200
@@ -470,7 +470,7 @@ def test_analyze_api_includes_evidence_rows_only_for_structured_modes(
             json={
                 "namespace": "demo",
                 "incident": "What is the current weather in Brno?",
-                "workflow": "optimal",
+                "workflow": "balanced",
             },
         )
         assert off_topic.status_code == 200

@@ -197,18 +197,31 @@ def test_compose_gates_allowed_namespaces_without_api_token() -> None:
     assert svc_env["RCANNON_ALLOWED_NAMESPACES"] == ""
 
 
-def test_compose_build_overlay_wiring() -> None:
-    cfg = _run_compose_config("compose.yaml", "compose.build.yaml")
+def test_compose_root_layout_and_image_override_wiring() -> None:
+    assert (REPO_ROOT / "Dockerfile").is_file()
+    assert (REPO_ROOT / "compose.yaml").is_file()
+    assert not (REPO_ROOT / "compose.build.yaml").exists()
+    assert not (REPO_ROOT / "compose.local-mcp.yaml").exists()
+    assert (REPO_ROOT / "examples/local-mcp/compose.yaml").is_file()
+
+    cfg = _run_compose_config(
+        "compose.yaml",
+        env=_fake_compose_env(
+            extra={
+                "RCANNON_IMAGE": "rcannon:local",
+                "RCANNON_PULL_POLICY": "never",
+            }
+        ),
+    )
     svc = cfg["services"]["rcannon"]
     assert svc["image"] == "rcannon:local"
     assert svc["pull_policy"] == "never"
-    args = svc["build"]["args"]
-    assert "RCANNON_UID" in args
-    assert "RCANNON_GID" in args
 
 
 def test_compose_local_mcp_overlay_wiring() -> None:
-    cfg = _run_compose_config("compose.yaml", "compose.local-mcp.yaml")
+    cfg = _run_compose_config(
+        "compose.yaml", "examples/local-mcp/compose.yaml"
+    )
     svc = cfg["services"]["rcannon"]
     assert svc["environment"]["RCANNON_ENABLE_LOCAL_MCP"] == "true"
     assert svc["environment"]["RCANNON_UI_LOOPBACK_PUBLISH"] == "false"
@@ -267,9 +280,11 @@ def test_ci_compose_smoke_job_structure() -> None:
 
     build_steps = [
         step for step in steps
-        if "compose.build.yaml build" in step.get("run", "")
+        if "docker build -t rcannon:ci ." in step.get("run", "")
     ]
     assert len(build_steps) == 1
+    assert job["env"]["RCANNON_IMAGE"] == "rcannon:ci"
+    assert job["env"]["RCANNON_PULL_POLICY"] == "never"
     assert "--no-build" in combined_runs or "tests.compose_smoke.runner" in (
         combined_runs
     )
@@ -295,7 +310,7 @@ def test_ci_compose_smoke_job_structure() -> None:
             assert "uv run --locked" in block
 
 
-def test_getting_started_mentions_browser_ui_and_kubeconfig() -> None:
+def test_getting_started_mentions_web_ui_and_kubeconfig() -> None:
     doc = (REPO_ROOT / "docs/getting-started.md").read_text(encoding="utf-8")
     assert "http://127.0.0.1:8000" in doc
     assert "OPENAI_API_KEY" in doc
@@ -304,7 +319,7 @@ def test_getting_started_mentions_browser_ui_and_kubeconfig() -> None:
     assert "kubeconfig" in doc.lower()
     assert "incident" in doc.lower()
     assert "(container-image.md)" in doc
-    assert "(usage.md)" in doc
+    assert "(user-guide.md)" in doc
 
 
 def test_testing_doc_paths_and_pyproject_dx_settings() -> None:
@@ -327,3 +342,40 @@ def test_testing_doc_paths_and_pyproject_dx_settings() -> None:
         encoding="utf-8"
     )
     assert "Docker Desktop" in getting_started
+
+
+def test_docs_cover_standalone_compose_and_kubernetes_deployments() -> None:
+    getting_started = (REPO_ROOT / "docs/getting-started.md").read_text(
+        encoding="utf-8"
+    )
+    assert "uvicorn rcannon.server:create_app --factory" in getting_started
+    assert "uv run --locked" in getting_started
+    assert "docker compose up -d" in getting_started
+    assert "Kubernetes" in getting_started
+    assert "RCANNON_ENABLE_LOCAL_MCP=false" in getting_started
+    assert (
+        getting_started.index("## Quick start")
+        < getting_started.index("### Option 1: Docker Compose")
+        < getting_started.index("### Option 2: Kubernetes")
+        < getting_started.index("### Option 3: Standalone Python (`uv`)")
+        < getting_started.index("## Run an analysis on local Kind")
+        < getting_started.index("## Clean up the lab")
+    )
+
+    architecture = (REPO_ROOT / "docs/architecture.md").read_text(
+        encoding="utf-8"
+    )
+    assert "standalone" in architecture.lower()
+    assert "kubernetes" in architecture.lower()
+    assert "diagrams/architecture.svg" in architecture
+    assert (REPO_ROOT / "docs/diagrams/architecture.svg").is_file()
+    assert (REPO_ROOT / "docs/diagrams/architecture.drawio").is_file()
+    arch_svg = (REPO_ROOT / "docs/diagrams/architecture.svg").read_text(
+        encoding="utf-8"
+    )
+    assert "Web UI" in arch_svg
+    assert "Quick · Balanced · Deep" in arch_svg
+    assert "OpenTelemetry" not in arch_svg
+
+    user_guide = (REPO_ROOT / "docs/user-guide.md").read_text(encoding="utf-8")
+    assert "uvicorn rcannon.server:create_app --factory" in user_guide

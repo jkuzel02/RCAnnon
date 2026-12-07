@@ -168,8 +168,8 @@ class MockUpstreamState:
         self._lock = threading.Lock()
         self.canary_leaked = False
         self.openai_roles: dict[str, int] = {
-            "base": 0,
-            "optimal": 0,
+            "quick": 0,
+            "balanced": 0,
             "mas_configuration": 0,
             "mas_networking": 0,
             "mas_events": 0,
@@ -375,11 +375,11 @@ def _route_completion(
             for report in parsed.get("agent_reports", [])
             if isinstance(report, dict) and "agent" in report
         ]
-        return "mas_synthesizer", _rca_report_json("mas"), agents
+        return "mas_synthesizer", _rca_report_json("deep"), agents
     if "You are a Senior Site Reliability Engineer" in system_prompt:
-        return "optimal", _rca_report_json("optimal"), None
+        return "balanced", _rca_report_json("balanced"), None
     return (
-        "base",
+        "quick",
         (
             "Root cause: ConfigMap invoice-settings is missing key "
             "invoice-layout required by Pod invoice-worker."

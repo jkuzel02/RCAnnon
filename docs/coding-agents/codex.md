@@ -4,11 +4,11 @@ Connect Codex to RCAnnon's local Streamable HTTP MCP server at `http://127.0.0.1
 
 ## Prerequisites
 
-Start RCAnnon with local MCP enabled (see [Local MCP](../usage.md#local-mcp)):
+Start RCAnnon with local MCP enabled (see [Local MCP](../user-guide.md#local-mcp)):
 
 ```sh
 RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" \
-  docker compose -f compose.yaml -f compose.local-mcp.yaml up -d
+  docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
 ```
 
 If your shell sets `HTTP_PROXY` or `HTTPS_PROXY`, bypass the proxy for loopback:
@@ -52,7 +52,7 @@ codex exec -c 'mcp_servers.rcannon.url="http://127.0.0.1:8000/mcp"' \
 In a Codex session, ask:
 
 - *"Call `list_workflows` on the `rcannon` MCP server."*
-- *"Use RCAnnon to run an `optimal` analysis in namespace `demo` for pods restarting in `CrashLoopBackOff`."*
+- *"Use RCAnnon to run a `balanced` analysis in namespace `demo` for pods restarting in `CrashLoopBackOff`."*
 
 To remove the persistent configuration later:
 

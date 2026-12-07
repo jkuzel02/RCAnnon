@@ -53,6 +53,7 @@ _UI_CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
     "style-src 'self'; "
+    "font-src 'self'; "
     "img-src 'self'; "
     "connect-src 'self'; "
     "frame-ancestors 'none'; "
@@ -453,7 +454,7 @@ class _UnexpectedErrorMiddleware:
                 ui_started = getattr(request.state, "ui_started", None)
                 if isinstance(ui_started, float):
                     logger.error(
-                        "Browser UI request failed path=%s status=500 "
+                        "Web UI request failed path=%s status=500 "
                         "reason=unexpected_error error_type=%s "
                         "duration_ms=%.1f",
                         path,
@@ -462,7 +463,7 @@ class _UnexpectedErrorMiddleware:
                     )
                 else:
                     logger.error(
-                        "Browser UI request failed path=%s status=500 "
+                        "Web UI request failed path=%s status=500 "
                         "reason=unexpected_error error_type=%s",
                         path,
                         type(exc).__name__,
@@ -610,7 +611,7 @@ class UIForbiddenError(Exception):
 
 
 class UIMediaTypeError(Exception):
-    """Raised when a browser UI submission is not strict JSON."""
+    """Raised when a Web UI submission is not strict JSON."""
 
 
 def create_app(
@@ -862,13 +863,13 @@ def create_app(
     ) -> None:
         if started is None:
             logger.warning(
-                "Browser UI request rejected path=%s status=403 reason=%s",
+                "Web UI request rejected path=%s status=403 reason=%s",
                 _route_path(request),
                 reason,
             )
         else:
             logger.warning(
-                "Browser UI request rejected path=%s status=403 reason=%s "
+                "Web UI request rejected path=%s status=403 reason=%s "
                 "duration_ms=%.1f",
                 _route_path(request),
                 reason,
@@ -892,7 +893,7 @@ def create_app(
         if not client_allowed:
             _log_ui_rejection(request, "non_loopback_client", started)
             raise UIForbiddenError(
-                "Browser UI access is restricted to localhost."
+                "Web UI access is restricted to localhost."
             )
 
         hosts = request.headers.getlist("host")
@@ -904,14 +905,14 @@ def create_app(
         ):
             _log_ui_rejection(request, "invalid_host", started)
             raise UIForbiddenError(
-                "Browser UI request has an invalid Host header."
+                "Web UI request has an invalid Host header."
             )
 
         origins = request.headers.getlist("origin")
         if len(origins) > 1:
             _log_ui_rejection(request, "invalid_origin", started)
             raise UIForbiddenError(
-                "Cross-origin browser UI request rejected."
+                "Cross-origin Web UI request rejected."
             )
 
         if require_same_origin:
@@ -923,7 +924,7 @@ def create_app(
             ):
                 _log_ui_rejection(request, "invalid_origin", started)
                 raise UIForbiddenError(
-                    "Cross-origin browser UI request rejected."
+                    "Cross-origin Web UI request rejected."
                 )
             fetch_sites = request.headers.getlist("sec-fetch-site")
             if len(fetch_sites) > 1 or (
@@ -932,7 +933,7 @@ def create_app(
             ):
                 _log_ui_rejection(request, "invalid_fetch_site", started)
                 raise UIForbiddenError(
-                    "Cross-origin browser UI request rejected."
+                    "Cross-origin Web UI request rejected."
                 )
         elif len(origins) == 1 and not _origin_matches_host(
             origins[0],
@@ -942,7 +943,7 @@ def create_app(
         ):
             _log_ui_rejection(request, "invalid_origin", started)
             raise UIForbiddenError(
-                "Cross-origin browser UI request rejected."
+                "Cross-origin Web UI request rejected."
             )
 
     @app.get("/", include_in_schema=False)
@@ -1005,6 +1006,26 @@ def create_app(
             headers=_UI_COMMON_HEADERS,
         )
 
+    @app.get("/ui/fonts/{font_name}", include_in_schema=False)
+    async def ui_font(request: Request, font_name: str) -> Response:
+        started = time.perf_counter()
+        request.state.ui_started = started
+        require_ui_access(
+            request, require_same_origin=False, started=started
+        )
+        font_bytes = rcannon_ui.load_ui_font(font_name)
+        if font_bytes is None:
+            return JSONResponse(
+                status_code=404,
+                content={"detail": "Font not found."},
+                headers=_UI_JSON_HEADERS,
+            )
+        return Response(
+            content=font_bytes,
+            media_type="font/woff2",
+            headers=_UI_COMMON_HEADERS,
+        )
+
     @app.get("/ui/icons/{icon_name}", include_in_schema=False)
     async def ui_icon(request: Request, icon_name: str) -> Response:
         started = time.perf_counter()
@@ -1037,7 +1058,7 @@ def create_app(
             request.headers.getlist("content-type")
         ):
             logger.warning(
-                "Browser UI request failed path=/ui/analyze status=415 "
+                "Web UI request failed path=/ui/analyze status=415 "
                 "reason=unsupported_media_type duration_ms=%.1f",
                 _duration_ms(started),
             )
@@ -1048,7 +1069,7 @@ def create_app(
             raw_payload = json.loads(raw_body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             logger.warning(
-                "Browser UI request failed path=/ui/analyze status=422 "
+                "Web UI request failed path=/ui/analyze status=422 "
                 "reason=validation_failed duration_ms=%.1f",
                 _duration_ms(started),
             )
@@ -1060,7 +1081,7 @@ def create_app(
 
         if not isinstance(raw_payload, dict):
             logger.warning(
-                "Browser UI request failed path=/ui/analyze status=422 "
+                "Web UI request failed path=/ui/analyze status=422 "
                 "reason=validation_failed duration_ms=%.1f",
                 _duration_ms(started),
             )
@@ -1074,7 +1095,7 @@ def create_app(
             parsed = UIAnalyzeRequest.model_validate(raw_payload)
         except ValidationError:
             logger.warning(
-                "Browser UI request failed path=/ui/analyze status=422 "
+                "Web UI request failed path=/ui/analyze status=422 "
                 "reason=validation_failed duration_ms=%.1f",
                 _duration_ms(started),
             )
@@ -1093,7 +1114,7 @@ def create_app(
         if not parsed.namespace.strip():
             if resolved_settings.allowed_namespaces:
                 logger.warning(
-                    "Browser UI request failed path=/ui/analyze status=422 "
+                    "Web UI request failed path=/ui/analyze status=422 "
                     "reason=validation_failed duration_ms=%.1f",
                     _duration_ms(started),
                 )
@@ -1103,7 +1124,7 @@ def create_app(
                     headers=_UI_JSON_HEADERS,
                 )
             logger.info(
-                "Browser UI request started path=/ui/analyze workflow=%s",
+                "Web UI request started path=/ui/analyze workflow=%s",
                 requested_workflow,
             )
             if not resolved_settings.rcannon_api_token:
@@ -1125,7 +1146,7 @@ def create_app(
                 )
                 detail = "RCANNON_ALLOWED_NAMESPACES is not configured."
             logger.error(
-                "Browser UI request failed path=/ui/analyze status=503 "
+                "Web UI request failed path=/ui/analyze status=503 "
                 "reason=configuration_error duration_ms=%.1f",
                 _duration_ms(started),
             )
@@ -1136,7 +1157,7 @@ def create_app(
             )
 
         logger.info(
-            "Browser UI request started path=/ui/analyze workflow=%s",
+            "Web UI request started path=/ui/analyze workflow=%s",
             requested_workflow,
         )
 
@@ -1170,7 +1191,7 @@ def create_app(
                 )
         except Exception as exc:
             logger.error(
-                "Browser UI request failed path=/ui/analyze status=500 "
+                "Web UI request failed path=/ui/analyze status=500 "
                 "reason=unexpected_error error_type=%s duration_ms=%.1f",
                 type(exc).__name__,
                 _duration_ms(started),
@@ -1195,7 +1216,7 @@ def create_app(
                 else requested_workflow
             )
             logger.info(
-                "Browser UI request completed path=/ui/analyze status=%d "
+                "Web UI request completed path=/ui/analyze status=%d "
                 "workflow=%s duration_ms=%.1f",
                 upstream.status_code,
                 completed_workflow,
@@ -1203,7 +1224,7 @@ def create_app(
             )
         elif 400 <= upstream.status_code < 500:
             logger.warning(
-                "Browser UI request failed path=/ui/analyze status=%d "
+                "Web UI request failed path=/ui/analyze status=%d "
                 "reason=%s duration_ms=%.1f",
                 upstream.status_code,
                 _ui_status_reason(upstream.status_code),
@@ -1211,7 +1232,7 @@ def create_app(
             )
         else:
             logger.error(
-                "Browser UI request failed path=/ui/analyze status=%d "
+                "Web UI request failed path=/ui/analyze status=%d "
                 "reason=%s duration_ms=%.1f",
                 upstream.status_code,
                 _ui_status_reason(
