@@ -24,7 +24,7 @@ The cluster is then available through the `kind-local` kubectl context.
 
 ## Dedicated Read-Only Kubeconfig (`kind-local`)
 
-The read-only RBAC manifest (`examples/k8s/rbac/manifest.yaml`) creates the `rcannon-system/rcannon-collector` ServiceAccount and binds it to read-only RBAC in the `demo` namespace. To issue a dedicated `chmod 0600` kubeconfig for that ServiceAccount without copying an admin kubeconfig or printing the token:
+The read-only RBAC manifest (`examples/k8s/rbac/manifest.yaml`) creates the `rcannon-system/rcannon-collector` ServiceAccount, grants read-only `get`/`list` on cluster `namespaces` (so RCAnnon discovers `default`, `demo`, `kube-system`, etc. in the dropdown when `RCANNON_RESTRICT_NAMESPACES=false`), and binds it to read-only workload/event/log RBAC in the `demo` namespace. To issue a dedicated `chmod 0600` kubeconfig for that ServiceAccount without copying an admin kubeconfig or printing the token:
 
 ```sh
 KUBECONFIG_OUT="${HOME}/.kube/rcannon-kind-local.kubeconfig"

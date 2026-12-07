@@ -23,7 +23,7 @@ The **Analyze Incident** form contains three controls:
    - **Quick (Plain text)** (API/MCP value: `quick`, Low tokens) — single-pass plain-text Markdown analysis with the lowest token usage.
    - **Balanced (Structured RCA)** (API/MCP value: `balanced`, Medium tokens) — single-pass structured RCA report validated against a JSON schema.
    - **Deep (Multi-Agent RCA)** (API/MCP value: `deep`, High tokens) — parallel Configuration, Networking, Events, and Telemetry specialists synthesized into a validated structured RCA report with the highest token usage.
-3. **Incident Description** — free-text summary of the observed symptoms. Press `Enter` to submit or `Shift+Enter` to insert a new line, or click **Run Analysis**. RCAnnon enforces a Kubernetes/workload RCA scope guardrail: unrelated queries, random chatter, or gibberish (such as `"wtf"` or trivia questions) are refused immediately without collecting cluster evidence or calling the model provider.
+3. **Incident Description** — auto-sizing free-text summary of the observed symptoms (starts at 3 rows, expands automatically up to ~12 rows as you type or paste more lines, and shrinks back down when text is removed). Press `Enter` to submit or `Shift+Enter` to insert a new line, or click **Run Analysis**. RCAnnon enforces a Kubernetes/workload RCA scope guardrail: unrelated queries, random chatter, or gibberish (such as `"wtf"` or trivia questions) are refused immediately without collecting cluster evidence or calling the model provider.
 
 ![RCAnnon Web UI incident form](figures/web-ui-form.png)
 
@@ -44,7 +44,7 @@ While RCAnnon collects redacted cluster evidence and runs the selected workflow,
 1. **Root Cause Diagram** — visual Kubernetes resource topology (with bundled Kubernetes resource icons) showing healthy (`green`), warning (`amber`), and faulty (`red`) resources and links along the incident path.
 2. **Cause** — highlighted primary root-cause callout.
 3. **Causal Chain** — step-by-step progression from the underlying fault to the observed symptom.
-4. **Supporting Evidence** — 3-column table (**Type**, **Resource**, **Excerpt**) listing verbatim redacted Kubernetes evidence (Manifests, Pod Status, Events, Logs, Metrics, Checks) with collapsible `Show more` / `Show less` controls for long excerpts.
+4. **Supporting Evidence** — 3-column table (**Type**, **Resource**, **Excerpt**) listing verbatim redacted Kubernetes evidence (Manifests, Pod Status, Events, Logs, Metrics, Checks) with outlined chevron toggle buttons (`Show more` / `Show less`) for long excerpts.
 5. **Remediation** — actionable fix steps (with safe Markdown formatting, including inline code, lists, and GFM tables).
 6. **Recovery Check** — concrete verification commands and expected post-fix state.
 
