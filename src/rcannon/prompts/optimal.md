@@ -20,7 +20,7 @@ Empty arrays (`[]`) or `null` mean uncollected/unavailable data. These values do
 
 Try to efficiently accomplish this goal:
 
-1. **Focus on the Reported Incident:** Treat `context.incident` as the scope of the RCA. Use the rest of `context` to explain the symptoms described there. Include a finding only when the evidence shows how it contributes to those symptoms or helps rule out a cause.
+1. **Focus on the Reported Incident:** Treat `context.incident` as the primary scope of the RCA. Anchor `cause`, `causal_chain`, `supporting_evidence`, `remediation`, and `recovery_check` directly on the specific workload and symptom named in `context.incident`. If the snapshot contains unrelated faults in other workloads (for example, another Service or Pod that is not causally linked to the reported symptom), do NOT substitute them as the primary root cause.
 
 2. **Audit Manifests & Config** - Check the following:
 
@@ -28,7 +28,7 @@ Try to efficiently accomplish this goal:
     - env vars
     - `ConfigMap`/`Secret` keys
     - `requests`/`limits` configuration
-    - probes (`startupProbe`/`readinessProbe`/`livenessProbe`) congirutation
+    - probes (`startupProbe`/`readinessProbe`/`livenessProbe`) configuration
     - `Service` selectors/ports configuration
     - `NetworkPolicy`
     - `PersistentVolumeClaim`
@@ -39,11 +39,13 @@ Try to efficiently accomplish this goal:
 
 3. **Correlate Signals:** Separate symptoms (`CrashLoopBackOff`, `Pending`, `Unhealthy`, HTTP `502`) from the underlying misconfiguration or resource limit. Distinguish memory cgroup `OOMKilled` from probe kills, CPU throttling from node pressure, and downstream dependency failures from frontend errors.
 
-4. **Synthesize Diagnosis:** Pinpoint the single underlying fault and affected resource/field, trace the causal chain, cite concrete evidence (including negative proofs), and give exact remediation + a runtime recovery check.
+4. **Synthesize Diagnosis:** Pinpoint the single underlying fault on the affected workload described in `context.incident`, trace the causal chain, cite concrete evidence (including exact resource kinds, names, requested vs. available keys or fields, and negative proofs), and give exact remediation + a runtime recovery check.
 
 ## Constraints (Restrictions)
 
 - Rely strictly on facts present in `context`.
+- ALWAYS diagnose the workload and symptom reported in `context.incident` first; never replace it with an unrelated fault on another workload in the same namespace.
+- In `supporting_evidence`, cite the exact Kubernetes resource kind, name, and mismatched/missing key or field values from `context` that prove the root cause of the reported incident.
 - If the key evidence is missing, qualify your diagnosis accordingly. Rather than providing a false information, answer that you could not determine the root cause.
 - NEVER report a status or HTTP code alone as the root cause. It should always contain further information than what the end users of application are able to obtain.
 - NEVER invent any potential root cause.
