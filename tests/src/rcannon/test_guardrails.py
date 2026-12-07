@@ -165,6 +165,16 @@ def test_real_incident_containing_word_test_is_not_short_circuited() -> None:
         "Give me a recipe for pancakes",
         "What is the capital of France?",
         "Write a poem about autumn",
+        "wtf",
+        "asdf",
+        "???",
+        "12345",
+        "lol",
+        "how are you?",
+        "what is 2 + 2?",
+        "explain quantum mechanics",
+        "summarize World War II",
+        "buy milk and eggs",
     ],
 )
 @pytest.mark.parametrize("workflow", ["quick", "balanced", "deep"])
@@ -207,6 +217,13 @@ def test_off_topic_query_returns_polite_refusal(
         "pods crashing",
         "startup failed",
         "weather-api pod returning 503",
+        "OOMKilled",
+        "DNS timeout",
+        "ContainerCreating",
+        "example-api exits at startup",
+        "PVC pending",
+        "deployment rollout stuck",
+        "checkout-api is down",
     ],
 )
 def test_real_kubernetes_symptoms_pass_off_topic_guardrail(
