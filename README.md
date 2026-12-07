@@ -33,7 +33,6 @@ RCAnnon is a service for read-only Kubernetes root cause analysis — run it sta
 - [User Guide](./docs/user-guide.md) — Web UI walkthrough (all three modes), REST API `curl` examples, and Local MCP setup guides for coding agents.
 - [Container Image and Compose Deployment](./docs/container-image.md) — `compose.yaml`, local Docker builds, `examples/local-mcp/compose.yaml`, and troubleshooting.
 - [Architecture](./docs/architecture.md) — `src/` service design, LangGraph workflows, and runtime flow.
-- [Security Policy](./SECURITY.md) — read-only Kubernetes boundaries, quick verification steps, redaction rules, and vulnerability reporting.
 - [Testing](./docs/testing.md) — offline suites, live prompt checks, and opt-in same-snapshot scenario benchmarks.
 
 ## Contributing
