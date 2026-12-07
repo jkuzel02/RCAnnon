@@ -77,26 +77,23 @@ namespaces in the Web UI dropdown; set `RCANNON_RESTRICT_NAMESPACES=true` and
 
 ### Option 1: Docker Compose
 
-1. Copy `.env.example` without overwriting an existing `.env` and set
-   `OPENAI_API_KEY`:
+1. Copy `.env.example` without overwriting an existing `.env`, then set
+   `OPENAI_API_KEY` (`.env.example` is already pre-filled for the local Kind
+   kubeconfig path and `RCANNON_UID=1000` / `RCANNON_GID=1000`—adjust those if
+   `id -u` / `id -g` differs on your host, and optionally set a generated
+   `RCANNON_API_TOKEN` from `openssl rand -hex 32`):
 
    ```sh
    [ -e .env ] || cp .env.example .env
    ```
 
-2. Export the read-only kubeconfig path and a generated bearer token, then
-   start RCAnnon:
-
-   ```sh
-   export RCANNON_KUBECONFIG_FILE="$HOME/.kube/rcannon-kind-local.kubeconfig"
-   export RCANNON_API_TOKEN="$(openssl rand -hex 32)"
-   ```
+2. Start RCAnnon:
 
    - **Local Kind on Linux Docker** (uses host networking so the container can
      reach Kind on `127.0.0.1` and enables loopback `/mcp`):
 
      ```sh
-     RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
+     docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
      ```
 
    - **Standard Compose** (remote cluster reachable over Docker bridge, or
