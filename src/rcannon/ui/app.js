@@ -1,18 +1,14 @@
 (() => {
   "use strict";
 
-  const inputPanel = document.getElementById("input-panel");
-  const incidentSummary = document.getElementById("incident-summary");
-  const summaryNamespace = document.getElementById("summary-namespace");
-  const summaryWorkflow = document.getElementById("summary-workflow");
-  const summaryIncident = document.getElementById("summary-incident");
-  const editIncidentBtn = document.getElementById("edit-incident-btn");
-
   const form = document.getElementById("analyze-form");
   const namespaceSelect = document.getElementById("namespace");
   const workflowSelect = document.getElementById("workflow");
   const incidentInput = document.getElementById("incident");
   const submitBtn = document.getElementById("submit-btn");
+  const submitBtnLabel = document.getElementById("submit-btn-label");
+  const btnIconRun = document.getElementById("btn-icon-run");
+  const btnIconRerun = document.getElementById("btn-icon-rerun");
 
   const pendingPanel = document.getElementById("pending-panel");
   const pendingMessage = document.getElementById("pending-message");
@@ -71,6 +67,22 @@
   }
 
   let isSubmitting = false;
+  let hasReport = false;
+
+  function syncSubmitButton() {
+    const label = isSubmitting
+      ? "Analyzing..."
+      : (hasReport ? "Rerun Analysis" : "Run Analysis");
+    if (submitBtnLabel) {
+      submitBtnLabel.textContent = label;
+    } else {
+      submitBtn.textContent = label;
+    }
+    if (btnIconRun && btnIconRerun) {
+      btnIconRun.hidden = hasReport;
+      btnIconRerun.hidden = !hasReport;
+    }
+  }
 
   const COMPOSE_RELOAD_STEP =
     "If running with Docker Compose, rerun the same docker compose up -d "
@@ -163,10 +175,8 @@
 
     pendingPanel.hidden = true;
     reportPanel.hidden = true;
-    if (incidentSummary && inputPanel) {
-      incidentSummary.hidden = true;
-      inputPanel.hidden = false;
-    }
+    hasReport = false;
+    syncSubmitButton();
     errorMessage.textContent = info.cause;
 
     if (errorNextStep) {
@@ -211,7 +221,7 @@
     namespaceSelect.disabled = pending || namespaceDisabledByConfig;
 
     if (pending) {
-      submitBtn.textContent = "Analyzing...";
+      syncSubmitButton();
       pendingMessage.textContent =
         "Collecting read-only cluster evidence and running "
         + formatWorkflowLabel(workflowName)
@@ -224,7 +234,7 @@
       pendingPanel.hidden = false;
       form.setAttribute("aria-busy", "true");
     } else {
-      submitBtn.textContent = "Run Analysis";
+      syncSubmitButton();
       pendingPanel.hidden = true;
       form.removeAttribute("aria-busy");
     }
@@ -1344,31 +1354,14 @@
       reportHeading.textContent = "Root Cause Analysis";
     }
 
-    if (
-      incidentSummary
-      && inputPanel
-      && summaryNamespace
-      && summaryWorkflow
-      && summaryIncident
-    ) {
-      summaryNamespace.textContent = formatNamespaceLabel(namespace);
-      summaryWorkflow.textContent = formatWorkflowLabel(data.workflow);
-      summaryIncident.textContent = incident;
-      inputPanel.hidden = true;
-      incidentSummary.hidden = false;
-    }
-
+    hasReport = true;
+    syncSubmitButton();
     errorPanel.hidden = true;
     reportPanel.hidden = false;
-    reportHeading.focus();
-  }
-
-  if (editIncidentBtn && incidentSummary && inputPanel) {
-    editIncidentBtn.addEventListener("click", () => {
-      incidentSummary.hidden = true;
-      inputPanel.hidden = false;
-      incidentInput.focus();
-    });
+    if (typeof reportPanel.scrollIntoView === "function") {
+      reportPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    reportHeading.focus({ preventScroll: true });
   }
 
   incidentInput.addEventListener("keydown", (event) => {

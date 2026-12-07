@@ -34,37 +34,6 @@
     <!--RCANNON_NOTICES-->
 
     <section
-      id="incident-summary"
-      class="incident-summary"
-      aria-label="Analyzed incident"
-      hidden
-    >
-      <div class="summary-content">
-        <dl class="summary-meta">
-          <div class="summary-item">
-            <dt>Namespace</dt>
-            <dd id="summary-namespace" class="summary-value"></dd>
-          </div>
-          <div class="summary-item">
-            <dt>Workflow</dt>
-            <dd id="summary-workflow" class="summary-value"></dd>
-          </div>
-        </dl>
-        <p id="summary-incident" class="summary-incident"></p>
-      </div>
-      <div class="summary-actions">
-        <button
-          id="edit-incident-btn"
-          type="button"
-          class="btn-secondary"
-          aria-controls="input-panel"
-        >
-          Edit incident
-        </button>
-      </div>
-    </section>
-
-    <section
       id="input-panel"
       class="panel input-panel"
       aria-labelledby="form-heading"
@@ -100,7 +69,43 @@
 
         <div class="actions">
           <button id="submit-btn" type="submit" class="btn-primary">
-            Run Analysis
+            <svg
+              id="btn-icon-run"
+              class="btn-icon btn-icon-run"
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <line x1="20" y1="20" x2="16.05" y2="16.05" />
+            </svg>
+            <svg
+              id="btn-icon-rerun"
+              class="btn-icon btn-icon-rerun"
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+              hidden
+            >
+              <path d="M17.5 11a6.5 6.5 0 1 1-1.9-4.6" />
+              <polyline points="17.5 4.5 17.5 7.5 14.5 7.5" />
+              <line x1="20.5" y1="20.5" x2="16" y2="16" />
+            </svg>
+            <span id="submit-btn-label">Run Analysis</span>
           </button>
         </div>
       </form>
