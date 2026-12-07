@@ -4,6 +4,28 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.13.0](https://github.com/jkuzel02/RCAnnon/compare/0.12.0...0.13.0) (2026-12-07)
+
+
+### Features
+
+* **ui:** add RCAnnon logo to header and favicon and refine Show more ([328cdcf](https://github.com/jkuzel02/RCAnnon/commit/328cdcf93fc949247d85120b2042eb24a40ffd83)), closes [#197](https://github.com/jkuzel02/RCAnnon/issues/197)
+* **ui:** add RCAnnon logo, Show more polish, and refreshed README demo ([d2c17ba](https://github.com/jkuzel02/RCAnnon/commit/d2c17baad9c7b1a1ab415f31d95c2cffe61ab066))
+* **ui:** link header brand to repo and simplify browser tab title ([3f05c4e](https://github.com/jkuzel02/RCAnnon/commit/3f05c4e0288c3e3a15990233baab84236c148624)), closes [#199](https://github.com/jkuzel02/RCAnnon/issues/199)
+* **ui:** make Web UI dark-only, remove form hints, and self-host Inter and JetBrains Mono ([6d895b1](https://github.com/jkuzel02/RCAnnon/commit/6d895b1933468f4a8c415224a65a9be91e3389c4)), closes [#199](https://github.com/jkuzel02/RCAnnon/issues/199)
+* **workflows:** rename workflow identifiers to quick, balanced, and deep ([c5c2e00](https://github.com/jkuzel02/RCAnnon/commit/c5c2e001e18c763a324286760e48b72e192e3565)), closes [#199](https://github.com/jkuzel02/RCAnnon/issues/199)
+
+
+### Bug Fixes
+
+* **smoke:** respect RCANNON_IMAGE in mock-upstream Compose overlay ([9f6c632](https://github.com/jkuzel02/RCAnnon/commit/9f6c632e4889ec6f7321dac8fc94acc3f50743f9)), closes [#199](https://github.com/jkuzel02/RCAnnon/issues/199)
+
+
+### Code Refactoring
+
+* **ui:** remove token-usage text from workflow dropdown labels ([a99cfb4](https://github.com/jkuzel02/RCAnnon/commit/a99cfb4dcf414b38d8865ff81a44fdd3fa7c9671)), closes [#199](https://github.com/jkuzel02/RCAnnon/issues/199)
+* **ui:** rename Browser UI references to Web UI ([e1514f1](https://github.com/jkuzel02/RCAnnon/commit/e1514f17c00d41c1f3d50fcacdbed195003627ab)), closes [#199](https://github.com/jkuzel02/RCAnnon/issues/199)
+
 ## [0.12.0](https://github.com/jkuzel02/RCAnnon/compare/0.11.0...0.12.0) (2026-12-06)
 
 
