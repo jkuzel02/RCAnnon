@@ -555,54 +555,74 @@ def _write_mock_overlay(
     return overlay_path
 
 
+def _write_image_override_overlay(tmp_dir: Path) -> Path | None:
+    """Write a temp Compose overlay for CI image/pull overrides."""
+    image = os.environ.get("RCANNON_IMAGE", "").strip()
+    pull_policy = os.environ.get("RCANNON_PULL_POLICY", "").strip()
+    if not image and not pull_policy:
+        return None
+    lines = ["services:", "  rcannon:"]
+    if image:
+        lines.append(f"    image: {image}")
+    if pull_policy:
+        lines.append(f"    pull_policy: {pull_policy}")
+    overlay = tmp_dir / "compose.image-override.yaml"
+    overlay.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return overlay
+
+
 def run_default_smoke(
     *,
     skip_ui: bool = False,
     ui_analyze_path: str | None = DEFAULT_UI_ANALYZE_PATH,
 ) -> None:
     """Smoke default Compose service (UI, REST, kubeconfig, MCP)."""
-    compose_files = [
-        REPO_ROOT / "compose.yaml",
-    ]
-    env = _base_compose_env(kubeconfig=None)
-    secrets = (DEFAULT_TOKEN, DEFAULT_OPENAI_KEY)
-    try:
-        _run_compose(compose_files, "up", "-d", "--no-build", env=env)
-        _wait_for_http(
-            f"{DEFAULT_BASE_URL}/api/health",
-            headers={"Authorization": f"Bearer {DEFAULT_TOKEN}"},
-        )
-        check_rest_default(
-            DEFAULT_BASE_URL,
-            token=DEFAULT_TOKEN,
-            namespace=DEFAULT_NAMESPACE,
-            expect_missing_kubeconfig=True,
-        )
-        check_mcp_disabled(DEFAULT_BASE_URL)
-        if not skip_ui:
-            check_ui_get(DEFAULT_BASE_URL, forbidden_secrets=secrets)
-            if ui_analyze_path:
-                check_ui_cross_origin_rejected(
-                    DEFAULT_BASE_URL,
-                    ui_analyze_path=ui_analyze_path,
-                    namespace=DEFAULT_NAMESPACE,
-                    forbidden_secrets=secrets,
-                )
-                check_ui_missing_kubeconfig(
-                    DEFAULT_BASE_URL,
-                    ui_analyze_path=ui_analyze_path,
-                    namespace=DEFAULT_NAMESPACE,
-                    forbidden_secrets=secrets,
-                )
-        logs = _capture_service_logs(compose_files, "rcannon", env=env)
-        check_container_logs(logs, forbidden_secrets=secrets)
-    except Exception:
-        _run_compose(compose_files, "logs", env=env, check=False)
-        raise
-    finally:
-        _run_compose(
-            compose_files, "down", "--remove-orphans", env=env, check=False
-        )
+    with tempfile.TemporaryDirectory(prefix="rcannon-compose-def-") as tmp:
+        compose_files = [
+            REPO_ROOT / "compose.yaml",
+        ]
+        image_overlay = _write_image_override_overlay(Path(tmp))
+        if image_overlay is not None:
+            compose_files.append(image_overlay)
+        env = _base_compose_env(kubeconfig=None)
+        secrets = (DEFAULT_TOKEN, DEFAULT_OPENAI_KEY)
+        try:
+            _run_compose(compose_files, "up", "-d", "--no-build", env=env)
+            _wait_for_http(
+                f"{DEFAULT_BASE_URL}/api/health",
+                headers={"Authorization": f"Bearer {DEFAULT_TOKEN}"},
+            )
+            check_rest_default(
+                DEFAULT_BASE_URL,
+                token=DEFAULT_TOKEN,
+                namespace=DEFAULT_NAMESPACE,
+                expect_missing_kubeconfig=True,
+            )
+            check_mcp_disabled(DEFAULT_BASE_URL)
+            if not skip_ui:
+                check_ui_get(DEFAULT_BASE_URL, forbidden_secrets=secrets)
+                if ui_analyze_path:
+                    check_ui_cross_origin_rejected(
+                        DEFAULT_BASE_URL,
+                        ui_analyze_path=ui_analyze_path,
+                        namespace=DEFAULT_NAMESPACE,
+                        forbidden_secrets=secrets,
+                    )
+                    check_ui_missing_kubeconfig(
+                        DEFAULT_BASE_URL,
+                        ui_analyze_path=ui_analyze_path,
+                        namespace=DEFAULT_NAMESPACE,
+                        forbidden_secrets=secrets,
+                    )
+            logs = _capture_service_logs(compose_files, "rcannon", env=env)
+            check_container_logs(logs, forbidden_secrets=secrets)
+        except Exception:
+            _run_compose(compose_files, "logs", env=env, check=False)
+            raise
+        finally:
+            _run_compose(
+                compose_files, "down", "--remove-orphans", env=env, check=False
+            )
 
 
 def run_mock_all_modes_smoke(
@@ -634,6 +654,9 @@ def run_mock_all_modes_smoke(
             REPO_ROOT / "compose.yaml",
             overlay,
         ]
+        image_overlay = _write_image_override_overlay(tmp_dir)
+        if image_overlay is not None:
+            compose_files.append(image_overlay)
         env = _base_compose_env(
             kubeconfig=kubeconfig,
             openai_base_url="http://mock-upstream:9000/v1",
@@ -742,6 +765,9 @@ def run_local_mcp_smoke(*, skip_ui: bool = False) -> None:
             REPO_ROOT / "compose.yaml",
             REPO_ROOT / "examples/local-mcp/compose.yaml",
         ]
+        image_overlay = _write_image_override_overlay(Path(tmp))
+        if image_overlay is not None:
+            compose_files.append(image_overlay)
         env = _base_compose_env(kubeconfig=kubeconfig)
         secrets = (DEFAULT_TOKEN, DEFAULT_OPENAI_KEY)
         try:
