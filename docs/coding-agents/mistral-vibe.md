@@ -2,13 +2,14 @@
 
 Connect Mistral Vibe (`vibe`) to RCAnnon's local Streamable HTTP MCP server at `http://127.0.0.1:8000/mcp`.
 
+![RCAnnon MCP demo in Mistral Vibe](../figures/mcp-demo-mistral-vibe.gif)
+
 ## Prerequisites
 
 Start RCAnnon with local MCP enabled (see [Local MCP](../user-guide.md#local-mcp)):
 
 ```sh
-RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" \
-  docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
+docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
 ```
 
 Ensure your Mistral provider credentials (such as `MISTRAL_API_KEY` or keyring credentials) are configured for `vibe`. If your shell sets `HTTP_PROXY` or `HTTPS_PROXY`, bypass the proxy for loopback:
@@ -43,7 +44,7 @@ url = "http://127.0.0.1:8000/mcp"
 Start `vibe` and ask:
 
 - *"Call `list_workflows` on the `rcannon` MCP server."*
-- *"Use RCAnnon to analyze `example-api` startup failures in namespace `demo` with workflow `balanced`."*
+- *"Use RCAnnon to analyze `orders-api` startup failures in namespace `demo` with workflow `balanced`."*
 
 To remove the CLI-registered server later:
 

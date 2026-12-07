@@ -2,13 +2,14 @@
 
 Connect Codex to RCAnnon's local Streamable HTTP MCP server at `http://127.0.0.1:8000/mcp`.
 
+![RCAnnon MCP demo in Codex](../figures/mcp-demo-codex.gif)
+
 ## Prerequisites
 
 Start RCAnnon with local MCP enabled (see [Local MCP](../user-guide.md#local-mcp)):
 
 ```sh
-RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" \
-  docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
+docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d
 ```
 
 If your shell sets `HTTP_PROXY` or `HTTPS_PROXY`, bypass the proxy for loopback:
