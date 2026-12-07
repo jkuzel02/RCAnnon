@@ -18,8 +18,8 @@ RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.14-slim-bookworm AS runtime
 
-ARG RCANNON_UID=10001
-ARG RCANNON_GID=10001
+ARG RCANNON_UID=1000
+ARG RCANNON_GID=1000
 
 RUN groupadd --gid "${RCANNON_GID}" rcannon \
     && useradd --uid "${RCANNON_UID}" --gid "${RCANNON_GID}" \

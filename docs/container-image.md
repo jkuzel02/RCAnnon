@@ -26,8 +26,8 @@ server at `/mcp` (Streamable HTTP).
 | `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible base URL. |
 | `OPENAI_MODEL` | No | `gpt-4o-mini` | Model name passed to the provider. |
 | `RCANNON_DEFAULT_WORKFLOW` | No | `balanced` | Default workflow (`quick`, `balanced`, or `deep`). |
-| `RCANNON_UID` | No | `10001` | Container numeric user ID for reading host-owned `0600` kubeconfigs. |
-| `RCANNON_GID` | No | `10001` | Container numeric group ID matching `RCANNON_UID`. |
+| `RCANNON_UID` | No | `1000` | Container numeric user ID for reading host-owned `0600` kubeconfigs. |
+| `RCANNON_GID` | No | `1000` | Container numeric group ID matching `RCANNON_UID`. |
 | `RCANNON_ENABLE_LOCAL_MCP` | No | `false` | Hard-disabled in stock `compose.yaml`; enabled via `examples/local-mcp/compose.yaml` overlay (not an env override in stock Compose). |
 
 ## Configuration for Real Analysis
@@ -81,10 +81,10 @@ To run real cluster analysis:
   selected `rca-NN` namespace to the dedicated collector `ServiceAccount`
   and include that namespace in `RCANNON_ALLOWED_NAMESPACES`. See
   [Kind setup](../examples/k8s/README.md).
-- The container runs as non-root (`UID=10001`, `GID=10001` by default). On
-  Linux, you can map the container to your host non-root numeric user with
-  `RCANNON_UID` and `RCANNON_GID` so a `chmod 0600` host-owned kubeconfig
-  remains readable without opening permissions:
+- The container runs as non-root (`UID=1000`, `GID=1000` by default in
+  `compose.yaml`). If your host user has a different numeric ID on Linux, map
+  the container with `RCANNON_UID` and `RCANNON_GID` so a `chmod 0600`
+  host-owned kubeconfig remains readable without opening permissions:
 
   ```sh
   RCANNON_UID="$(id -u)" RCANNON_GID="$(id -g)" docker compose up -d

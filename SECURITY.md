@@ -131,4 +131,4 @@ Redaction reduces accidental credential leakage, but **redaction is regex- and k
 - **Mount kubeconfigs read-only:** Mount `/etc/rcannon/kubeconfig` with `:ro` in Docker Compose and Kubernetes manifests.
 - **Rotate short-lived credentials:** Use short-lived ServiceAccount tokens (or bound projected tokens in-cluster) and rotate `RCANNON_API_TOKEN` periodically.
 - **Keep secrets out of Git:** Never commit `.env` files, API tokens, or kubeconfig files.
-- **Container runtime:** The published container image ([`Dockerfile`](./Dockerfile)) runs as non-root user `rcannon` (`UID 10001`, `GID 10001`) with `uvicorn --no-proxy-headers` and `RCANNON_ENABLE_LOCAL_MCP=false` by default.
+- **Container runtime:** The published container image ([`Dockerfile`](./Dockerfile)) runs as non-root user `rcannon` (`UID 1000`, `GID 1000`) with `uvicorn --no-proxy-headers` and `RCANNON_ENABLE_LOCAL_MCP=false` by default.

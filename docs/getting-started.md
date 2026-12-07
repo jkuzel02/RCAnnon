@@ -79,9 +79,10 @@ namespaces in the Web UI dropdown; set `RCANNON_RESTRICT_NAMESPACES=true` and
 
 1. Copy `.env.example` without overwriting an existing `.env`, then set
    `OPENAI_API_KEY` (`.env.example` is already pre-filled for the local Kind
-   kubeconfig path and `RCANNON_UID=1000` / `RCANNON_GID=1000`—adjust those if
-   `id -u` / `id -g` differs on your host, and optionally set a generated
-   `RCANNON_API_TOKEN` from `openssl rand -hex 32`):
+   kubeconfig path, and `compose.yaml` defaults to `1000:1000`; set
+   `RCANNON_UID` / `RCANNON_GID` only if `id -u` / `id -g` differs on your
+   host, and optionally set a generated `RCANNON_API_TOKEN` from
+   `openssl rand -hex 32`):
 
    ```sh
    [ -e .env ] || cp .env.example .env
