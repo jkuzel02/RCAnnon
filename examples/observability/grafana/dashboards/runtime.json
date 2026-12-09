@@ -180,13 +180,6 @@
     {
       "id": 8,
       "title": "Span timeline",
-      "links": [
-        {
-          "title": "Open flame chart",
-          "url": "http://127.0.0.1:3001/trace/${traceId}",
-          "targetBlank": true
-        }
-      ],
       "description": "Open a request from Recent traces or enter its ID above.",
       "type": "traces",
       "datasource": {
@@ -398,14 +391,6 @@
       "title": "Architecture evaluation",
       "type": "link",
       "url": "/d/rcannon-evaluation",
-      "includeVars": false,
-      "keepTime": false
-    },
-    {
-      "title": "Find a trace",
-      "type": "link",
-      "url": "http://127.0.0.1:3001/",
-      "targetBlank": true,
       "includeVars": false,
       "keepTime": false
     }

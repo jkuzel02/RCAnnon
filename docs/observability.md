@@ -37,7 +37,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
 
 Use one app instance on port 8000. Open the
 [live operations dashboard](http://127.0.0.1:3000/d/rcannon-runtime).
-Grafana, the flame-chart viewer, and the OTLP ports bind to loopback.
+Grafana and the OTLP ports bind to loopback.
 The collector accepts HTTP on
 4318 and gRPC on 4317 and forwards metrics to Prometheus, logs to Loki,
 and traces to Tempo. For another collector, use its OTLP/HTTP base URL in
@@ -79,23 +79,12 @@ from exported telemetry.
 ### Follow a trace
 
 The **Span timeline** panel works in the example's anonymous Grafana
-session. In this Deep run, evidence collection finishes before the four
-specialist spans overlap. The report synthesizer follows them, then
-postprocessing prepares the structured result. Select a span to inspect
-its timing and attributes.
-
-The request in the flame chart below took **11.6 s**. Evidence took
-**46 ms**. Events was the slowest parallel specialist at **7.68 s**,
-followed by **3.88 s** for synthesis. The chart shows where the time went
-without adding up the overlapping specialist durations.
-
-Use **Open flame chart** on the **Span timeline** panel to open the selected
-Tempo trace in the local viewer on port 3001. Bars preserve their actual
-start and end times. Parallel spans stay on separate rows.
-Use **Find a trace** in the dashboard toolbar to choose a recent request
-or enter a trace ID in the viewer.
-
-![Flame chart of a live Deep RCA trace showing overlapping specialists and subsequent synthesis](figures/observability-deep-flame.svg)
+session. In a Deep run, evidence collection finishes before the four
+parallel specialist spans (`configuration`, `networking`, `events`, and
+`telemetry`) overlap on their own timeline rows. The report synthesizer
+follows them, then postprocessing prepares the structured result. Select
+any span in the timeline to inspect its wall-clock timing, attributes,
+and correlated Loki logs.
 
 ### See service dependencies
 

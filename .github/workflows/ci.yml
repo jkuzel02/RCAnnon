@@ -42,8 +42,6 @@ jobs:
         run: uv run --locked pytest tests/src/rcannon/workflows/test_analysis_metrics.py
       - name: Run runtime telemetry tests
         run: uv run --locked pytest tests/src/rcannon/test_observability.py
-      - name: Run trace flame chart test
-        run: uv run --locked pytest tests/compose_smoke/test_trace_flame.py
       - name: Run benchmark scoring tests
         run: uv run --locked pytest tests/benchmarks/test_observability_eval.py
       - name: Run offline benchmark runner test
