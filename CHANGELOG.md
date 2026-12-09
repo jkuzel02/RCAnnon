@@ -4,6 +4,29 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.17.0](https://github.com/jkuzel02/RCAnnon/compare/0.16.0...0.17.0) (2026-12-09)
+
+
+### Features
+
+* add a Grafana trace waterfall panel ([3f7caf4](https://github.com/jkuzel02/RCAnnon/commit/3f7caf452ec9b94b54240416e60b11f37e8518c7))
+* add a live flame chart and service map ([ea42403](https://github.com/jkuzel02/RCAnnon/commit/ea424033646e91c3d82041e025e7cb6fae7f687a))
+* integrate and refine the observability dashboards ([bb03236](https://github.com/jkuzel02/RCAnnon/commit/bb03236bc76e87827179d456ae33b63c91c0f666))
+* let users choose recent traces in the flame viewer ([51b598e](https://github.com/jkuzel02/RCAnnon/commit/51b598e6f61ed225123fe2c93db8244f2b048ea1))
+* **observability:** add Grafana dashboards, trace timeline, and Tempo service map ([0b34e77](https://github.com/jkuzel02/RCAnnon/commit/0b34e77aca34626647c36c951a4448b18515bf33))
+* **observability:** redesign Grafana dashboards with KPI strips, workflow bar gauges, and 16-scenario data ([6424900](https://github.com/jkuzel02/RCAnnon/commit/6424900ce53c7b7a15cda5a8de826eb2db00098a))
+
+
+### Bug Fixes
+
+* **observability:** filter non-RCA probe errors from Correlated request logs ([ccd40a1](https://github.com/jkuzel02/RCAnnon/commit/ccd40a13211362f1f7f7a2a85ad0638756731c31))
+* **observability:** select Trace ID in-place on click in Recent traces ([b1db84b](https://github.com/jkuzel02/RCAnnon/commit/b1db84b4a9a0e79aebdb50d38ab163cf4a9b829d))
+
+
+### Code Refactoring
+
+* **observability:** remove standalone trace-flame app and keep trace inspection in Grafana ([99bfadb](https://github.com/jkuzel02/RCAnnon/commit/99bfadb6cb8bdf0c37f96707283546009fbc9f99))
+
 ## [0.16.0](https://github.com/jkuzel02/RCAnnon/compare/0.15.5...0.16.0) (2026-12-09)
 
 
