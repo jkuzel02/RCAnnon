@@ -46,8 +46,8 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 12,
-        "h": 9
+        "w": 9,
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {
@@ -97,16 +97,61 @@
         }
       ],
       "gridPos": {
-        "x": 12,
+        "x": 9,
         "y": 0,
-        "w": 12,
-        "h": 9
+        "w": 9,
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {
           "unit": "s"
         },
         "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Valid structured reports",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total{valid=\"true\"}[$__rate_interval])) / sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total[$__rate_interval]))",
+          "legendFormat": "{{rcannon_workflow}}"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "none",
+        "textMode": "value_and_name"
       }
     },
     {
@@ -139,9 +184,9 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 8,
         "w": 12,
-        "h": 9
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {
@@ -171,9 +216,110 @@
       ],
       "gridPos": {
         "x": 12,
-        "y": 9,
+        "y": 8,
         "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 6,
+      "title": "Recent traces",
+      "type": "table",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rcannon-tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "rcannon-tempo"
+          },
+          "query": "{ resource.service.name = \"rcannon\" && span:name = \"rcannon.request\" }",
+          "queryType": "traceql",
+          "tableType": "traces",
+          "limit": 25
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 15,
         "h": 9
+      },
+      "description": "Select a request name or duration to open its waterfall.",
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {
+              "title": "Open waterfall",
+              "url": "/d/rcannon-runtime?${__url_time_range}&var-traceId=${__data.fields[\"traceID\"]}&viewPanel=8"
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "traceID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 245
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "traceName"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 96
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "startTime"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 146
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "serviceName"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "duration"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -195,78 +341,16 @@
         }
       ],
       "gridPos": {
-        "x": 0,
-        "y": 18,
-        "w": 12,
+        "x": 15,
+        "y": 16,
+        "w": 9,
         "h": 9
-      }
-    },
-    {
-      "id": 6,
-      "title": "Recent request traces",
-      "type": "table",
-      "datasource": {
-        "type": "tempo",
-        "uid": "rcannon-tempo"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "tempo",
-            "uid": "rcannon-tempo"
-          },
-          "query": "{ resource.service.name = \"rcannon\" && span:name = \"rcannon.request\" }",
-          "queryType": "traceql",
-          "tableType": "traces",
-          "limit": 25
-        }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 18,
-        "w": 12,
-        "h": 9
-      }
-    },
-    {
-      "id": 7,
-      "title": "Valid structured reports",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total{valid=\"true\"}[$__rate_interval])) / sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total[$__rate_interval]))",
-          "legendFormat": "{{rcannon_workflow}}"
-        }
-      ],
-      "gridPos": {
-        "x": 0,
-        "y": 27,
-        "w": 12,
-        "h": 9
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1
-        },
-        "overrides": []
       }
     },
     {
       "id": 8,
       "title": "Trace waterfall",
-      "description": "Copy a trace ID from Recent request traces into the Trace ID field at the top of the dashboard.",
+      "description": "Open a request from Recent traces or enter its ID above.",
       "type": "traces",
       "datasource": {
         "type": "tempo",
@@ -285,10 +369,19 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 25,
         "w": 24,
-        "h": 24
+        "h": 21
       }
+    }
+  ],
+  "links": [
+    {
+      "title": "Architecture evaluation",
+      "type": "link",
+      "url": "/d/rcannon-evaluation",
+      "includeVars": false,
+      "keepTime": false
     }
   ]
 }

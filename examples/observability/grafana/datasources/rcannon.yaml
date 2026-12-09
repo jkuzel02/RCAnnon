@@ -10,7 +10,8 @@ datasources:
     jsonData:
       exemplarTraceIdDestinations:
         - name: trace_id
-          datasourceUid: rcannon-tempo
+          url: '/d/rcannon-runtime?var-traceId=$${__value.raw}&viewPanel=8'
+          urlDisplayLabel: Open trace waterfall
   - name: Loki
     uid: rcannon-loki
     type: loki
@@ -21,8 +22,8 @@ datasources:
         - name: Trace
           matcherType: label
           matcherRegex: trace_id
-          datasourceUid: rcannon-tempo
-          url: '$${__value.raw}'
+          url: '/d/rcannon-runtime?var-traceId=$${__value.raw}&viewPanel=8'
+          urlDisplayLabel: Open trace waterfall
   - name: Tempo
     uid: rcannon-tempo
     type: tempo

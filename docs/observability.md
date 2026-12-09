@@ -47,8 +47,9 @@ and traces to Tempo. For another collector, use its OTLP/HTTP base URL in
 
 1. Run an RCA from the browser, REST API, or local MCP.
 2. Open **RCAnnon · Live operations**. Allow about 10 seconds for metric export.
-3. Copy a trace ID from **Recent request traces** into the **Trace ID** field
-   and press Enter. Scroll to **Trace waterfall** to inspect the spans.
+3. Select a request name or duration in **Recent traces** to open its
+   waterfall. You can also paste a trace ID into **Trace ID** and scroll
+   to **Trace waterfall**.
 
 For the [Kind crash-loop example](getting-started.md#example-1-crashloopbackoff-orders-api),
 select namespace `demo` and use the prompt there. Connectivity checks and
@@ -105,6 +106,8 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
 
 The [Architecture evaluation dashboard](http://127.0.0.1:3000/d/rcannon-evaluation)
 shows benchmark scores, latency, token usage, and per-scenario comparisons.
+Use **Architecture evaluation** and **Live operations** in the dashboard
+toolbar to switch between the two views.
 The screenshot shows live results for Kind scenarios 01 and 03 across all
 three workflows.
 
