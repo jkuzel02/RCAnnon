@@ -1,0 +1,242 @@
+{
+  "title": "RCAnnon · Architecture evaluation",
+  "uid": "rcannon-evaluation",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Exact cause matches",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_diagnostic_accuracy)",
+          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Verbatim evidence grounding",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_reasoning_quality)",
+          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Citations without a verbatim match",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_unsupported_claims_count)",
+          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "id": 4,
+      "title": "Unmatched citation rate",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_unsupported_claims_rate)",
+          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Benchmark latency, p50 and p95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
+          "legendFormat": "p50 · {{rcannon_workflow}} · {{gen_ai_request_model}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
+          "legendFormat": "p95 · {{rcannon_workflow}} · {{gen_ai_request_model}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Mean reported tokens per analysis",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum by (rcannon_workflow, gen_ai_request_model, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_sum[1h])) / sum by (rcannon_workflow, gen_ai_request_model, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_count[1h]))",
+          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}} · {{gen_ai_token_type}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "id": 7,
+      "title": "Per-scenario comparison",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "label_join(label_replace(last_over_time(rcannon_eval_diagnostic_accuracy[$__range]), \"score\", \"diagnostic_accuracy\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_reasoning_quality[$__range]), \"score\", \"reasoning_quality\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_unsupported_claims_count[$__range]), \"score\", \"unsupported_claims_count\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_unsupported_claims_rate[$__range]), \"score\", \"unsupported_claims_rate\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_response_time_seconds_sum[$__range]), \"score\", \"latency_seconds\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_token_usage_sum{gen_ai_token_type=\"input\"}[$__range]), \"score\", \"input_tokens\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_token_usage_sum{gen_ai_token_type=\"output\"}[$__range]), \"score\", \"output_tokens\", \"rcannon_workflow\", \".*\"), \"comparison\", \" / \", \"eval_scenario\", \"rcannon_workflow\", \"gen_ai_request_model\", \"instance\")",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 13
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "score",
+            "rowField": "comparison",
+            "valueField": "Value",
+            "emptyValue": "null"
+          }
+        }
+      ]
+    }
+  ]
+}

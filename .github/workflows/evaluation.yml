@@ -1,0 +1,72 @@
+name: Scenario evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Scenario number (01–16) or all
+        default: "01"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL || 'https://api.openai.com/v1' }}
+      OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-4o-mini' }}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_ENDPOINT }}
+      OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+      SCENARIO: ${{ inputs.scenario }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - name: Validate evaluation configuration
+        run: |
+          if [[ -z "$OPENAI_API_KEY" ]]; then
+            echo "::error::Set the OPENAI_API_KEY repository secret."
+            exit 1
+          fi
+          if [[ ! "$SCENARIO" =~ ^(0[1-9]|1[0-6]|all)$ ]]; then
+            echo "::error::Choose scenario 01–16 or all."
+            exit 1
+          fi
+      - name: Create the Kind evaluation cluster
+        run: |
+          curl -fsSL https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 -o "$RUNNER_TEMP/kind"
+          chmod +x "$RUNNER_TEMP/kind"
+          "$RUNNER_TEMP/kind" create cluster --config examples/k8s/kind/local.yaml --wait 120s
+          kubectl --context kind-local apply -k examples/k8s/metrics-server/
+          kubectl --context kind-local wait --for=condition=Available \
+            --timeout=180s apiservice/v1beta1.metrics.k8s.io
+          echo "RCANNON_KUBECONFIG_FILE=$HOME/.kube/config" >> "$GITHUB_ENV"
+      - name: Evaluate all three workflows against each selected scenario
+        run: |
+          mkdir -p evaluation-results
+          scenarios=("$SCENARIO")
+          if [[ "$SCENARIO" == all ]]; then
+            scenarios=({01..16})
+          fi
+          failed=0
+          for scenario in "${scenarios[@]}"; do
+            manifests="examples/scenarios/$scenario/manifest"
+            kubectl --context kind-local apply -f "$manifests"
+            # Allow startup failures and Kubernetes events to become observable.
+            sleep 30
+            uv run --locked python -m tests.benchmarks.runner \
+              --scenario "$scenario" --output "evaluation-results/$scenario.json" || failed=1
+            kubectl --context kind-local delete -f "$manifests" --ignore-not-found
+          done
+          exit "$failed"
+      - name: Upload evaluation reports
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: eval-results
+          path: evaluation-results/*.json
+          if-no-files-found: warn
