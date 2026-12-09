@@ -106,27 +106,67 @@ namespaces in the Web UI dropdown; set `RCANNON_RESTRICT_NAMESPACES=true` and
 To send traces, metrics, and logs to a local Grafana stack, set the collector
 URL in `compose.yaml` using the [observability guide](observability.md).
 
-### Option 2: Kubernetes
+### Option 2: Kubernetes (Helm chart)
 
-> [!NOTE]
-> An official Helm chart and native in-cluster `ServiceAccount` authentication
-> are currently under development (see
-> [#201](https://github.com/jkuzel02/RCAnnon/issues/201)). Until then,
-> Kubernetes deployment requires a manual `Deployment` with a mounted
-> read-only kubeconfig Secret.
+Install RCAnnon with the chart in `charts/rcannon/`. The chart supports
+deploying RCAnnon in a **management cluster** targeting a separate workload
+cluster (`targetCluster.mode=kubeconfig`, default) or inside the **same
+cluster** it diagnoses (`targetCluster.mode=inCluster`).
 
-Deploy `ghcr.io/jkuzel02/rcannon` as a read-only `Deployment` inside your
-cluster:
+1. Create the credentials Secret in the release namespace (generate
+   `RCANNON_API_TOKEN` with `openssl rand -hex 32`):
 
-- Scope read-only RBAC to the target namespaces (see
-  `examples/k8s/rbac/manifest.yaml`; never grant `secrets`, `pods/exec`, or
-  write verbs) and mount a dedicated read-only kubeconfig Secret at
-  `RCANNON_KUBECONFIG_FILE`.
-- Inject `OPENAI_API_KEY` and a generated `RCANNON_API_TOKEN`
-  (`openssl rand -hex 32`) from Kubernetes Secrets, and keep
-  `RCANNON_ENABLE_LOCAL_MCP=false` (never expose `/mcp` via ingress).
-- If serving the Web UI (`/`) remotely, place RCAnnon behind an
-  authenticating ingress or reverse proxy (v1 has no built-in login).
+   ```sh
+   kubectl create namespace rcannon-system
+   kubectl -n rcannon-system create secret generic rcannon-creds \
+     --from-literal=OPENAI_API_KEY='<your-provider-api-key>' \
+     --from-literal=RCANNON_API_TOKEN="$(openssl rand -hex 32)"
+   ```
+
+2. **Separate workload cluster (recommended, `targetCluster.mode=kubeconfig`):**
+   - On the **target workload cluster**, issue a dedicated read-only client TLS
+     certificate (`CN=rcannon-collector`) via a Kubernetes
+     `CertificateSigningRequest` (with `expirationSeconds` or `cert-manager`
+     renewal) and bind `User: rcannon-collector` to namespace-scoped read-only
+     RBAC matching `examples/k8s/rbac/manifest.yaml` (no `secrets`, no
+     `pods/exec`, no write verbs).
+   - Package `certificate-authority-data`, `client-certificate-data`, and
+     `client-key-data` into a read-only `kubeconfig` file and store it as a
+     Secret in the **management cluster**:
+
+     ```sh
+     kubectl -n rcannon-system create secret generic rcannon-target-kubeconfig \
+       --from-file=kubeconfig=./target-cluster-readonly.kubeconfig
+     ```
+
+   - Install the Helm release in the management cluster (RCAnnon reloads the
+     mounted kubeconfig automatically when the Secret rotates):
+
+     ```sh
+     helm upgrade --install rcannon ./charts/rcannon \
+       --namespace rcannon-system \
+       --set targetCluster.mode=kubeconfig \
+       --set targetCluster.kubeconfig.existingSecret=rcannon-target-kubeconfig \
+       --set secrets.existingSecret=rcannon-creds \
+       --set 'rcannon.allowedNamespaces={demo}'
+     ```
+
+3. **Same-cluster deployment (`targetCluster.mode=inCluster`):**
+   Generates a dedicated `ServiceAccount` and namespace-scoped read-only
+   `Role`/`RoleBinding` per namespace in `rcannon.allowedNamespaces`:
+
+   ```sh
+   helm upgrade --install rcannon ./charts/rcannon \
+     --namespace rcannon-system \
+     --set targetCluster.mode=inCluster \
+     --set secrets.existingSecret=rcannon-creds \
+     --set 'rcannon.allowedNamespaces={demo}'
+   ```
+
+The chart hardcodes `RCANNON_ENABLE_LOCAL_MCP=false`, runs non-root with a
+read-only root filesystem, and rejects any `Ingress` path exposing `/mcp`.
+If serving the Web UI (`/`) remotely, place RCAnnon behind an authenticating
+ingress or reverse proxy (v1 has no built-in login).
 
 ### Option 3: Standalone Python (`uv`)
 

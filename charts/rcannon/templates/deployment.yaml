@@ -1,0 +1,137 @@
+{{- $mode := .Values.targetCluster.mode -}}
+{{- if not (or (eq $mode "kubeconfig") (eq $mode "inCluster")) -}}
+{{- fail (printf "targetCluster.mode must be 'kubeconfig' or 'inCluster', got %q." $mode) -}}
+{{- end -}}
+{{- if and (eq $mode "kubeconfig") (not .Values.targetCluster.kubeconfig.existingSecret) -}}
+{{- fail "targetCluster.kubeconfig.existingSecret is required when targetCluster.mode is 'kubeconfig'." -}}
+{{- end -}}
+{{- if and (or .Values.rcannon.restrictNamespaces (eq $mode "inCluster")) (eq (len .Values.rcannon.allowedNamespaces) 0) -}}
+{{- fail "rcannon.allowedNamespaces must contain at least one namespace." -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rcannon.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rcannon.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rcannon.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "rcannon.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "rcannon.serviceAccountName" . }}
+      automountServiceAccountToken: {{ eq $mode "inCluster" }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: rcannon
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - uvicorn
+            - rcannon.server:create_app
+            - --factory
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8000"
+            - --no-proxy-headers
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rcannon.secretName" . }}
+                  key: OPENAI_API_KEY
+            - name: RCANNON_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rcannon.secretName" . }}
+                  key: RCANNON_API_TOKEN
+            - name: OPENAI_BASE_URL
+              value: {{ .Values.rcannon.openaiBaseUrl | quote }}
+            - name: OPENAI_MODEL
+              value: {{ .Values.rcannon.openaiModel | quote }}
+            - name: RCANNON_DEFAULT_WORKFLOW
+              value: {{ .Values.rcannon.defaultWorkflow | quote }}
+            - name: RCANNON_RESTRICT_NAMESPACES
+              value: {{ .Values.rcannon.restrictNamespaces | quote }}
+            - name: RCANNON_ALLOWED_NAMESPACES
+              value: {{ join "," .Values.rcannon.allowedNamespaces | quote }}
+            - name: RCANNON_ENABLE_LOCAL_MCP
+              value: "false"
+            {{- if eq $mode "inCluster" }}
+            - name: RCANNON_K8S_IN_CLUSTER
+              value: "true"
+            {{- else }}
+            - name: RCANNON_K8S_IN_CLUSTER
+              value: "false"
+            - name: RCANNON_KUBECONFIG_FILE
+              value: {{ printf "%s/%s" (trimSuffix "/" .Values.targetCluster.kubeconfig.mountPath) .Values.targetCluster.kubeconfig.secretKey | quote }}
+            {{- end }}
+            {{- if .Values.rcannon.otelExporterOtlpEndpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.rcannon.otelExporterOtlpEndpoint | quote }}
+            {{- end }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if eq $mode "kubeconfig" }}
+            - name: kubeconfig
+              mountPath: {{ .Values.targetCluster.kubeconfig.mountPath | quote }}
+              readOnly: true
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if eq $mode "kubeconfig" }}
+        - name: kubeconfig
+          secret:
+            secretName: {{ .Values.targetCluster.kubeconfig.existingSecret | quote }}
+            defaultMode: 0400
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

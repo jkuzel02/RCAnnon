@@ -1,0 +1,9 @@
+apiVersion: v2
+name: rcannon
+description: Automated Kubernetes incident root cause analysis (RCA) service
+type: application
+version: 0.1.0
+appVersion: "0.17.0"
+home: https://github.com/jkuzel02/RCAnnon
+sources:
+  - https://github.com/jkuzel02/RCAnnon
