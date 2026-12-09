@@ -204,6 +204,30 @@ def _default_k8s_factory(
         ) from None
 
 
+def _default_incluster_k8s_factory() -> tuple[Any, Any, Any]:
+    """Load in-cluster ServiceAccount config and build clients."""
+    try:
+        configuration = k8s_client.Configuration()
+        k8s_config.load_incluster_config(
+            client_configuration=configuration,
+        )
+        api_client = k8s_client.ApiClient(configuration=configuration)
+        return (
+            k8s_client.CoreV1Api(api_client),
+            k8s_client.CustomObjectsApi(api_client),
+            api_client,
+        )
+    except Exception as exc:
+        logger.error(
+            "Kubernetes client setup failed reason=incluster_load_failed "
+            "error_type=%s",
+            type(exc).__name__,
+        )
+        raise ConfigurationError(
+            "Failed to load in-cluster Kubernetes configuration."
+        ) from None
+
+
 class RCAnnonService:
     """Shared namespace-guarded service for evidence and RCA."""
 
@@ -252,8 +276,18 @@ class RCAnnonService:
         """Check whether the default Kubernetes factory lacks config."""
         return (
             self._settings.rcannon_kubeconfig_file is None
+            and not self._settings.k8s_in_cluster
             and self._k8s_factory is _default_k8s_factory
         )
+
+    def _build_k8s_clients(self) -> tuple[Any, Any, Any]:
+        if (
+            self._settings.rcannon_kubeconfig_file is None
+            and self._settings.k8s_in_cluster
+            and self._k8s_factory is _default_k8s_factory
+        ):
+            return _default_incluster_k8s_factory()
+        return self._k8s_factory(self._settings.rcannon_kubeconfig_file)
 
     def _require_kubeconfig(self) -> None:
         if self.is_kubeconfig_missing():
@@ -306,9 +340,7 @@ class RCAnnonService:
             return []
 
         def _list_once() -> list[str]:
-            core_api, _custom_api, api_client = self._k8s_factory(
-                self._settings.rcannon_kubeconfig_file
-            )
+            core_api, _custom_api, api_client = self._build_k8s_clients()
             try:
                 return self._discover_namespaces_with_api(core_api)
             finally:
@@ -363,9 +395,7 @@ class RCAnnonService:
             raise InvalidInputError("Invalid evidence request.")
 
         def _collect_once() -> dict[str, list[Record]]:
-            core_api, custom_api, api_client = self._k8s_factory(
-                self._settings.rcannon_kubeconfig_file
-            )
+            core_api, custom_api, api_client = self._build_k8s_clients()
             try:
                 return self._collector(
                     namespace=namespace,

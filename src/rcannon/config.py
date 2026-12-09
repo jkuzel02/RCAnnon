@@ -30,6 +30,7 @@ class Settings:
     openai_base_url: str = DEFAULT_OPENAI_BASE_URL
     openai_model: str = DEFAULT_OPENAI_MODEL
     rcannon_kubeconfig_file: Path | None = None
+    k8s_in_cluster: bool = False
     allowed_namespaces: tuple[str, ...] = ()
     restrict_namespaces: bool = False
     rcannon_api_token: str | None = field(default=None, repr=False)
@@ -90,6 +91,10 @@ class Settings:
                 "RCANNON_DEFAULT_WORKFLOW must be quick, balanced, or deep."
             ) from None
 
+        k8s_in_cluster = _parse_bool_env(
+            read("RCANNON_K8S_IN_CLUSTER"),
+            "RCANNON_K8S_IN_CLUSTER",
+        )
         restrict_namespaces = _parse_bool_env(
             read("RCANNON_RESTRICT_NAMESPACES"),
             "RCANNON_RESTRICT_NAMESPACES",
@@ -108,6 +113,7 @@ class Settings:
                 if rcannon_kubeconfig_file
                 else None
             ),
+            k8s_in_cluster=k8s_in_cluster,
             allowed_namespaces=namespaces,
             restrict_namespaces=restrict_namespaces,
             rcannon_api_token=rcannon_api_token or None,
