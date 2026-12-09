@@ -495,8 +495,9 @@
         "defaults": {
           "links": [
             {
-              "title": "Open span timeline",
-              "url": "/d/rcannon-runtime?${__url_time_range}&var-traceId=${__data.fields[\"traceID\"]}&viewPanel=8"
+              "title": "Select trace",
+              "url": "/d/rcannon-runtime?${__url_time_range}&var-traceId=${__data.fields[\"traceID\"]}",
+              "oneClick": true
             }
           ]
         },
@@ -505,7 +506,17 @@
             "matcher": { "id": "byName", "options": "traceID" },
             "properties": [
               { "id": "displayName", "value": "Trace ID" },
-              { "id": "custom.width", "value": 270 }
+              { "id": "custom.width", "value": 270 },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Select trace",
+                    "url": "/d/rcannon-runtime?${__url_time_range}&var-traceId=${__data.fields[\"traceID\"]}",
+                    "oneClick": true
+                  }
+                ]
+              }
             ]
           },
           {

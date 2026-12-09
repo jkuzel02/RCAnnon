@@ -48,9 +48,9 @@ and traces to Tempo. For another collector, use its OTLP/HTTP base URL in
 
 1. Run an RCA from the browser, REST API, or local MCP.
 2. Open **RCAnnon · Live operations**. Allow about 10 seconds for metric export.
-3. Choose a request by timestamp in **Recent traces**, then select its
-   name or duration to open **Span timeline**. To open a specific trace,
-   paste its ID into **Trace ID** and press Enter.
+3. Click any row or Trace ID in **Recent traces** to select it on the
+   dashboard and update **Span timeline** in place. To open a specific
+   trace, paste its ID into **Trace ID** and press Enter.
 
 For the [Kind crash-loop example](getting-started.md#example-1-crashloopbackoff-orders-api),
 select namespace `demo` and use the prompt there. Connectivity checks and
