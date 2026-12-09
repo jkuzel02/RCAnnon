@@ -5,6 +5,20 @@
   "version": 1,
   "editable": false,
   "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "traceId",
+        "label": "Trace ID",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
+  },
   "time": {
     "from": "now-1h",
     "to": "now"
@@ -242,9 +256,38 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
         },
         "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Trace waterfall",
+      "description": "Copy a trace ID from Recent request traces into the Trace ID field at the top of the dashboard.",
+      "type": "traces",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rcannon-tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "${traceId}",
+          "datasource": {
+            "type": "tempo",
+            "uid": "rcannon-tempo"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 24
       }
     }
   ]
