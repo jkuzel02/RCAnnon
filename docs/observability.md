@@ -37,7 +37,8 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
 
 Use one app instance on port 8000. Open the
 [live operations dashboard](http://127.0.0.1:3000/d/rcannon-runtime).
-Grafana and the OTLP ports bind to loopback. The collector accepts HTTP on
+Grafana, the flame-chart viewer, and the OTLP ports bind to loopback.
+The collector accepts HTTP on
 4318 and gRPC on 4317 and forwards metrics to Prometheus, logs to Loki,
 and traces to Tempo. For another collector, use its OTLP/HTTP base URL in
 `compose.yaml`. Supply any required authentication headers through
@@ -64,10 +65,10 @@ docker compose exec rcannon printenv OTEL_EXPORTER_OTLP_ENDPOINT
 The dashboard shows request outcomes, duration, report schema validation,
 and input and output token counts when the provider supplies usage.
 The screenshot shows live Quick, Balanced, and Deep requests against the
-Kind `demo/orders-api` crash loop. The logs and traces appear below the
-request and model metrics.
+Kind `demo/orders-api` crash loop, with a Deep trace open below the request
+table and logs.
 
-![Grafana Live operations dashboard with RCA latency, token usage, request logs, and recent traces](figures/observability-live-operations.png)
+![Grafana Live operations dashboard with request logs, a selected Deep trace waterfall, latency, and token usage](figures/observability-live-operations.png)
 
 Application and Uvicorn logs sent to stdout include trace and span IDs
 when a span is active. Loki receives separate request summaries with
@@ -83,7 +84,27 @@ specialist spans overlap. The report synthesizer follows them, then
 postprocessing prepares the structured result. Select a span to inspect
 its timing and attributes.
 
-![Tempo waterfall on the Grafana dashboard showing evidence collection, four parallel Deep RCA specialists, report synthesis, and postprocessing](figures/observability-deep-trace.png)
+The captured request took **11.6 s**. Evidence took **46 ms**. Events was
+the slowest parallel specialist at **7.68 s**, followed by **3.88 s** for
+synthesis. The waterfall shows where the time went without adding up the
+overlapping specialist durations.
+
+Use **Open flame chart** on the waterfall panel to open the selected Tempo
+trace in the local viewer on port 3001. Bars preserve their actual start and
+end times. Parallel spans stay on separate rows.
+
+![Flame chart of a live Deep RCA trace showing overlapping specialists and subsequent synthesis](figures/observability-deep-flame.svg)
+
+### See service dependencies
+
+The **Service map** in Live operations shows calls observed in the selected
+time range. Tempo derives the edges from outgoing spans and writes them to
+Prometheus. The Kubernetes API and model provider appear as external
+dependencies. Open an individual trace to see client-side timings, since
+those services do not send server spans to this stack. Generate new RCA
+traffic to populate the map after upgrading.
+
+![Grafana service map showing RCAnnon calling the Kubernetes API and model provider](figures/observability-service-map.png)
 
 ## Compare scenarios
 
@@ -108,8 +129,9 @@ The [Architecture evaluation dashboard](http://127.0.0.1:3000/d/rcannon-evaluati
 shows benchmark scores, latency, token usage, and per-scenario comparisons.
 Use **Architecture evaluation** and **Live operations** in the dashboard
 toolbar to switch between the two views.
-The screenshot shows live results for Kind scenarios 01 and 03 across all
-three workflows.
+The screenshot shows live results for Kind scenarios 01, 03, 07, and 10.
+Balanced and Deep hit a provider rate limit in scenario 10, so only Quick
+produced a completed result for that scenario.
 
 ![Grafana Architecture evaluation dashboard with benchmark scores, latency, token usage, and per-scenario results](figures/observability-architecture-evaluation.png)
 
@@ -120,8 +142,17 @@ Benchmark artifacts are available without a collector.
 
 Exact cause matches compare structured cause text to the fixture. The
 grounding and unsupported-citation scores check for verbatim citations in
-the captured evidence. They are deterministic proxies. Paraphrases and
-free-text Baseline reports require human review for semantic accuracy.
+the captured evidence. These checks are sensitive to wording. In the
+captured runs for scenarios 01 and 03, all three modes identified the
+fixture's cause even though the structured reports had zero exact matches.
+Review the reports when judging semantic accuracy or evidence correctness.
+
+| Kind scenario | What the live reports identified |
+| --- | --- |
+| 01 · Memory limit | All three modes identified a 128 MiB allocation in a container limited to 64 MiB. |
+| 03 · Startup configuration | All three modes identified the unsupported `APP_MODE` from the `settings` ConfigMap. |
+| 07 · Readiness probe | All three modes identified `/readyz` returning 404 because the app serves `/ready`. Deep used 30,712 input tokens and took 13.47 s. Quick reached the same cause with 8,917 input tokens in 7.71 s. |
+| 10 · Service DNS | Quick identified the unresolved hostname in `DEPENDENCY_URL`. The specific misspelling was redacted in the evidence. |
 
 ## Stop the example
 

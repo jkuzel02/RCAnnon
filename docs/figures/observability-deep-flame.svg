@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="378" viewBox="0 0 1200 378" role="img">
+<title>Trace flame chart</title>
+<rect width="1200" height="378" rx="7" fill="#14191f"/>
+<g font-family="system-ui,sans-serif">
+<text x="30" y="34" fill="#edf1f5" font-size="21">Trace flame chart · 11.61 s</text>
+<path d="M30.0 52v296" stroke="#313943"/><text x="30.0" y="364" text-anchor="start" fill="#bcc5cf" font-size="13">0.00 s</text>
+<path d="M258.0 52v296" stroke="#313943"/><text x="258.0" y="364" text-anchor="start" fill="#bcc5cf" font-size="13">2.32 s</text>
+<path d="M486.0 52v296" stroke="#313943"/><text x="486.0" y="364" text-anchor="start" fill="#bcc5cf" font-size="13">4.65 s</text>
+<path d="M714.0 52v296" stroke="#313943"/><text x="714.0" y="364" text-anchor="start" fill="#bcc5cf" font-size="13">6.97 s</text>
+<path d="M942.0 52v296" stroke="#313943"/><text x="942.0" y="364" text-anchor="start" fill="#bcc5cf" font-size="13">9.29 s</text>
+<path d="M1170.0 52v296" stroke="#313943"/><text x="1170.0" y="364" text-anchor="end" fill="#bcc5cf" font-size="13">11.61 s</text>
+<g class="span"><title>rcannon.request · 11613.13 ms</title><rect x="30.00" y="57" width="1140.00" height="23" rx="2" fill="#b8c5d4"/>
+<text x="37.00" y="73" fill="#19222b" font-size="13">request · 11.61 s</text>
+</g>
+<g class="span"><title>rcannon.evidence.collect · 45.54 ms</title><rect x="30.16" y="84" width="4.47" height="23" rx="2" fill="#b8c5d4"/>
+</g>
+<g class="span"><title>rcannon.workflow.run · 11560.68 ms</title><rect x="34.85" y="84" width="1134.85" height="23" rx="2" fill="#b8c5d4"/>
+<text x="41.85" y="100" fill="#19222b" font-size="13">workflow.run · 11.56 s</text>
+</g>
+<g class="span"><title>rcannon.agent.configuration · 7426.58 ms</title><rect x="35.04" y="111" width="729.03" height="23" rx="2" fill="#efbc93"/>
+<text x="42.04" y="127" fill="#19222b" font-size="13">configuration · 7.43 s</text>
+</g>
+<g class="span"><title>gen_ai.chat · 7426.19 ms</title><rect x="35.06" y="138" width="728.99" height="23" rx="2" fill="#b8c5d4"/>
+<text x="42.06" y="154" fill="#19222b" font-size="13">gen_ai.chat · 7.43 s</text>
+</g>
+<g class="span"><title>rcannon.agent.events · 7676.42 ms</title><rect x="35.62" y="165" width="753.55" height="23" rx="2" fill="#efbc93"/>
+<text x="42.62" y="181" fill="#19222b" font-size="13">events · 7.68 s</text>
+</g>
+<g class="span"><title>gen_ai.chat · 7676.07 ms</title><rect x="35.64" y="192" width="753.52" height="23" rx="2" fill="#b8c5d4"/>
+<text x="42.64" y="208" fill="#19222b" font-size="13">gen_ai.chat · 7.68 s</text>
+</g>
+<g class="span"><title>rcannon.agent.networking · 2666.62 ms</title><rect x="35.87" y="219" width="261.77" height="23" rx="2" fill="#efbc93"/>
+<text x="42.87" y="235" fill="#19222b" font-size="13">networking · 2.67 s</text>
+</g>
+<g class="span"><title>gen_ai.chat · 2666.30 ms</title><rect x="35.89" y="246" width="261.74" height="23" rx="2" fill="#b8c5d4"/>
+<text x="42.89" y="262" fill="#19222b" font-size="13">gen_ai.chat · 2.67 s</text>
+</g>
+<g class="span"><title>rcannon.agent.telemetry · 2163.59 ms</title><rect x="36.03" y="273" width="212.39" height="23" rx="2" fill="#efbc93"/>
+<text x="43.03" y="289" fill="#19222b" font-size="13">telemetry · 2.16 s</text>
+</g>
+<g class="span"><title>gen_ai.chat · 2163.46 ms</title><rect x="36.03" y="300" width="212.38" height="23" rx="2" fill="#b8c5d4"/>
+<text x="43.03" y="316" fill="#19222b" font-size="13">gen_ai.chat · 2.16 s</text>
+</g>
+<g class="span"><title>rcannon.agent.report_synthesizer · 3875.01 ms</title><rect x="789.26" y="111" width="380.39" height="23" rx="2" fill="#efbc93"/>
+<text x="796.26" y="127" fill="#19222b" font-size="13">report_synthesizer · 3.88 s</text>
+</g>
+<g class="span"><title>gen_ai.chat · 3874.39 ms</title><rect x="789.30" y="138" width="380.33" height="23" rx="2" fill="#b8c5d4"/>
+<text x="796.30" y="154" fill="#19222b" font-size="13">gen_ai.chat · 3.87 s</text>
+</g>
+<g class="span"><title>rcannon.postprocess · 1.38 ms</title><rect x="1169.72" y="84" width="1.00" height="23" rx="2" fill="#b8c5d4"/>
+</g>
+</g></svg>
