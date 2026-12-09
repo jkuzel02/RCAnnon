@@ -572,7 +572,7 @@
             "type": "loki",
             "uid": "rcannon-loki"
           },
-          "expr": "{service_name=\"rcannon\"}"
+          "expr": "{service_name=\"rcannon\"} | rcannon_workflow != \"unknown\""
         }
       ],
       "gridPos": {
