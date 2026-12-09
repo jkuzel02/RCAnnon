@@ -254,7 +254,7 @@ def safe_model(model, *secrets):
 
 
 @contextmanager
-def stage(name, *, metric=None, agent=None, model=None):
+def stage(name, *, metric=None, agent=None, model=None, peer=None):
     signals = _SCOPE.get()
     if signals is None:
         yield None
@@ -271,7 +271,10 @@ def stage(name, *, metric=None, agent=None, model=None):
     agent_token = _AGENT.set(active_agent)
     try:
         with telemetry.tracer.start_as_current_span(
-            name, attributes=attrs, record_exception=False,
+            name,
+            kind=SpanKind.CLIENT if peer else SpanKind.INTERNAL,
+            attributes={**attrs, "peer.service": peer} if peer else attrs,
+            record_exception=False,
             set_status_on_exception=False,
         ) as span:
             started = time.perf_counter()

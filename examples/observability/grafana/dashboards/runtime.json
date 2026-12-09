@@ -25,199 +25,29 @@
   },
   "panels": [
     {
-      "id": 1,
-      "title": "RCA requests and errors",
-      "type": "timeseries",
+      "id": 9,
+      "title": "Service map",
+      "type": "nodeGraph",
       "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
+        "type": "tempo",
+        "uid": "rcannon-tempo"
       },
+      "description": "Trace-derived outbound calls in the selected time range.",
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
+            "type": "tempo",
+            "uid": "rcannon-tempo"
           },
-          "expr": "sum by (rcannon_entrypoint, rcannon_workflow, rcannon_outcome) (rate(rcannon_rca_requests_total[$__rate_interval]))",
-          "legendFormat": "{{rcannon_entrypoint}} · {{rcannon_workflow}} · {{rcannon_outcome}}"
+          "queryType": "serviceMap",
+          "serviceMapQuery": "{client=\"rcannon\"}"
         }
       ],
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 9,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 2,
-      "title": "End-to-end RCA latency",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "histogram_quantile(0.5, sum by (le, rcannon_workflow) (rate(rcannon_rca_duration_seconds_bucket[$__rate_interval])))",
-          "legendFormat": "p50 · {{rcannon_workflow}}",
-          "exemplar": false
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow) (rate(rcannon_rca_duration_seconds_bucket[$__rate_interval])))",
-          "legendFormat": "p95 · {{rcannon_workflow}}",
-          "exemplar": true
-        },
-        {
-          "refId": "C",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "histogram_quantile(0.99, sum by (le, rcannon_workflow) (rate(rcannon_rca_duration_seconds_bucket[$__rate_interval])))",
-          "legendFormat": "p99 · {{rcannon_workflow}}",
-          "exemplar": false
-        }
-      ],
-      "gridPos": {
-        "x": 9,
-        "y": 0,
-        "w": 9,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 7,
-      "title": "Valid structured reports",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total{valid=\"true\"}[$__rate_interval])) / sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total[$__rate_interval]))",
-          "legendFormat": "{{rcannon_workflow}}"
-        }
-      ],
-      "gridPos": {
-        "x": 18,
-        "y": 0,
-        "w": 6,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "graphMode": "none",
-        "colorMode": "none",
-        "textMode": "value_and_name"
-      }
-    },
-    {
-      "id": 3,
-      "title": "Evidence and model calls, p95",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow) (rate(rcannon_evidence_collection_duration_seconds_bucket[$__rate_interval])))",
-          "legendFormat": "Evidence · {{rcannon_workflow}}"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow, rcannon_agent) (rate(gen_ai_client_operation_duration_seconds_bucket[$__rate_interval])))",
-          "legendFormat": "{{rcannon_workflow}} · {{rcannon_agent}}"
-        }
-      ],
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 4,
-      "title": "Input and output tokens",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "sum by (rcannon_workflow, rcannon_agent, gen_ai_request_model, gen_ai_token_type) (increase(gen_ai_client_token_usage_total[$__rate_interval]))",
-          "legendFormat": "{{rcannon_workflow}} · {{rcannon_agent}} · {{gen_ai_request_model}} · {{gen_ai_token_type}}"
-        }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 8,
-        "w": 12,
+        "w": 24,
         "h": 8
       }
     },
@@ -244,9 +74,9 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 16,
-        "w": 15,
-        "h": 9
+        "y": 8,
+        "w": 14,
+        "h": 7
       },
       "description": "Select a request name or duration to open its waterfall.",
       "fieldConfig": {
@@ -341,15 +171,22 @@
         }
       ],
       "gridPos": {
-        "x": 15,
-        "y": 16,
-        "w": 9,
-        "h": 9
+        "x": 14,
+        "y": 8,
+        "w": 10,
+        "h": 7
       }
     },
     {
       "id": 8,
       "title": "Trace waterfall",
+      "links": [
+        {
+          "title": "Open flame chart",
+          "url": "http://127.0.0.1:3001/trace/${traceId}",
+          "targetBlank": true
+        }
+      ],
       "description": "Open a request from Recent traces or enter its ID above.",
       "type": "traces",
       "datasource": {
@@ -369,9 +206,190 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 15,
         "w": 24,
-        "h": 21
+        "h": 18
+      }
+    },
+    {
+      "id": 1,
+      "title": "RCA requests and errors",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum by (rcannon_entrypoint, rcannon_workflow, rcannon_outcome) (rate(rcannon_rca_requests_total[$__rate_interval]))",
+          "legendFormat": "{{rcannon_entrypoint}} · {{rcannon_workflow}} · {{rcannon_outcome}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 9,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Request latency (p95)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow) (rate(rcannon_rca_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{rcannon_workflow}}",
+          "exemplar": true
+        }
+      ],
+      "gridPos": {
+        "x": 9,
+        "y": 33,
+        "w": 9,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Valid structured reports",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total{valid=\"true\"}[$__rate_interval])) / sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total[$__rate_interval]))",
+          "legendFormat": "{{rcannon_workflow}}"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 33,
+        "w": 6,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "none",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 23
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Evidence and model latency (p95)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow) (rate(rcannon_evidence_collection_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "Evidence · {{rcannon_workflow}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow) (rate(gen_ai_client_operation_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "Model · {{rcannon_workflow}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Input and output tokens",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum by (rcannon_workflow, gen_ai_token_type) (increase(gen_ai_client_token_usage_total[$__rate_interval]))",
+          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_token_type}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 7
       }
     }
   ],

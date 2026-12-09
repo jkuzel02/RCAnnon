@@ -11,254 +11,6 @@
   },
   "panels": [
     {
-      "id": 1,
-      "title": "Exact cause match",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_diagnostic_accuracy)",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
-        }
-      ],
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "description": "Structured cause text compared with the fixture. The latest point in the selected range is shown for each workflow.",
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "graphMode": "none",
-        "colorMode": "none",
-        "textMode": "value_and_name"
-      }
-    },
-    {
-      "id": 2,
-      "title": "Verbatim evidence match",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_reasoning_quality)",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
-        }
-      ],
-      "gridPos": {
-        "x": 6,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "description": "Share of structured citations found verbatim in the snapshot.",
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "graphMode": "none",
-        "colorMode": "none",
-        "textMode": "value_and_name"
-      }
-    },
-    {
-      "id": 3,
-      "title": "Unmatched citations",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_unsupported_claims_count)",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
-        }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "description": "Mean count of structured citations without a verbatim match.",
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "graphMode": "none",
-        "colorMode": "none",
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 1
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 4,
-      "title": "Unmatched citation rate",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_unsupported_claims_rate)",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
-        }
-      ],
-      "gridPos": {
-        "x": 18,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "description": "Share of structured citations without a verbatim match.",
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "graphMode": "none",
-        "colorMode": "none",
-        "textMode": "value_and_name"
-      }
-    },
-    {
-      "id": 5,
-      "title": "Benchmark latency, p50 and p95",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "histogram_quantile(0.5, sum by (le, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
-          "legendFormat": "p50 · {{rcannon_workflow}} · {{gen_ai_request_model}}"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
-          "legendFormat": "p95 · {{rcannon_workflow}} · {{gen_ai_request_model}}"
-        }
-      ],
-      "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 6,
-      "title": "Mean reported tokens per analysis",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "sum by (rcannon_workflow, gen_ai_request_model, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_sum[1h])) / sum by (rcannon_workflow, gen_ai_request_model, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_count[1h]))",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}} · {{gen_ai_token_type}}"
-        }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 5,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
       "id": 7,
       "title": "Per-scenario comparison",
       "type": "table",
@@ -281,9 +33,9 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 0,
         "w": 24,
-        "h": 10
+        "h": 14
       },
       "transformations": [
         {
@@ -346,7 +98,7 @@
             "properties": [
               {
                 "id": "displayName",
-              "value": "Evidence"
+                "value": "Evidence"
               },
               {
                 "id": "unit",
@@ -382,7 +134,7 @@
             "properties": [
               {
                 "id": "displayName",
-              "value": "Miss rate"
+                "value": "Miss rate"
               },
               {
                 "id": "unit",
@@ -451,6 +203,73 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "id": 5,
+      "title": "Benchmark latency, p50 and p95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
+          "legendFormat": "p50 · {{rcannon_workflow}} · {{gen_ai_request_model}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
+          "legendFormat": "p95 · {{rcannon_workflow}} · {{gen_ai_request_model}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Mean reported tokens per analysis",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum by (rcannon_workflow, gen_ai_request_model, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_sum[1h])) / sum by (rcannon_workflow, gen_ai_request_model, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_count[1h]))",
+          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}} · {{gen_ai_token_type}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
       }
     }
   ],

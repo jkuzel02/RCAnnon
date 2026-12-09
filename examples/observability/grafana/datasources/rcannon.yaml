@@ -30,6 +30,8 @@ datasources:
     access: proxy
     url: http://tempo:3200
     jsonData:
+      serviceMap:
+        datasourceUid: rcannon-prometheus
       tracesToLogsV2:
         datasourceUid: rcannon-loki
         spanStartTimeShift: -1m

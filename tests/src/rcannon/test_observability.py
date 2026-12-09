@@ -13,6 +13,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
 from opentelemetry.sdk.trace.export import SpanExportResult
 
 from rcannon.config import Settings
+from rcannon.evidence import _read
 from rcannon.observability import Telemetry
 from rcannon.server import create_app
 from rcannon.service import RCAnnonService
@@ -48,9 +49,9 @@ def analyze(monkeypatch, telemetry, *, fail=False, mcp=False, ui=False,
         settings,
         analysis_service=analyzer,
         k8s_client_factory=lambda _: (None, None, None),
-        collector=lambda **_: {
+        collector=lambda **_: _read("logs", lambda **_: {
             "logs": [{"message": "private-pod-log token=[REDACTED]"}],
-        },
+        }, namespace="private-namespace"),
     )
     arguments = {
         "namespace": "private-namespace",
@@ -98,11 +99,18 @@ def test_rest_analysis_exports_linked_spans_and_safe_metrics(monkeypatch):
         "rcannon.workflow.run": "rcannon.request",
         "rcannon.agent.baseline": "rcannon.workflow.run",
         "gen_ai.chat": "rcannon.agent.baseline",
+        "k8s.api.read": "rcannon.evidence.collect",
     }
     for child, parent in parents.items():
         assert finished[child].parent == finished[parent].context
     model_attrs = finished["gen_ai.chat"].attributes
     assert model_attrs["gen_ai.usage.input_tokens"] == 13
+    for name, peer in (
+        ("gen_ai.chat", "model-provider"),
+        ("k8s.api.read", "kubernetes-api"),
+    ):
+        assert finished[name].kind.name == "CLIENT"
+        assert finished[name].attributes["peer.service"] == peer
     evidence_attrs = finished["rcannon.evidence.collect"].attributes
     assert evidence_attrs["rcannon.evidence.redacted_count"] == 1
     exported = metrics.get_metrics_data().to_json()

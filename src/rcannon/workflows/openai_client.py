@@ -231,6 +231,7 @@ class OpenAICompatibleClient:
         """Request a chat completion and record safe signals."""
         with stage(
             "gen_ai.chat", metric="model", model=self._telemetry_model,
+            peer="model-provider",
         ) as span:
             result = await self._complete(
                 system_prompt=system_prompt, user_prompt=user_prompt,

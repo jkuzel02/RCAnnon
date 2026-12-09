@@ -18,6 +18,7 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d
       - --web.enable-otlp-receiver
+      - --web.enable-remote-write-receiver
       - --enable-feature=exemplar-storage
     volumes:
       - ./prometheus.yaml:/etc/prometheus/prometheus.yml:ro
@@ -50,6 +51,24 @@ services:
       - ./grafana:/etc/grafana/provisioning:ro
       - grafana:/var/lib/grafana
     depends_on: [prometheus, loki, tempo]
+
+  trace-flame:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM python:3.14-slim-bookworm
+        COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /bin/uv
+    command: [uv, run, --no-project, --offline, python, /trace-flame.py]
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - ./trace-flame.py:/trace-flame.py:ro
+    environment:
+      UV_CACHE_DIR: /tmp/uv-cache
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on: [tempo]
 
 volumes:
   prometheus:
