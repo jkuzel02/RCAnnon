@@ -1,0 +1,100 @@
+# Default values for RCAnnon.
+# Supports deploying RCAnnon in a management cluster targeting a separate
+# workload cluster (targetCluster.mode: kubeconfig) or in the same cluster
+# (targetCluster.mode: inCluster).
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/jkuzel02/rcannon
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Target Kubernetes cluster connection mode:
+# - "kubeconfig": mount a read-only mTLS kubeconfig Secret for a separate
+#   target cluster (recommended for management/observability clusters).
+# - "inCluster": use the pod's projected ServiceAccount token and generate
+#   namespace-scoped read-only RBAC for each namespace in allowedNamespaces.
+targetCluster:
+  mode: kubeconfig
+  kubeconfig:
+    # Name of an existing Secret in the release namespace containing the
+    # read-only kubeconfig for the target cluster.
+    existingSecret: ""
+    secretKey: kubeconfig
+    mountPath: /etc/rcannon
+
+rcannon:
+  openaiBaseUrl: https://api.openai.com/v1
+  openaiModel: gpt-4o-mini
+  defaultWorkflow: balanced
+  restrictNamespaces: true
+  # Explicit list of target cluster namespaces RCAnnon is allowed to inspect.
+  allowedNamespaces: []
+  # Optional OTLP/HTTP collector endpoint (e.g. http://otel-collector:4318).
+  otelExporterOtlpEndpoint: ""
+
+secrets:
+  # Recommended: reference a pre-existing Secret containing OPENAI_API_KEY
+  # and RCANNON_API_TOKEN keys.
+  existingSecret: ""
+  # Used only when existingSecret is empty. Never use rcannon-local-test.
+  openaiApiKey: ""
+  apiToken: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Namespace-scoped read-only RBAC (rendered only when
+# targetCluster.mode == "inCluster").
+rbac:
+  create: true
+  # Optional ClusterRole for namespace discovery and read-only storage metadata.
+  createClusterStorageRole: true
+
+service:
+  type: ClusterIP
+  port: 8000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  tls: []
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

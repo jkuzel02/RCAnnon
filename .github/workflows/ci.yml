@@ -30,6 +30,10 @@ jobs:
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
       - name: Run configuration test
         run: uv run --locked pytest tests/src/rcannon/test_config.py
+      - name: Run Kubernetes auth test
+        run: uv run --locked pytest tests/src/rcannon/test_k8s_auth.py
+      - name: Run Helm chart security test
+        run: uv run --locked pytest tests/charts/test_helm_chart.py
       - name: Run shared contracts test
         run: uv run --locked pytest tests/src/rcannon/test_contracts.py
       - name: Run evidence collector test
