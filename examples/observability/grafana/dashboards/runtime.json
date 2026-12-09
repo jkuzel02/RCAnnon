@@ -2,9 +2,10 @@
   "title": "RCAnnon · Live operations",
   "uid": "rcannon-runtime",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "30s",
+  "graphTooltip": 1,
   "templating": {
     "list": [
       {
@@ -25,188 +26,267 @@
   },
   "panels": [
     {
-      "id": 9,
-      "title": "Service map",
-      "type": "nodeGraph",
+      "id": 10,
+      "title": "RCA requests",
+      "description": "Total completed RCA requests in the selected time range.",
+      "type": "stat",
       "datasource": {
-        "type": "tempo",
-        "uid": "rcannon-tempo"
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
       },
-      "description": "Trace-derived outbound calls in the selected time range.",
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "tempo",
-            "uid": "rcannon-tempo"
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
           },
-          "queryType": "serviceMap",
-          "serviceMapQuery": "{client=\"rcannon\"}"
+          "expr": "round(sum(increase(rcannon_rca_requests_total[$__range])))"
         }
       ],
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
-        "h": 8
-      }
-    },
-    {
-      "id": 6,
-      "title": "Recent traces",
-      "type": "table",
-      "datasource": {
-        "type": "tempo",
-        "uid": "rcannon-tempo"
+        "w": 5,
+        "h": 4
       },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "tempo",
-            "uid": "rcannon-tempo"
-          },
-          "query": "{ resource.service.name = \"rcannon\" && span:name = \"rcannon.request\" }",
-          "queryType": "traceql",
-          "tableType": "traces",
-          "limit": 25
-        }
-      ],
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 14,
-        "h": 7
-      },
-      "description": "Choose a recent trace by selecting its request name or duration. To open another trace, enter its ID in the Trace ID field above.",
       "fieldConfig": {
         "defaults": {
-          "links": [
-            {
-              "title": "Open span timeline",
-              "url": "/d/rcannon-runtime?${__url_time_range}&var-traceId=${__data.fields[\"traceID\"]}&viewPanel=8"
-            }
-          ]
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#5794F2"
+          }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "traceID"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 245
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "traceName"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 96
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "startTime"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 146
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "serviceName"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 75
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "duration"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 75
-              }
-            ]
-          }
-        ]
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "area",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "auto"
       }
     },
     {
-      "id": 5,
-      "title": "Correlated request logs",
-      "type": "logs",
+      "id": 11,
+      "title": "Success rate",
+      "description": "Share of RCA requests completing with outcome=ok.",
+      "type": "stat",
       "datasource": {
-        "type": "loki",
-        "uid": "rcannon-loki"
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "loki",
-            "uid": "rcannon-loki"
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
           },
-          "expr": "{service_name=\"rcannon\"}"
+          "expr": "sum(increase(rcannon_rca_requests_total{rcannon_outcome=\"ok\"}[$__range])) / clamp_min(sum(increase(rcannon_rca_requests_total[$__range])), 1e-9)"
         }
       ],
       "gridPos": {
-        "x": 14,
-        "y": 8,
-        "w": 10,
-        "h": 7
+        "x": 5,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 0,
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.85 },
+              { "color": "green", "value": 0.98 }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
       }
     },
     {
-      "id": 8,
-      "title": "Span timeline",
-      "description": "Open a request from Recent traces or enter its ID above.",
-      "type": "traces",
+      "id": 12,
+      "title": "End-to-end latency (p95)",
+      "description": "95th percentile RCA duration across all workflows.",
+      "type": "stat",
       "datasource": {
-        "type": "tempo",
-        "uid": "rcannon-tempo"
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
       },
       "targets": [
         {
           "refId": "A",
-          "queryType": "traceql",
-          "query": "${traceId}",
           "datasource": {
-            "type": "tempo",
-            "uid": "rcannon-tempo"
-          }
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(rcannon_rca_duration_seconds_bucket[$__range])))"
         }
       ],
       "gridPos": {
-        "x": 0,
-        "y": 15,
-        "w": 24,
-        "h": 18
+        "x": 10,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 2,
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 15 },
+              { "color": "red", "value": 30 }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "area",
+        "colorMode": "value",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Schema adherence",
+      "description": "Valid structured RCAReport responses for balanced and deep workflows.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum by (rcannon_workflow) (increase(rcannon_rca_schema_valid_total{valid=\"true\"}[$__range])) / clamp_min(sum by (rcannon_workflow) (increase(rcannon_rca_schema_valid_total[$__range])), 1e-9)",
+          "legendFormat": "{{rcannon_workflow}}"
+        }
+      ],
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 0,
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.9 },
+              { "color": "green", "value": 1 }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 13,
+      "title": "Tokens used",
+      "description": "Total input + output tokens reported by the model provider.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum(increase(gen_ai_client_token_usage_total[$__range]))"
+        }
+      ],
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#B877D9"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "area",
+        "colorMode": "value",
+        "textMode": "value"
       }
     },
     {
       "id": 1,
-      "title": "RCA requests and errors",
+      "title": "RCA request rate",
+      "description": "Requests per second grouped by entrypoint, workflow, and outcome.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -225,20 +305,42 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 33,
-        "w": 9,
+        "y": 4,
+        "w": 8,
         "h": 7
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 0,
+            "fillOpacity": 75,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
       "id": 2,
-      "title": "Request latency (p95)",
+      "title": "Request latency by workflow (p95)",
+      "description": "95th percentile end-to-end latency with clickable trace exemplars.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -257,22 +359,57 @@
         }
       ],
       "gridPos": {
-        "x": 9,
-        "y": 33,
-        "w": 9,
+        "x": 8,
+        "y": 4,
+        "w": 8,
         "h": 7
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 18,
+            "gradientMode": "opacity",
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": true
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "quick" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794F2" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "balanced" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73BF69" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "deep" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#B877D9" } }]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
-      "id": 7,
-      "title": "Valid structured reports",
-      "type": "stat",
+      "id": 4,
+      "title": "Token usage (input vs. output)",
+      "description": "Reported input and output tokens per workflow.",
+      "type": "timeseries",
       "datasource": {
         "type": "prometheus",
         "uid": "rcannon-prometheus"
@@ -284,43 +421,235 @@
             "type": "prometheus",
             "uid": "rcannon-prometheus"
           },
-          "expr": "sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total{valid=\"true\"}[$__rate_interval])) / sum by (rcannon_workflow) (rate(rcannon_rca_schema_valid_total[$__rate_interval]))",
-          "legendFormat": "{{rcannon_workflow}}"
+          "expr": "sum by (rcannon_workflow, gen_ai_token_type) (increase(gen_ai_client_token_usage_total[$__rate_interval]))",
+          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_token_type}}"
         }
       ],
       "gridPos": {
-        "x": 18,
-        "y": 33,
-        "w": 6,
+        "x": 16,
+        "y": 4,
+        "w": 8,
         "h": 7
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
-          "decimals": 0
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 16,
+            "gradientMode": "opacity",
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": true
+          }
         },
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
-        "graphMode": "none",
-        "colorMode": "none",
-        "textMode": "value_and_name",
-        "text": {
-          "titleSize": 13,
-          "valueSize": 23
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
       }
     },
     {
+      "id": 6,
+      "title": "Recent traces",
+      "description": "Select any row to open its Span timeline below, or paste a custom ID in Trace ID above.",
+      "type": "table",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rcannon-tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "rcannon-tempo"
+          },
+          "query": "{ resource.service.name = \"rcannon\" && span:name = \"rcannon.request\" && span.rcannon.workflow != \"unknown\" }",
+          "queryType": "traceql",
+          "tableType": "traces",
+          "limit": 25
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 14,
+        "h": 8
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {
+              "title": "Open span timeline",
+              "url": "/d/rcannon-runtime?${__url_time_range}&var-traceId=${__data.fields[\"traceID\"]}&viewPanel=8"
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "traceID" },
+            "properties": [
+              { "id": "displayName", "value": "Trace ID" },
+              { "id": "custom.width", "value": 270 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "startTime" },
+            "properties": [
+              { "id": "displayName", "value": "Start time" },
+              { "id": "custom.width", "value": 165 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "serviceName" },
+            "properties": [
+              { "id": "displayName", "value": "Service" },
+              { "id": "custom.width", "value": 85 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "traceName" },
+            "properties": [
+              { "id": "displayName", "value": "Operation" },
+              { "id": "custom.width", "value": 135 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "duration" },
+            "properties": [
+              { "id": "displayName", "value": "Duration" },
+              { "id": "custom.width", "value": 100 },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "orange", "value": 10000 },
+                    { "color": "red", "value": 25000 }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "title": "Correlated request logs",
+      "description": "Expand any entry to inspect metadata and jump to its Span timeline.",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "rcannon-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "rcannon-loki"
+          },
+          "expr": "{service_name=\"rcannon\"}"
+        }
+      ],
+      "gridPos": {
+        "x": 14,
+        "y": 11,
+        "w": 10,
+        "h": 8
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Span timeline",
+      "description": "Select a request from Recent traces or paste a Trace ID above.",
+      "type": "traces",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rcannon-tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "${traceId}",
+          "datasource": {
+            "type": "tempo",
+            "uid": "rcannon-tempo"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 16
+      }
+    },
+    {
+      "id": 9,
+      "title": "Service map",
+      "description": "Trace-derived outbound calls from RCAnnon to the Kubernetes API and model provider.",
+      "type": "nodeGraph",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rcannon-tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "rcannon-tempo"
+          },
+          "queryType": "serviceMap",
+          "serviceMapQuery": "{client=\"rcannon\"}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 11
+      }
+    },
+    {
       "id": 3,
-      "title": "Evidence and model latency (p95)",
+      "title": "Stage latency breakdown (p95)",
+      "description": "Kubernetes evidence collection vs. model provider latency by workflow.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -347,42 +676,38 @@
         }
       ],
       "gridPos": {
-        "x": 0,
-        "y": 40,
+        "x": 12,
+        "y": 35,
         "w": 12,
-        "h": 7
+        "h": 11
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 16,
+            "gradientMode": "opacity",
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": true
+          }
         },
         "overrides": []
-      }
-    },
-    {
-      "id": 4,
-      "title": "Input and output tokens",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "sum by (rcannon_workflow, gen_ai_token_type) (increase(gen_ai_client_token_usage_total[$__rate_interval]))",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_token_type}}"
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": ["mean", "max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 40,
-        "w": 12,
-        "h": 7
       }
     }
   ],

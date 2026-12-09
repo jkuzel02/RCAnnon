@@ -117,12 +117,12 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
 ```
 
 The [Architecture evaluation dashboard](http://127.0.0.1:3000/d/rcannon-evaluation)
-shows benchmark scores, latency, token usage, and per-scenario comparisons.
+shows benchmark KPIs, workflow comparisons for latency and token usage,
+a per-scenario comparison table, and trend charts over time.
 Use **Architecture evaluation** and **Live operations** in the dashboard
 toolbar to switch between the two views.
-The screenshot shows live results for Kind scenarios 01, 03, 07, and 10.
-Balanced and Deep hit a provider rate limit in scenario 10, so only Quick
-produced a completed result for that scenario.
+The screenshot shows live results across all 16 Kind scenarios (49
+completed runs across Quick, Balanced, and Deep).
 
 ![Grafana Architecture evaluation dashboard with benchmark scores, latency, token usage, and per-scenario results](figures/observability-architecture-evaluation.png)
 
