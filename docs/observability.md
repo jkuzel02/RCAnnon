@@ -47,9 +47,8 @@ and traces to Tempo. For another collector, use its OTLP/HTTP base URL in
 
 1. Run an RCA from the browser, REST API, or local MCP.
 2. Open **RCAnnon · Live operations**. Allow about 10 seconds for metric export.
-3. Open a trace from the recent traces table, a Loki trace link, or a
-   latency exemplar when present. The trace shows evidence collection,
-   workflow execution, model calls, and structured report postprocessing.
+3. Copy a trace ID from **Recent request traces** into the **Trace ID** field
+   and press Enter. Scroll to **Trace waterfall** to inspect the spans.
 
 For the [Kind crash-loop example](getting-started.md#example-1-crashloopbackoff-orders-api),
 select namespace `demo` and use the prompt there. Connectivity checks and
@@ -63,11 +62,27 @@ docker compose exec rcannon printenv OTEL_EXPORTER_OTLP_ENDPOINT
 
 The dashboard shows request outcomes, duration, report schema validation,
 and input and output token counts when the provider supplies usage.
+The screenshot shows live Quick, Balanced, and Deep requests against the
+Kind `demo/orders-api` crash loop. The logs and traces appear below the
+request and model metrics.
+
+![Grafana Live operations dashboard with RCA latency, token usage, request logs, and recent traces](figures/observability-live-operations.png)
+
 Application and Uvicorn logs sent to stdout include trace and span IDs
 when a span is active. Loki receives separate request summaries with
 allowlisted metadata. Incident text, model output, pod logs, manifests,
 kubeconfig data, request headers, and exception messages are excluded
 from exported telemetry.
+
+### Follow a trace
+
+The **Trace waterfall** panel works in the example's anonymous Grafana
+session. In this Deep run, evidence collection finishes before the four
+specialist spans overlap. The report synthesizer follows them, then
+postprocessing prepares the structured result. Select a span to inspect
+its timing and attributes.
+
+![Tempo waterfall on the Grafana dashboard showing evidence collection, four parallel Deep RCA specialists, report synthesis, and postprocessing](figures/observability-deep-trace.png)
 
 ## Compare scenarios
 
@@ -88,8 +103,14 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
     --scenario 01 --output eval-results.json
 ```
 
-The **RCAnnon · Architecture evaluation** dashboard displays exported
-benchmark results. GitHub-hosted jobs need a reachable OTLP/HTTP collector
+The [Architecture evaluation dashboard](http://127.0.0.1:3000/d/rcannon-evaluation)
+shows benchmark scores, latency, token usage, and per-scenario comparisons.
+The screenshot shows live results for Kind scenarios 01 and 03 across all
+three workflows.
+
+![Grafana Architecture evaluation dashboard with benchmark scores, latency, token usage, and per-scenario results](figures/observability-architecture-evaluation.png)
+
+GitHub-hosted jobs need a reachable OTLP/HTTP collector
 configured through the `OTEL_EXPORTER_OTLP_ENDPOINT` repository variable.
 Set the `OTEL_EXPORTER_OTLP_HEADERS` secret if it requires authentication.
 Benchmark artifacts are available without a collector.
