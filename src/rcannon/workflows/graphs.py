@@ -9,6 +9,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
 
 from rcannon.contracts import RCAReport
+from rcannon.observability import schema_valid, stage, traced
 from rcannon.workflows.mas_schemas import (
     ConfigurationReport,
     EventsReport,
@@ -76,10 +77,14 @@ def _parse_json_object(
 
 
 def _parse_rca_report(raw_text: str, *, stage: str) -> RCAReport:
-    parsed = _parse_json_object(raw_text, stage=stage)
     try:
-        return RCAReport.model_validate(parsed)
+        parsed = _parse_json_object(raw_text, stage=stage)
+        report = RCAReport.model_validate(parsed)
+    except WorkflowExecutionError:
+        schema_valid(False)
+        raise
     except ValidationError as exc:
+        schema_valid(False)
         logger.warning(
             "RCA report validation failed stage=%s error_count=%d",
             stage,
@@ -89,12 +94,15 @@ def _parse_rca_report(raw_text: str, *, stage: str) -> RCAReport:
             f"Model output failed RCA report validation ({exc.error_count()} "
             "errors)."
         ) from None
+    schema_valid(True)
+    return report
 
 
 def build_baseline_graph(client: OpenAICompatibleClient):
     """Compile the in-memory Baseline LangGraph workflow."""
     system_prompt = load_prompt("baseline.txt")
 
+    @traced("rcannon.agent.baseline", agent="baseline")
     async def run_baseline(state: BaselineState) -> dict[str, Any]:
         user_prompt = json.dumps({"context": state["context"]}, indent=2)
         completion = await client.complete(
@@ -117,6 +125,7 @@ def build_optimal_graph(client: OpenAICompatibleClient):
     """Compile the in-memory Optimal LangGraph workflow."""
     system_prompt = load_prompt("optimal.md")
 
+    @traced("rcannon.agent.optimal", agent="optimal")
     async def run_optimal(state: OptimalState) -> dict[str, Any]:
         user_prompt = json.dumps({"context": state["context"]}, indent=2)
         completion = await client.complete(
@@ -155,12 +164,15 @@ def build_mas_graph(client: OpenAICompatibleClient):
     ) -> dict[str, Any]:
         completion = None
         try:
-            completion = await client.complete(
-                system_prompt=system_prompt,
-                user_prompt=json.dumps(payload, indent=2),
-            )
-            data = _parse_json_object(completion.content)
-            validated = schema_cls.model_validate(data)
+            with stage(
+                f"rcannon.agent.{specialist_name}", agent=specialist_name,
+            ):
+                completion = await client.complete(
+                    system_prompt=system_prompt,
+                    user_prompt=json.dumps(payload, indent=2),
+                )
+                data = _parse_json_object(completion.content)
+                validated = schema_cls.model_validate(data)
             return {
                 state_key: validated.model_dump(mode="json"),
                 "usages": [completion.usage],
@@ -229,6 +241,7 @@ def build_mas_graph(client: OpenAICompatibleClient):
             state_key="telemetry_report",
         )
 
+    @traced("rcannon.agent.report_synthesizer", agent="report_synthesizer")
     async def run_synthesizer(state: MASState) -> dict[str, Any]:
         ordered_keys = (
             "config_report",

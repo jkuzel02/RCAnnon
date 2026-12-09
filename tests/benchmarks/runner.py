@@ -8,6 +8,7 @@ from contextlib import AsyncExitStack
 from dataclasses import asdict, dataclass
 import inspect
 import json
+import logging
 from pathlib import Path
 import re
 import time
@@ -23,12 +24,14 @@ from rcannon.contracts import (
     TimeWindow,
     Workflow,
 )
+from rcannon.observability import Telemetry, safe_model
 from rcannon.service import RCAnnonService
 from rcannon.workflows.service import AnalysisService
 
 _SCENARIO_RE = re.compile(r"^(0[1-9]|1[0-6])$")
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SCENARIOS_DIR = _REPO_ROOT / "examples" / "scenarios"
+logger = logging.getLogger(__name__)
 
 
 class ScenarioFixture(BaseModel):
@@ -93,6 +96,77 @@ def _select_workflows(mode: str) -> list[Workflow]:
 
 def _sanitize_error(exc: Exception) -> str:
     return f"{type(exc).__name__}: workflow execution failed."
+
+
+def _citation_scores(
+    output: str | RCAReport, snapshot: dict[str, Any],
+) -> dict[str, float | int]:
+    if not isinstance(output, RCAReport) or not output.supporting_evidence:
+        return {}
+    records = [
+        " ".join(json.dumps(record, ensure_ascii=False).casefold().split())
+        for records in snapshot.values()
+        for record in records
+    ]
+    unsupported = sum(
+        not any(" ".join(citation.casefold().split()) in record
+                for record in records)
+        for citation in output.supporting_evidence
+    )
+    rate = unsupported / len(output.supporting_evidence)
+    return {
+        "reasoning_quality": 1 - rate,
+        "unsupported_claims_count": unsupported,
+        "unsupported_claims_rate": rate,
+    }
+
+
+def _export_evaluation(artifact: dict[str, Any], model: str | None) -> None:
+    telemetry = Telemetry.from_env(service_name="rcannon-eval")
+    if telemetry is None:
+        return
+    try:
+        meter = telemetry.metrics.get_meter("rcannon.evaluation")
+        score_names = (
+            "diagnostic_accuracy", "reasoning_quality",
+            "unsupported_claims_count", "unsupported_claims_rate",
+        )
+        gauges = {
+            name: meter.create_gauge(f"rcannon.eval.{name}")
+            for name in score_names
+        }
+        duration = meter.create_histogram(
+            "rcannon.eval.response_time", unit="s",
+        )
+        tokens = meter.create_histogram("rcannon.eval.token_usage")
+        for result in artifact["results"]:
+            if result["status"] != "ok":
+                continue
+            attrs = {
+                "eval.scenario": artifact["scenario"],
+                "rcannon.workflow": result["mode"],
+                "eval.suite": "kind",
+            }
+            if model is not None:
+                attrs["gen_ai.request.model"] = model
+            for name, value in result["scores"].items():
+                gauges[name].set(value, attrs)
+            duration.record(result["latency_ms"] / 1000, attrs)
+            usage = result["token_usage"]
+            if usage is not None:
+                for kind, field in (
+                    ("input", "prompt_tokens"),
+                    ("output", "completion_tokens"),
+                ):
+                    tokens.record(
+                        usage[field], {**attrs, "gen_ai.token.type": kind},
+                    )
+        if not telemetry.metrics.force_flush(timeout_millis=2_000):
+            logger.warning("Evaluation metric export did not finish")
+    except Exception:
+        logger.warning("Evaluation metric export failed")
+    finally:
+        telemetry.close()
 
 
 def _score_result(
@@ -172,6 +246,7 @@ async def run_benchmark(
         )
 
         results: list[dict[str, Any]] = []
+        snapshot_payload = snapshot.model_dump()
         for wf in workflows:
             started = time.perf_counter()
             try:
@@ -182,6 +257,11 @@ async def run_benchmark(
                 adherence, comparison = _score_result(
                     wf, metrics.output, loaded.ground_truth
                 )
+                scores = _citation_scores(metrics.output, snapshot_payload)
+                if comparison["exact_match"] is not None:
+                    scores["diagnostic_accuracy"] = int(
+                        comparison["exact_match"],
+                    )
                 report_payload: Any = (
                     metrics.output.model_dump(mode="json")
                     if isinstance(metrics.output, RCAReport)
@@ -201,6 +281,7 @@ async def run_benchmark(
                             else None
                         ),
                         "comparison": comparison,
+                        "scores": scores,
                         "human_review": {
                             "root_cause_accuracy": None,
                             "evidence_correctness": None,
@@ -234,6 +315,11 @@ async def run_benchmark(
             json.dumps(artifact, indent=2) + "\n",
             encoding="utf-8",
         )
+    if settings is not None:
+        await asyncio.to_thread(_export_evaluation, artifact, safe_model(
+            settings.openai_model, settings.openai_api_key,
+            settings.rcannon_api_token,
+        ))
     return artifact
 
 

@@ -9,6 +9,7 @@ import httpx
 from pydantic import ValidationError
 
 from rcannon.config import Settings
+from rcannon.observability import stage
 from rcannon.contracts import IncidentContext, RCAReport, Workflow
 from rcannon.workflows.graphs import (
     build_baseline_graph,
@@ -124,7 +125,8 @@ class AnalysisService:
         logger.info("RCA workflow started workflow=%s", selected.value)
         started = time.perf_counter()
         try:
-            output = await graph.ainvoke({"context": context_payload})
+            with stage("rcannon.workflow.run"):
+                output = await graph.ainvoke({"context": context_payload})
         except WorkflowError as exc:
             latency_ms = max(
                 0.0, round((time.perf_counter() - started) * 1000.0, 3)

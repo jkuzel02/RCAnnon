@@ -1,6 +1,7 @@
 """FastAPI ASGI application and optional local-only FastMCP server."""
 
 from contextlib import AsyncExitStack, asynccontextmanager
+import asyncio
 import hmac
 import ipaddress
 import json
@@ -28,6 +29,9 @@ from rcannon.contracts import (
     Workflow,
 )
 from rcannon.logging_config import RCANNON_LOG_FORMAT, UTCFormatter
+from rcannon.observability import (
+    Telemetry, TelemetryMiddleware, set_workflow, traced,
+)
 from rcannon.service import (
     ConfigurationError,
     InvalidInputError,
@@ -463,6 +467,7 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
     mcp = FastMCP("rcannon", mask_error_details=True)
 
     @mcp.tool()
+    @traced("rcannon.mcp.analyze_incident")
     async def analyze_incident(
         namespace: str,
         incident: str,
@@ -531,6 +536,7 @@ def _build_mcp(service: RCAnnonService) -> FastMCP:
         }
 
     @mcp.tool()
+    @traced("rcannon.mcp.collect_evidence")
     async def collect_evidence(namespace: str) -> dict[str, Any]:
         """Collect redacted evidence for the target namespace."""
         started = time.perf_counter()
@@ -638,8 +644,11 @@ def create_app(
             "RCAnnon service initialization failed."
         ) from None
 
+    telemetry = None
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        nonlocal telemetry
         stack = AsyncExitStack()
         try:
             if mcp_app is not None:
@@ -674,6 +683,7 @@ def create_app(
             bool(resolved_settings.openai_api_key),
         )
         try:
+            telemetry = Telemetry.from_env()
             yield
         finally:
             shutdown_failed = False
@@ -696,6 +706,9 @@ def create_app(
                     "error_type=%s",
                     type(exc).__name__,
                 )
+            if telemetry is not None:
+                await asyncio.to_thread(telemetry.close)
+                telemetry = None
             if shutdown_failed:
                 raise RuntimeError(
                     "RCAnnon service shutdown failed."
@@ -710,6 +723,7 @@ def create_app(
         lifespan=lifespan,
     )
     app.add_middleware(_UnexpectedErrorMiddleware)
+    app.add_middleware(TelemetryMiddleware, get_telemetry=lambda: telemetry)
 
     def require_bearer_auth(
         authorization: Annotated[str | None, Header()] = None,
@@ -1060,6 +1074,7 @@ def create_app(
             if parsed.workflow is not None
             else shared_service.get_default_workflow().value
         )
+        set_workflow(requested_workflow)
 
         if not parsed.namespace.strip():
             if resolved_settings.allowed_namespaces:
@@ -1242,6 +1257,7 @@ def create_app(
             if body.workflow is not None
             else shared_service.get_default_workflow().value
         )
+        set_workflow(requested_workflow)
         logger.info("REST analyze started workflow=%s", requested_workflow)
         started = time.perf_counter()
         outcome = await shared_service.analyze_detailed(
