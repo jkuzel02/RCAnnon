@@ -49,8 +49,8 @@ and traces to Tempo. For another collector, use its OTLP/HTTP base URL in
 1. Run an RCA from the browser, REST API, or local MCP.
 2. Open **RCAnnon · Live operations**. Allow about 10 seconds for metric export.
 3. Select a request name or duration in **Recent traces** to open its
-   waterfall. You can also paste a trace ID into **Trace ID** and scroll
-   to **Trace waterfall**.
+   span timeline. You can also paste a trace ID into **Trace ID** and scroll
+   to **Span timeline**.
 
 For the [Kind crash-loop example](getting-started.md#example-1-crashloopbackoff-orders-api),
 select namespace `demo` and use the prompt there. Connectivity checks and
@@ -68,7 +68,7 @@ The screenshot shows live Quick, Balanced, and Deep requests against the
 Kind `demo/orders-api` crash loop, with a Deep trace open below the request
 table and logs.
 
-![Grafana Live operations dashboard with request logs, a selected Deep trace waterfall, latency, and token usage](figures/observability-live-operations.png)
+![Grafana Live operations dashboard with request logs, a selected Deep span timeline, latency, and token usage](figures/observability-live-operations.png)
 
 Application and Uvicorn logs sent to stdout include trace and span IDs
 when a span is active. Loki receives separate request summaries with
@@ -78,20 +78,20 @@ from exported telemetry.
 
 ### Follow a trace
 
-The **Trace waterfall** panel works in the example's anonymous Grafana
+The **Span timeline** panel works in the example's anonymous Grafana
 session. In this Deep run, evidence collection finishes before the four
 specialist spans overlap. The report synthesizer follows them, then
 postprocessing prepares the structured result. Select a span to inspect
 its timing and attributes.
 
-The captured request took **11.6 s**. Evidence took **46 ms**. Events was
-the slowest parallel specialist at **7.68 s**, followed by **3.88 s** for
-synthesis. The waterfall shows where the time went without adding up the
-overlapping specialist durations.
+The request in the flame chart below took **11.6 s**. Evidence took
+**46 ms**. Events was the slowest parallel specialist at **7.68 s**,
+followed by **3.88 s** for synthesis. The chart shows where the time went
+without adding up the overlapping specialist durations.
 
-Use **Open flame chart** on the waterfall panel to open the selected Tempo
-trace in the local viewer on port 3001. Bars preserve their actual start and
-end times. Parallel spans stay on separate rows.
+Use **Open flame chart** on the **Span timeline** panel to open the selected
+Tempo trace in the local viewer on port 3001. Bars preserve their actual
+start and end times. Parallel spans stay on separate rows.
 
 ![Flame chart of a live Deep RCA trace showing overlapping specialists and subsequent synthesis](figures/observability-deep-flame.svg)
 

@@ -78,12 +78,12 @@
         "w": 14,
         "h": 7
       },
-      "description": "Select a request name or duration to open its waterfall.",
+      "description": "Select a request name or duration to open its span timeline.",
       "fieldConfig": {
         "defaults": {
           "links": [
             {
-              "title": "Open waterfall",
+              "title": "Open span timeline",
               "url": "/d/rcannon-runtime?${__url_time_range}&var-traceId=${__data.fields[\"traceID\"]}&viewPanel=8"
             }
           ]
@@ -179,7 +179,7 @@
     },
     {
       "id": 8,
-      "title": "Trace waterfall",
+      "title": "Span timeline",
       "links": [
         {
           "title": "Open flame chart",
