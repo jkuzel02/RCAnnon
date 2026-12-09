@@ -25,6 +25,8 @@ server at `/mcp` (Streamable HTTP).
 | `RCANNON_KUBECONFIG_FILE` | No | Credential-free placeholder | Absolute path to a dedicated `chmod 0600` read-only kubeconfig. |
 | `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible base URL. |
 | `OPENAI_MODEL` | No | `gpt-4o-mini` | Model name passed to the provider. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | Unset | OTLP/HTTP collector base URL. Set it to enable [telemetry export](observability.md). |
+| `OTEL_EXPORTER_OTLP_HEADERS` | No | Unset | Optional OTLP request headers for collector authentication. |
 | `RCANNON_DEFAULT_WORKFLOW` | No | `balanced` | Default workflow (`quick`, `balanced`, or `deep`). |
 | `RCANNON_UID` | No | `1000` | Container numeric user ID for reading host-owned `0600` kubeconfigs. |
 | `RCANNON_GID` | No | `1000` | Container numeric group ID matching `RCANNON_UID`. |

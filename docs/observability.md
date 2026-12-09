@@ -6,17 +6,25 @@ RCAnnon runs without telemetry exporters.
 
 ## Start the local stack
 
-From the repository root, start the example and recreate RCAnnon with the
-collector URL. Keep any Compose overlays you already use, for example
-`-f examples/local-mcp/compose.yaml` for MCP.
+Start the observability stack from the repository root.
 
 ```sh
 docker compose -f examples/observability/compose.yaml up -d
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 docker compose up -d
 ```
 
+Add this line to RCAnnon's local `.env` to enable export across Compose
+recreates.
+
+```dotenv
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+```
+
+Apply the environment change with `docker compose up -d`. Include the same
+Compose files you normally use. For local MCP, run
+`docker compose -f compose.yaml -f examples/local-mcp/compose.yaml up -d`.
+
 The example is for local Docker on Linux, following RCAnnon’s host-network
-Compose setup. It requires an RCAnnon image that includes telemetry. To try
+Compose setup. Telemetry is available in RCAnnon `0.16.0` and later. To try
 the checked-out source before a new image is published, start the app
 directly with the environment from [Getting started](getting-started.md).
 
@@ -26,8 +34,8 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
     --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
-Use one app instance on port 8000. Open
-[Grafana](http://127.0.0.1:3000/dashboards) and select the **RCAnnon** folder.
+Use one app instance on port 8000. Open the
+[live operations dashboard](http://127.0.0.1:3000/d/rcannon-runtime).
 Grafana and the OTLP ports bind to loopback. The collector accepts HTTP on
 4318 and gRPC on 4317 and forwards metrics to Prometheus, logs to Loki,
 and traces to Tempo. For another collector, set `OTEL_EXPORTER_OTLP_ENDPOINT`
@@ -41,6 +49,16 @@ required headers. Keep authentication headers out of version control.
 3. Open a trace from the recent traces table, a Loki trace link, or a
    latency exemplar when present. The trace shows evidence collection,
    workflow execution, model calls, and structured report postprocessing.
+
+For the [Kind crash-loop example](getting-started.md#example-1-crashloopbackoff-orders-api),
+select namespace `demo` and use the prompt there. Connectivity checks and
+off-topic prompts skip evidence collection and model calls, so their traces
+contain only the stages that ran. If the dashboard stays empty after a real
+analysis, confirm that the RCAnnon container has the collector endpoint.
+
+```sh
+docker compose exec rcannon printenv OTEL_EXPORTER_OTLP_ENDPOINT
+```
 
 The dashboard shows request outcomes, duration, report schema validation,
 and input and output token counts when the provider supplies usage.

@@ -103,6 +103,9 @@ namespaces in the Web UI dropdown; set `RCANNON_RESTRICT_NAMESPACES=true` and
    one of the example prompts above, pick a workflow (**Quick**, **Balanced**,
    or **Deep**), and click **Run Analysis**.
 
+To send traces, metrics, and logs to a local Grafana stack, follow the
+[observability guide](observability.md).
+
 ### Option 2: Kubernetes
 
 > [!NOTE]
