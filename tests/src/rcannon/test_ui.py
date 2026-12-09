@@ -1657,7 +1657,7 @@ def test_docs_cover_model_id_verification_and_compose_recreate() -> None:
     assert "\ndocker compose up -d\n" not in troubleshooting
 
 
-def test_usage_docs_structure_figures_and_coding_agents() -> None:
+def test_usage_docs_structure_figures_and_mcp() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     docs_dir = repo_root / "docs"
 
@@ -1692,20 +1692,12 @@ def test_usage_docs_structure_figures_and_coding_agents() -> None:
     ):
         assert endpoint in api_section
 
-    # Local MCP section links coding agents in order with OpenCode last.
+    # Local MCP setup describes the public transport and a smoke test.
     mcp_section = user_guide_doc[mcp_pos:]
-    agent_files = (
-        "coding-agents/codex.md",
-        "coding-agents/claude-code.md",
-        "coding-agents/antigravity.md",
-        "coding-agents/mistral-vibe.md",
-        "coding-agents/opencode.md",
-    )
-    positions = [mcp_section.index(path) for path in agent_files]
-    assert positions == sorted(positions)
-    for rel_path in agent_files:
-        agent_doc = (docs_dir / rel_path).read_text(encoding="utf-8")
-        assert "http://127.0.0.1:8000/mcp" in agent_doc
+    assert "http://127.0.0.1:8000/mcp" in mcp_section
+    assert "Streamable HTTP" in mcp_section
+    assert "### Connect an MCP client" in mcp_section
+    assert "`list_workflows`" in mcp_section
 
     # Cross-doc links point to user-guide.md (not api.md or usage.md).
     for rel_doc in (
