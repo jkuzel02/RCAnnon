@@ -12,11 +12,12 @@ Start the observability stack from the repository root.
 docker compose -f examples/observability/compose.yaml up -d
 ```
 
-Add this line to RCAnnon's local `.env` to enable export across Compose
-recreates.
+In the root `compose.yaml`, set `OTEL_EXPORTER_OTLP_ENDPOINT` directly
+under `services.rcannon.environment`. Replace the existing value with the
+local collector URL.
 
-```dotenv
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+```yaml
+OTEL_EXPORTER_OTLP_ENDPOINT: http://127.0.0.1:4318
 ```
 
 Apply the environment change with `docker compose up -d`. Include the same
@@ -38,9 +39,9 @@ Use one app instance on port 8000. Open the
 [live operations dashboard](http://127.0.0.1:3000/d/rcannon-runtime).
 Grafana and the OTLP ports bind to loopback. The collector accepts HTTP on
 4318 and gRPC on 4317 and forwards metrics to Prometheus, logs to Loki,
-and traces to Tempo. For another collector, set `OTEL_EXPORTER_OTLP_ENDPOINT`
-to its OTLP/HTTP base URL and use `OTEL_EXPORTER_OTLP_HEADERS` for any
-required headers. Keep authentication headers out of version control.
+and traces to Tempo. For another collector, use its OTLP/HTTP base URL in
+`compose.yaml`. Supply any required authentication headers through
+`OTEL_EXPORTER_OTLP_HEADERS` and keep those headers out of version control.
 
 ## Inspect a run
 
@@ -102,5 +103,6 @@ free-text Baseline reports require human review for semantic accuracy.
 
 Stop the stack with `docker compose -f examples/observability/compose.yaml down`.
 Add `--volumes` to delete stored metrics, logs, traces, and Grafana state.
-To disable export, clear `OTEL_EXPORTER_OTLP_ENDPOINT` and recreate RCAnnon
-with the same Compose files you used to start it.
+To disable export, set `OTEL_EXPORTER_OTLP_ENDPOINT: ""` in the root
+`compose.yaml` and recreate RCAnnon with the same Compose files you used to
+start it.
