@@ -232,12 +232,10 @@ RCAnnon includes an opt-in local FastMCP server over Streamable HTTP at `http://
 | `collect_evidence` | `namespace` | Collects redacted, read-only Kubernetes evidence for the target namespace. |
 | `analyze_incident` | `namespace`, `incident`, optional `workflow` | Runs `quick`, `balanced`, or `deep` RCA and returns `{"workflow": "...", "report": ...}`. |
 
-### Coding agent setup guides
+### Connect an MCP client
 
-Follow the setup guide for your coding agent to connect it to `http://127.0.0.1:8000/mcp`:
-
-1. [Codex](coding-agents/codex.md)
-2. [Claude Code](coding-agents/claude-code.md)
-3. [Antigravity](coding-agents/antigravity.md)
-4. [Mistral Vibe](coding-agents/mistral-vibe.md)
-5. [OpenCode](coding-agents/opencode.md)
+1. In a client that supports Streamable HTTP, register a server named
+   `rcannon` with the URL `http://127.0.0.1:8000/mcp`.
+2. Reload the client configuration if required.
+3. Call `list_workflows` on the `rcannon` server. A successful response lists
+   the available workflows and the current default.
