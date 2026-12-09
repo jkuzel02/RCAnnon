@@ -4,6 +4,15 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.16.0](https://github.com/jkuzel02/RCAnnon/compare/0.15.5...0.16.0) (2026-12-09)
+
+
+### Features
+
+* add Compose dashboards and scenario evaluation export ([13f0bd4](https://github.com/jkuzel02/RCAnnon/commit/13f0bd493ca2ab2383470dd50a202b496e842f65)), closes [#118](https://github.com/jkuzel02/RCAnnon/issues/118)
+* add OpenTelemetry observability and Grafana dashboards ([4d5a001](https://github.com/jkuzel02/RCAnnon/commit/4d5a0013e2e5e72f75269b9ae8801034ba6885e8))
+* export privacy-safe RCA telemetry ([7a1c70f](https://github.com/jkuzel02/RCAnnon/commit/7a1c70f1e27d0ada16f96ca4be06a2591e3024f6)), closes [#118](https://github.com/jkuzel02/RCAnnon/issues/118)
+
 ## [0.15.5](https://github.com/jkuzel02/RCAnnon/compare/0.15.4...0.15.5) (2026-12-07)
 
 
