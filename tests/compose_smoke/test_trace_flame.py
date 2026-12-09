@@ -5,11 +5,29 @@ import runpy
 from xml.etree import ElementTree
 
 
-def test_overlapping_spans_keep_their_wall_time_positions():
-    renderer = runpy.run_path(str(
+def _renderer():
+    return runpy.run_path(str(
         Path(__file__).resolve().parents[2]
         / "examples/observability/trace-flame.py"
     ))
+
+
+def test_trace_picker_provides_recent_links_and_manual_entry():
+    trace_id = "a" * 32
+    html = _renderer()["render_picker"]([
+        {"traceID": trace_id, "startTimeUnixNano": "1000000000",
+         "durationMs": 2150},
+        {"traceID": '"><script>alert(1)</script>'},
+    ])
+    assert f'href="/trace/{trace_id}"' in html
+    assert 'name="traceId"' in html
+    assert "2.15 s" in html
+    assert "<script>" not in html
+    assert "No recent RCA traces" in _renderer()["render_picker"]([])
+
+
+def test_overlapping_spans_keep_their_wall_time_positions():
+    renderer = _renderer()
     trace = {"batches": [{"scopeSpans": [{"spans": [
         {"spanId": "root", "name": "request", "startTimeUnixNano": "0",
          "endTimeUnixNano": "1000"},

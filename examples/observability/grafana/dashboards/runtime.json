@@ -78,7 +78,7 @@
         "w": 14,
         "h": 7
       },
-      "description": "Select a request name or duration to open its span timeline.",
+      "description": "Choose a recent trace by selecting its request name or duration. To open another trace, enter its ID in the Trace ID field above.",
       "fieldConfig": {
         "defaults": {
           "links": [
@@ -398,6 +398,14 @@
       "title": "Architecture evaluation",
       "type": "link",
       "url": "/d/rcannon-evaluation",
+      "includeVars": false,
+      "keepTime": false
+    },
+    {
+      "title": "Find a trace",
+      "type": "link",
+      "url": "http://127.0.0.1:3001/",
+      "targetBlank": true,
       "includeVars": false,
       "keepTime": false
     }
