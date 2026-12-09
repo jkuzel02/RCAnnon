@@ -2,18 +2,20 @@
   "title": "RCAnnon · Architecture evaluation",
   "uid": "rcannon-evaluation",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "30s",
+  "graphTooltip": 1,
   "time": {
-    "from": "now-7d",
+    "from": "now-6h",
     "to": "now"
   },
   "panels": [
     {
-      "id": 1,
-      "title": "Exact cause matches",
-      "type": "timeseries",
+      "id": 10,
+      "title": "Scenarios evaluated",
+      "description": "Distinct Kind scenarios with recorded benchmark results.",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "rcannon-prometheus"
@@ -25,27 +27,41 @@
             "type": "prometheus",
             "uid": "rcannon-prometheus"
           },
-          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_diagnostic_accuracy)",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
+          "expr": "count(count by (eval_scenario) (last_over_time(rcannon_eval_response_time_seconds_count{gen_ai_request_model!=\"smoke-test\"}[$__range])))"
         }
       ],
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 12,
-        "h": 9
+        "w": 6,
+        "h": 4
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#5794F2"
+          }
         },
         "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
       }
     },
     {
-      "id": 2,
-      "title": "Verbatim evidence grounding",
-      "type": "timeseries",
+      "id": 11,
+      "title": "Completed benchmark runs",
+      "description": "Total scenario × workflow benchmark executions recorded.",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "rcannon-prometheus"
@@ -57,27 +73,96 @@
             "type": "prometheus",
             "uid": "rcannon-prometheus"
           },
-          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_reasoning_quality)",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
+          "expr": "sum(last_over_time(rcannon_eval_response_time_seconds_count{gen_ai_request_model!=\"smoke-test\"}[$__range]))"
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#73BF69"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 12,
+      "title": "Mean exact cause match",
+      "description": "Average verbatim cause match across structured workflows (balanced and deep).",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "avg(last_over_time(rcannon_eval_diagnostic_accuracy{gen_ai_request_model!=\"smoke-test\"}[$__range]))"
         }
       ],
       "gridPos": {
         "x": 12,
         "y": 0,
-        "w": 12,
-        "h": 9
+        "w": 6,
+        "h": 4
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 0,
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "orange", "value": null },
+              { "color": "yellow", "value": 0.5 },
+              { "color": "green", "value": 0.8 }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
       }
     },
     {
-      "id": 3,
-      "title": "Citations without a verbatim match",
-      "type": "timeseries",
+      "id": 13,
+      "title": "Mean evidence grounding",
+      "description": "Average verbatim evidence-citation match across structured workflows.",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "rcannon-prometheus"
@@ -89,53 +174,116 @@
             "type": "prometheus",
             "uid": "rcannon-prometheus"
           },
-          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_unsupported_claims_count)",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
+          "expr": "avg(last_over_time(rcannon_eval_reasoning_quality{gen_ai_request_model!=\"smoke-test\"}[$__range]))"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 0,
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "orange", "value": null },
+              { "color": "yellow", "value": 0.5 },
+              { "color": "green", "value": 0.8 }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 20,
+      "title": "Mean latency by workflow",
+      "description": "Average end-to-end diagnosis time per architecture across evaluated scenarios.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum by (rcannon_workflow) (last_over_time(rcannon_eval_response_time_seconds_sum{gen_ai_request_model!=\"smoke-test\"}[$__range])) / clamp_min(sum by (rcannon_workflow) (last_over_time(rcannon_eval_response_time_seconds_count{gen_ai_request_model!=\"smoke-test\"}[$__range])), 1)",
+          "legendFormat": "{{rcannon_workflow}}",
+          "instant": true
         }
       ],
       "gridPos": {
         "x": 0,
-        "y": 9,
-        "w": 12,
-        "h": 9
-      }
-    },
-    {
-      "id": 4,
-      "title": "Unmatched citation rate",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "rcannon-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "avg by (rcannon_workflow, gen_ai_request_model) (rcannon_eval_unsupported_claims_rate)",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}}"
-        }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 9,
-        "w": 12,
-        "h": 9
+        "y": 4,
+        "w": 8,
+        "h": 7
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "s",
+          "decimals": 2,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 12 },
+              { "color": "red", "value": 25 }
+            ]
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "quick" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794F2" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "balanced" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73BF69" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "deep" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#B877D9" } }]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        }
       }
     },
     {
-      "id": 5,
-      "title": "Benchmark latency, p50 and p95",
-      "type": "timeseries",
+      "id": 21,
+      "title": "Mean input tokens by workflow",
+      "description": "Average prompt tokens consumed per RCA by architecture.",
+      "type": "bargauge",
       "datasource": {
         "type": "prometheus",
         "uid": "rcannon-prometheus"
@@ -147,36 +295,53 @@
             "type": "prometheus",
             "uid": "rcannon-prometheus"
           },
-          "expr": "histogram_quantile(0.5, sum by (le, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
-          "legendFormat": "p50 · {{rcannon_workflow}} · {{gen_ai_request_model}}"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "rcannon-prometheus"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
-          "legendFormat": "p95 · {{rcannon_workflow}} · {{gen_ai_request_model}}"
+          "expr": "sum by (rcannon_workflow) (last_over_time(rcannon_eval_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model!=\"smoke-test\"}[$__range])) / clamp_min(sum by (rcannon_workflow) (last_over_time(rcannon_eval_token_usage_count{gen_ai_token_type=\"input\",gen_ai_request_model!=\"smoke-test\"}[$__range])), 1)",
+          "legendFormat": "{{rcannon_workflow}}",
+          "instant": true
         }
       ],
       "gridPos": {
-        "x": 0,
-        "y": 18,
-        "w": 12,
-        "h": 9
+        "x": 8,
+        "y": 4,
+        "w": 8,
+        "h": 7
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "short",
+          "decimals": 1,
+          "min": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "quick" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794F2" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "balanced" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73BF69" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "deep" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#B877D9" } }]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        }
       }
     },
     {
-      "id": 6,
-      "title": "Mean reported tokens per analysis",
-      "type": "timeseries",
+      "id": 22,
+      "title": "Mean output tokens by workflow",
+      "description": "Average completion tokens generated per RCA by architecture.",
+      "type": "bargauge",
       "datasource": {
         "type": "prometheus",
         "uid": "rcannon-prometheus"
@@ -188,20 +353,52 @@
             "type": "prometheus",
             "uid": "rcannon-prometheus"
           },
-          "expr": "sum by (rcannon_workflow, gen_ai_request_model, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_sum[1h])) / sum by (rcannon_workflow, gen_ai_request_model, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_count[1h]))",
-          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_request_model}} · {{gen_ai_token_type}}"
+          "expr": "sum by (rcannon_workflow) (last_over_time(rcannon_eval_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model!=\"smoke-test\"}[$__range])) / clamp_min(sum by (rcannon_workflow) (last_over_time(rcannon_eval_token_usage_count{gen_ai_token_type=\"output\",gen_ai_request_model!=\"smoke-test\"}[$__range])), 1)",
+          "legendFormat": "{{rcannon_workflow}}",
+          "instant": true
         }
       ],
       "gridPos": {
-        "x": 12,
-        "y": 18,
-        "w": 12,
-        "h": 9
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "quick" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794F2" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "balanced" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73BF69" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "deep" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#B877D9" } }]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        }
       }
     },
     {
       "id": 7,
       "title": "Per-scenario comparison",
+      "description": "Latest recorded benchmark run per scenario, workflow, and model. Quick returns free text and has no structured score.",
       "type": "table",
       "datasource": {
         "type": "prometheus",
@@ -214,7 +411,7 @@
             "type": "prometheus",
             "uid": "rcannon-prometheus"
           },
-          "expr": "label_join(label_replace(last_over_time(rcannon_eval_diagnostic_accuracy[$__range]), \"score\", \"diagnostic_accuracy\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_reasoning_quality[$__range]), \"score\", \"reasoning_quality\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_unsupported_claims_count[$__range]), \"score\", \"unsupported_claims_count\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_unsupported_claims_rate[$__range]), \"score\", \"unsupported_claims_rate\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_response_time_seconds_sum[$__range]), \"score\", \"latency_seconds\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_token_usage_sum{gen_ai_token_type=\"input\"}[$__range]), \"score\", \"input_tokens\", \"rcannon_workflow\", \".*\") or label_replace(last_over_time(rcannon_eval_token_usage_sum{gen_ai_token_type=\"output\"}[$__range]), \"score\", \"output_tokens\", \"rcannon_workflow\", \".*\"), \"comparison\", \" / \", \"eval_scenario\", \"rcannon_workflow\", \"gen_ai_request_model\", \"instance\")",
+          "expr": "label_join(label_replace(avg by (eval_scenario, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_diagnostic_accuracy{gen_ai_request_model!=\"smoke-test\"}[$__range])), \"score\", \"diagnostic_accuracy\", \"rcannon_workflow\", \".*\") or label_replace(avg by (eval_scenario, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_reasoning_quality{gen_ai_request_model!=\"smoke-test\"}[$__range])), \"score\", \"reasoning_quality\", \"rcannon_workflow\", \".*\") or label_replace(avg by (eval_scenario, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_unsupported_claims_count{gen_ai_request_model!=\"smoke-test\"}[$__range])), \"score\", \"unsupported_claims_count\", \"rcannon_workflow\", \".*\") or label_replace(avg by (eval_scenario, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_unsupported_claims_rate{gen_ai_request_model!=\"smoke-test\"}[$__range])), \"score\", \"unsupported_claims_rate\", \"rcannon_workflow\", \".*\") or label_replace(avg by (eval_scenario, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_response_time_seconds_sum{gen_ai_request_model!=\"smoke-test\"}[$__range])), \"score\", \"latency_seconds\", \"rcannon_workflow\", \".*\") or label_replace(avg by (eval_scenario, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model!=\"smoke-test\"}[$__range])), \"score\", \"input_tokens\", \"rcannon_workflow\", \".*\") or label_replace(avg by (eval_scenario, rcannon_workflow, gen_ai_request_model) (last_over_time(rcannon_eval_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model!=\"smoke-test\"}[$__range])), \"score\", \"output_tokens\", \"rcannon_workflow\", \".*\"), \"comparison\", \" · \", \"eval_scenario\", \"rcannon_workflow\", \"gen_ai_request_model\")",
           "instant": true,
           "range": false,
           "format": "table"
@@ -222,9 +419,19 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 11,
         "w": 24,
         "h": 13
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Scenario · Workflow · Model",
+            "desc": false
+          }
+        ]
       },
       "transformations": [
         {
@@ -236,7 +443,241 @@
             "emptyValue": "null"
           }
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "comparison\\score" },
+            "properties": [
+              { "id": "displayName", "value": "Scenario · Workflow · Model" },
+              { "id": "custom.width", "value": 280 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "diagnostic_accuracy" },
+            "properties": [
+              { "id": "displayName", "value": "Cause match" },
+              { "id": "unit", "value": "percentunit" },
+              { "id": "custom.width", "value": 115 },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "orange", "value": null },
+                    { "color": "yellow", "value": 0.5 },
+                    { "color": "green", "value": 0.8 }
+                  ]
+                }
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "reasoning_quality" },
+            "properties": [
+              { "id": "displayName", "value": "Evidence" },
+              { "id": "unit", "value": "percentunit" },
+              { "id": "custom.width", "value": 105 },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "orange", "value": null },
+                    { "color": "yellow", "value": 0.5 },
+                    { "color": "green", "value": 0.8 }
+                  ]
+                }
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "unsupported_claims_count" },
+            "properties": [
+              { "id": "displayName", "value": "Unmatched" },
+              { "id": "custom.width", "value": 105 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "unsupported_claims_rate" },
+            "properties": [
+              { "id": "displayName", "value": "Miss rate" },
+              { "id": "unit", "value": "percentunit" },
+              { "id": "custom.width", "value": 105 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "latency_seconds" },
+            "properties": [
+              { "id": "displayName", "value": "Latency" },
+              { "id": "unit", "value": "s" },
+              { "id": "decimals", "value": 2 },
+              { "id": "min", "value": 0 },
+              { "id": "max", "value": 30 },
+              { "id": "custom.width", "value": 135 },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "orange", "value": 12 },
+                    { "color": "red", "value": 25 }
+                  ]
+                }
+              },
+              { "id": "custom.cellOptions", "value": { "type": "gauge", "mode": "gradient", "valueDisplayMode": "text" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "input_tokens" },
+            "properties": [
+              { "id": "displayName", "value": "Input tokens" },
+              { "id": "unit", "value": "short" },
+              { "id": "decimals", "value": 1 },
+              { "id": "custom.width", "value": 120 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "output_tokens" },
+            "properties": [
+              { "id": "displayName", "value": "Output tokens" },
+              { "id": "unit", "value": "short" },
+              { "id": "decimals", "value": 1 },
+              { "id": "custom.width", "value": 120 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "title": "Benchmark latency trend (p50 & p95)",
+      "description": "Latency distribution over time across benchmark runs.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, rcannon_workflow) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
+          "legendFormat": "p50 · {{rcannon_workflow}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, rcannon_workflow) (last_over_time(rcannon_eval_response_time_seconds_bucket[1h])))",
+          "legendFormat": "p95 · {{rcannon_workflow}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "gradientMode": "opacity",
+            "showPoints": "auto",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Token usage trend per analysis",
+      "description": "Mean input and output tokens per benchmark execution over time.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rcannon-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "rcannon-prometheus"
+          },
+          "expr": "sum by (rcannon_workflow, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_sum[1h])) / clamp_min(sum by (rcannon_workflow, gen_ai_token_type) (last_over_time(rcannon_eval_token_usage_count[1h])), 1)",
+          "legendFormat": "{{rcannon_workflow}} · {{gen_ai_token_type}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "gradientMode": "opacity",
+            "showPoints": "auto",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "Live operations",
+      "type": "link",
+      "url": "/d/rcannon-runtime",
+      "includeVars": false,
+      "keepTime": false
     }
   ]
 }

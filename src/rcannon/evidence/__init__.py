@@ -7,6 +7,7 @@ import re
 from typing import Any
 
 from rcannon.contracts import is_kubernetes_namespace
+from rcannon.observability import stage
 
 
 EVIDENCE_CRITERIA = ("manifests", "events", "logs", "metrics", "checks")
@@ -50,9 +51,11 @@ def _read(
     **kwargs: Any,
 ) -> Any:
     try:
-        return operation(
-            namespace=namespace, _request_timeout=_REQUEST_TIMEOUT, **kwargs
-        )
+        with stage("k8s.api.read", peer="kubernetes-api"):
+            return operation(
+                namespace=namespace, _request_timeout=_REQUEST_TIMEOUT,
+                **kwargs,
+            )
     except Exception as error:
         status = getattr(error, "status", None)
         if type(status) is int:

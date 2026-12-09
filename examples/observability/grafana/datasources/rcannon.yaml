@@ -10,7 +10,8 @@ datasources:
     jsonData:
       exemplarTraceIdDestinations:
         - name: trace_id
-          datasourceUid: rcannon-tempo
+          url: '/d/rcannon-runtime?var-traceId=$${__value.raw}&viewPanel=8'
+          urlDisplayLabel: Open span timeline
   - name: Loki
     uid: rcannon-loki
     type: loki
@@ -21,14 +22,16 @@ datasources:
         - name: Trace
           matcherType: label
           matcherRegex: trace_id
-          datasourceUid: rcannon-tempo
-          url: '$${__value.raw}'
+          url: '/d/rcannon-runtime?var-traceId=$${__value.raw}&viewPanel=8'
+          urlDisplayLabel: Open span timeline
   - name: Tempo
     uid: rcannon-tempo
     type: tempo
     access: proxy
     url: http://tempo:3200
     jsonData:
+      serviceMap:
+        datasourceUid: rcannon-prometheus
       tracesToLogsV2:
         datasourceUid: rcannon-loki
         spanStartTimeShift: -1m

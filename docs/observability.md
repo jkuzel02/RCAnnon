@@ -37,7 +37,8 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
 
 Use one app instance on port 8000. Open the
 [live operations dashboard](http://127.0.0.1:3000/d/rcannon-runtime).
-Grafana and the OTLP ports bind to loopback. The collector accepts HTTP on
+Grafana and the OTLP ports bind to loopback.
+The collector accepts HTTP on
 4318 and gRPC on 4317 and forwards metrics to Prometheus, logs to Loki,
 and traces to Tempo. For another collector, use its OTLP/HTTP base URL in
 `compose.yaml`. Supply any required authentication headers through
@@ -47,9 +48,9 @@ and traces to Tempo. For another collector, use its OTLP/HTTP base URL in
 
 1. Run an RCA from the browser, REST API, or local MCP.
 2. Open **RCAnnon · Live operations**. Allow about 10 seconds for metric export.
-3. Open a trace from the recent traces table, a Loki trace link, or a
-   latency exemplar when present. The trace shows evidence collection,
-   workflow execution, model calls, and structured report postprocessing.
+3. Click any row or Trace ID in **Recent traces** to select it on the
+   dashboard and update **Span timeline** in place. To open a specific
+   trace, paste its ID into **Trace ID** and press Enter.
 
 For the [Kind crash-loop example](getting-started.md#example-1-crashloopbackoff-orders-api),
 select namespace `demo` and use the prompt there. Connectivity checks and
@@ -63,11 +64,38 @@ docker compose exec rcannon printenv OTEL_EXPORTER_OTLP_ENDPOINT
 
 The dashboard shows request outcomes, duration, report schema validation,
 and input and output token counts when the provider supplies usage.
+The screenshot shows live Quick, Balanced, and Deep requests against the
+Kind `demo/orders-api` crash loop, with a Deep trace open below the request
+table and logs.
+
+![Grafana Live operations dashboard with request logs, a selected Deep span timeline, latency, and token usage](figures/observability-live-operations.png)
+
 Application and Uvicorn logs sent to stdout include trace and span IDs
 when a span is active. Loki receives separate request summaries with
 allowlisted metadata. Incident text, model output, pod logs, manifests,
 kubeconfig data, request headers, and exception messages are excluded
 from exported telemetry.
+
+### Follow a trace
+
+The **Span timeline** panel works in the example's anonymous Grafana
+session. In a Deep run, evidence collection finishes before the four
+parallel specialist spans (`configuration`, `networking`, `events`, and
+`telemetry`) overlap on their own timeline rows. The report synthesizer
+follows them, then postprocessing prepares the structured result. Select
+any span in the timeline to inspect its wall-clock timing, attributes,
+and correlated Loki logs.
+
+### See service dependencies
+
+The **Service map** in Live operations shows calls observed in the selected
+time range. Tempo derives the edges from outgoing spans and writes them to
+Prometheus. The Kubernetes API and model provider appear as external
+dependencies. Open an individual trace to see client-side timings, since
+those services do not send server spans to this stack. Generate new RCA
+traffic to populate the map after upgrading.
+
+![Grafana service map showing RCAnnon calling the Kubernetes API and model provider](figures/observability-service-map.png)
 
 ## Compare scenarios
 
@@ -88,16 +116,34 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
     --scenario 01 --output eval-results.json
 ```
 
-The **RCAnnon · Architecture evaluation** dashboard displays exported
-benchmark results. GitHub-hosted jobs need a reachable OTLP/HTTP collector
+The [Architecture evaluation dashboard](http://127.0.0.1:3000/d/rcannon-evaluation)
+shows benchmark KPIs, workflow comparisons for latency and token usage,
+a per-scenario comparison table, and trend charts over time.
+Use **Architecture evaluation** and **Live operations** in the dashboard
+toolbar to switch between the two views.
+The screenshot shows live results across all 16 Kind scenarios (49
+completed runs across Quick, Balanced, and Deep).
+
+![Grafana Architecture evaluation dashboard with benchmark scores, latency, token usage, and per-scenario results](figures/observability-architecture-evaluation.png)
+
+GitHub-hosted jobs need a reachable OTLP/HTTP collector
 configured through the `OTEL_EXPORTER_OTLP_ENDPOINT` repository variable.
 Set the `OTEL_EXPORTER_OTLP_HEADERS` secret if it requires authentication.
 Benchmark artifacts are available without a collector.
 
 Exact cause matches compare structured cause text to the fixture. The
 grounding and unsupported-citation scores check for verbatim citations in
-the captured evidence. They are deterministic proxies. Paraphrases and
-free-text Baseline reports require human review for semantic accuracy.
+the captured evidence. These checks are sensitive to wording. In the
+captured runs for scenarios 01 and 03, all three modes identified the
+fixture's cause even though the structured reports had zero exact matches.
+Review the reports when judging semantic accuracy or evidence correctness.
+
+| Kind scenario | What the live reports identified |
+| --- | --- |
+| 01 · Memory limit | All three modes identified a 128 MiB allocation in a container limited to 64 MiB. |
+| 03 · Startup configuration | All three modes identified the unsupported `APP_MODE` from the `settings` ConfigMap. |
+| 07 · Readiness probe | All three modes identified `/readyz` returning 404 because the app serves `/ready`. Deep used 30,712 input tokens and took 13.47 s. Quick reached the same cause with 8,917 input tokens in 7.71 s. |
+| 10 · Service DNS | Quick identified the unresolved hostname in `DEPENDENCY_URL`. The specific misspelling was redacted in the evidence. |
 
 ## Stop the example
 
