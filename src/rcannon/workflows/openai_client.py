@@ -12,6 +12,8 @@ import httpx
 from openai import AsyncOpenAI, OpenAIError
 
 from rcannon.config import Settings
+from rcannon.observability import safe_model, stage
+from rcannon.observability import usage as record_token_usage
 
 
 logger = logging.getLogger(__name__)
@@ -196,6 +198,9 @@ class OpenAICompatibleClient:
             )
 
         self._model = settings.openai_model
+        self._telemetry_model = safe_model(
+            self._model, settings.openai_api_key, settings.rcannon_api_token,
+        )
         self._owns_client = client is None
         if client is not None:
             self._client = client
@@ -220,6 +225,25 @@ class OpenAICompatibleClient:
             await self._client.close()
 
     async def complete(
+        self, *, system_prompt: str, user_prompt: str,
+        temperature: float | None = None,
+    ) -> CompletionResult:
+        """Request a chat completion and record safe signals."""
+        with stage(
+            "gen_ai.chat", metric="model", model=self._telemetry_model,
+        ) as span:
+            result = await self._complete(
+                system_prompt=system_prompt, user_prompt=user_prompt,
+                temperature=temperature,
+            )
+            if result.usage is not None:
+                record_token_usage(
+                    span, self._telemetry_model, result.usage.prompt_tokens,
+                    result.usage.completion_tokens,
+                )
+            return result
+
+    async def _complete(
         self,
         *,
         system_prompt: str,

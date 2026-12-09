@@ -148,6 +148,27 @@ def _redact_arguments(arguments: list[str]) -> list[str]:
     return result
 
 
+def count_redacted_records(snapshot: Mapping[str, list[Record]]) -> int:
+    """Count evidence records containing a redaction marker."""
+    def contains_marker(value: Any) -> bool:
+        if isinstance(value, str):
+            return _REDACTED in value
+        if isinstance(value, Mapping):
+            return any(
+                contains_marker(key) or contains_marker(item)
+                for key, item in value.items()
+            )
+        if isinstance(value, list):
+            return any(contains_marker(item) for item in value)
+        return False
+
+    return sum(
+        contains_marker(record)
+        for records in snapshot.values() if isinstance(records, list)
+        for record in records
+    )
+
+
 def _records(
     response: Any,
     api: Any,

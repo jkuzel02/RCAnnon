@@ -11,6 +11,7 @@ from typing import Any
 
 from kubernetes import client as k8s_client
 from kubernetes import config as k8s_config
+from opentelemetry import trace
 from pydantic import ValidationError
 
 from rcannon.config import Settings
@@ -28,8 +29,10 @@ from rcannon.evidence import (
     EvidenceReadError,
     Record,
     collect_evidence,
+    count_redacted_records,
 )
 from rcannon.evidence_table import build_evidence_rows
+from rcannon.observability import set_workflow, stage, traced
 from rcannon.topology import build_topology
 from rcannon.workflows import AnalysisService
 from rcannon.workflows.openai_client import (
@@ -337,6 +340,7 @@ class RCAnnonService:
         self._analysis_service = AnalysisService(self._settings)
         return self._analysis_service
 
+    @traced("rcannon.evidence.collect", metric="evidence")
     async def collect_evidence(
         self,
         namespace: str,
@@ -426,6 +430,13 @@ class RCAnnonService:
             if isinstance(snapshot, dict)
             else 0
         )
+        span = trace.get_current_span()
+        if span.is_recording() and isinstance(snapshot, dict):
+            span.set_attribute("rcannon.evidence.record_count", record_count)
+            span.set_attribute(
+                "rcannon.evidence.redacted_count",
+                count_redacted_records(snapshot),
+            )
         logger.info(
             "Evidence collection completed namespace=%s criteria=%d "
             "records=%d duration_ms=%.1f",
@@ -469,6 +480,7 @@ class RCAnnonService:
             if workflow is None
             else self._parse_workflow(workflow)
         )
+        set_workflow(selected.value)
         try:
             IncidentContext(incident=incident, time_window=time_window)
         except ValidationError:
@@ -563,8 +575,9 @@ class RCAnnonService:
         topology: TopologyDiagram | None = None
         evidence_rows: list[EvidenceRow] | None = None
         if selected != Workflow.QUICK and isinstance(result, RCAReport):
-            topology = build_topology(context, result)
-            evidence_rows = build_evidence_rows(context, result)
+            with stage("rcannon.postprocess"):
+                topology = build_topology(context, result)
+                evidence_rows = build_evidence_rows(context, result)
 
         return AnalysisOutcome(
             workflow=selected,
