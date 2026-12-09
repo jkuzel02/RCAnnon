@@ -139,11 +139,12 @@ cluster** it diagnoses (`targetCluster.mode=inCluster`).
        --from-file=kubeconfig=./target-cluster-readonly.kubeconfig
      ```
 
-   - Install the Helm release in the management cluster (RCAnnon reloads the
-     mounted kubeconfig automatically when the Secret rotates):
+   - Install the Helm release from GitHub Packages (OCI) in the management
+     cluster (RCAnnon reloads the mounted kubeconfig automatically when the
+     Secret rotates):
 
      ```sh
-     helm upgrade --install rcannon ./charts/rcannon \
+     helm upgrade --install rcannon oci://ghcr.io/jkuzel02/charts/rcannon \
        --namespace rcannon-system \
        --set targetCluster.mode=kubeconfig \
        --set targetCluster.kubeconfig.existingSecret=rcannon-target-kubeconfig \
@@ -156,12 +157,16 @@ cluster** it diagnoses (`targetCluster.mode=inCluster`).
    `Role`/`RoleBinding` per namespace in `rcannon.allowedNamespaces`:
 
    ```sh
-   helm upgrade --install rcannon ./charts/rcannon \
+   helm upgrade --install rcannon oci://ghcr.io/jkuzel02/charts/rcannon \
      --namespace rcannon-system \
      --set targetCluster.mode=inCluster \
      --set secrets.existingSecret=rcannon-creds \
      --set 'rcannon.allowedNamespaces={demo}'
    ```
+
+   To pin a specific release, add `--version <MAJOR.MINOR.PATCH>`. To install
+   from a local checkout instead, replace `oci://ghcr.io/jkuzel02/charts/rcannon`
+   with `./charts/rcannon`.
 
 The chart hardcodes `RCANNON_ENABLE_LOCAL_MCP=false`, runs non-root with a
 read-only root filesystem, and rejects any `Ingress` path exposing `/mcp`.

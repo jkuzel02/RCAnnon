@@ -131,3 +131,27 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Package and push Helm chart to GHCR
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          OWNER: ${{ github.repository_owner }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f charts/rcannon/Chart.yaml ]; then
+            echo "charts/rcannon/Chart.yaml not found at tag ${RELEASE_TAG}; skipping Helm chart publish."
+            exit 0
+          fi
+
+          owner_lower=$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')
+          printf '%s' "$GITHUB_TOKEN" | helm registry login ghcr.io \
+            -u "$GITHUB_ACTOR" --password-stdin
+
+          helm package charts/rcannon \
+            --version "$RELEASE_TAG" \
+            --app-version "$RELEASE_TAG"
+          helm push "rcannon-${RELEASE_TAG}.tgz" "oci://ghcr.io/${owner_lower}/charts"
