@@ -31,8 +31,8 @@ jobs:
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
 
-  publish-image:
-    name: Build and push GHCR image
+  publish-artifacts:
+    name: Publish GHCR image and Helm chart
     needs: release-please
     if: >-
       ${{
