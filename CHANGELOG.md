@@ -4,6 +4,15 @@ All notable changes to RCAnnon are documented in this file.
 
 Entries are generated automatically from [Conventional Commits](https://www.conventionalcommits.org/) via Release Please when versioned Release PRs are merged into `main`. Version tags (`X.Y.Z`) strictly match `[project].version` in `pyproject.toml`.
 
+## [0.18.0](https://github.com/jkuzel02/RCAnnon/compare/0.17.0...0.18.0) (2026-12-09)
+
+
+### Features
+
+* **helm:** add RCAnnon Helm chart with separate-cluster and in-cluster modes ([6d0d19f](https://github.com/jkuzel02/RCAnnon/commit/6d0d19f9b075dd6cd35101336242f8ef892688cf)), closes [#201](https://github.com/jkuzel02/RCAnnon/issues/201)
+* **k8s:** add Helm chart and opt-in in-cluster ServiceAccount auth ([a4b3e0f](https://github.com/jkuzel02/RCAnnon/commit/a4b3e0f2652e15c5e22bdb2042493067d6cb86d2))
+* **k8s:** add opt-in RCANNON_K8S_IN_CLUSTER auth and kubeconfig reload tests ([ca1f552](https://github.com/jkuzel02/RCAnnon/commit/ca1f552e036c93fc74e8f049cee53dc037a3b88d)), closes [#201](https://github.com/jkuzel02/RCAnnon/issues/201)
+
 ## [0.17.0](https://github.com/jkuzel02/RCAnnon/compare/0.16.0...0.17.0) (2026-12-09)
 
 
