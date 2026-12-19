@@ -25,12 +25,12 @@ RCAnnon is a service for read-only Kubernetes root cause analysis — run it sta
 - **Visual Kubernetes topology** — health status of each Kubernetes resource along the incident path.
 - **Grounded evidence table** — verbatim redacted pod status, events, logs, and manifests.
 - **Read-only & private** — optional namespace allowlist, credential redaction, and no Secret reads or pod exec ([how to verify](./SECURITY.md#verifying-read-only-and-no-secret-access)).
-- **Web UI, REST API & Local MCP** — run from the browser, `curl`, or local coding agents.
+- **Web UI, REST API & Local MCP** — run from the browser, `curl`, or local coding agents ([Antigravity](./docs/coding-agents/antigravity.md), [Claude Code](./docs/coding-agents/claude-code.md), [Codex](./docs/coding-agents/codex.md), [Mistral Vibe](./docs/coding-agents/mistral-vibe.md), [OpenCode](./docs/coding-agents/opencode.md)).
 
 ## Documentation
 
 - [Getting Started](./docs/getting-started.md) — standalone Python, Docker Compose, and Kubernetes quick start plus local Kind lab setup.
-- [User Guide](./docs/user-guide.md) — Web UI walkthrough (all three modes), REST API `curl` examples, and Local MCP client setup.
+- [User Guide](./docs/user-guide.md) — Web UI walkthrough (all three modes), REST API `curl` examples, and Local MCP setup guides for coding agents.
 - [Observability](./docs/observability.md) — export metrics, logs, and traces to the local Docker Compose stack and inspect them in Grafana.
 - [Container Image and Compose Deployment](./docs/container-image.md) — `compose.yaml`, local Docker builds, `examples/local-mcp/compose.yaml`, and troubleshooting.
 - [Architecture](./docs/architecture.md) — `src/` service design, LangGraph workflows, and runtime flow.
