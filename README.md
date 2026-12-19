@@ -25,7 +25,7 @@ RCAnnon is a service for read-only Kubernetes root cause analysis — run it sta
 - **Visual Kubernetes topology** — health status of each Kubernetes resource along the incident path.
 - **Grounded evidence table** — verbatim redacted pod status, events, logs, and manifests.
 - **Read-only & private** — optional namespace allowlist, credential redaction, and no Secret reads or pod exec ([how to verify](./SECURITY.md#verifying-read-only-and-no-secret-access)).
-- **Web UI, REST API & Local MCP** — run from the browser, `curl`, or local coding agents.
+- **Web UI, REST API & Local MCP** — run from the browser, `curl`, or local coding agents ([Antigravity](./docs/coding-agents/antigravity.md), [Claude Code](./docs/coding-agents/claude-code.md), [Codex](./docs/coding-agents/codex.md), [Mistral Vibe](./docs/coding-agents/mistral-vibe.md), [OpenCode](./docs/coding-agents/opencode.md)).
 
 ## Documentation
 

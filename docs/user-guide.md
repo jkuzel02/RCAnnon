@@ -236,8 +236,8 @@ RCAnnon includes an opt-in local FastMCP server over Streamable HTTP at `http://
 
 Follow the setup guide for your coding agent to connect it to `http://127.0.0.1:8000/mcp`:
 
-1. [Codex](coding-agents/codex.md)
+1. [Antigravity](coding-agents/antigravity.md)
 2. [Claude Code](coding-agents/claude-code.md)
-3. [Antigravity](coding-agents/antigravity.md)
+3. [Codex](coding-agents/codex.md)
 4. [Mistral Vibe](coding-agents/mistral-vibe.md)
 5. [OpenCode](coding-agents/opencode.md)

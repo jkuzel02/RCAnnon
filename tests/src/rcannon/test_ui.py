@@ -1692,12 +1692,12 @@ def test_usage_docs_structure_figures_and_coding_agents() -> None:
     ):
         assert endpoint in api_section
 
-    # Local MCP section links coding agents in order with OpenCode last.
+    # Local MCP section links coding agents in alphabetical order.
     mcp_section = user_guide_doc[mcp_pos:]
     agent_files = (
-        "coding-agents/codex.md",
-        "coding-agents/claude-code.md",
         "coding-agents/antigravity.md",
+        "coding-agents/claude-code.md",
+        "coding-agents/codex.md",
         "coding-agents/mistral-vibe.md",
         "coding-agents/opencode.md",
     )
@@ -1706,6 +1706,13 @@ def test_usage_docs_structure_figures_and_coding_agents() -> None:
     for rel_path in agent_files:
         agent_doc = (docs_dir / rel_path).read_text(encoding="utf-8")
         assert "http://127.0.0.1:8000/mcp" in agent_doc
+
+    # README also showcases coding agents in alphabetical order.
+    readme_text = (repo_root / "README.md").read_text(encoding="utf-8")
+    readme_positions = [
+        readme_text.index(f"docs/{path}") for path in agent_files
+    ]
+    assert readme_positions == sorted(readme_positions)
 
     # Cross-doc links point to user-guide.md (not api.md or usage.md).
     for rel_doc in (
